@@ -29,10 +29,11 @@ def _clean_value(val, default=0.0, dtype=float):
     except (ValueError, TypeError):
         return dtype(default)
 
-def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None, graph_snapshot_payload=None, notes=None):
+def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None, graph_snapshot_payload=None, notes=None, *, commit=True):
     """
     Gestiona la persistencia de un backtest completo en PostgreSQL.
     Normaliza los datos de entrada para asegurar compatibilidad con el esquema.
+    Con commit=False prepara el resultado en la transaccion abierta, sin publicarlo.
     """
     try:
         # 1. Mapeo de Parámetros Técnicos a JSON seguro
@@ -118,11 +119,70 @@ def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None,
                 )
                 db.session.add(t)
 
-        db.session.commit()
-        logger.info(f"💾 [DBStore] Éxito: {nuevo_resultado.symbol} guardado (ID: {nuevo_resultado.id}).")
+        if commit:
+            db.session.commit()
+            logger.info(f"💾 [DBStore] Éxito: {nuevo_resultado.symbol} guardado (ID: {nuevo_resultado.id}).")
         return nuevo_resultado.id
 
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        logger.error(f"❌ [DBStore] Fallo crítico: {e}")
-        raise e
+        logger.exception("[DBStore] Error al guardar el resultado del backtest")
+        raise
+
+def _reservar_id_tanda_en_transaccion(entries):
+    """Asigna un id unico por usuario justo antes del guardado SQL.
+
+    El id NO determina la antiguedad: Historial SQL ordena por fecha_ejecucion.
+    PostgreSQL serializa los guardados del mismo usuario con un advisory lock
+    de transaccion, compartido con la limpieza de historial.
+    """
+    from sqlalchemy import func, text
+
+    usuarios = {entry["user_id"] for entry in entries}
+    if len(usuarios) != 1:
+        raise ValueError("Una tanda no puede mezclar usuarios")
+    user_id = next(iter(usuarios))
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id < 1:
+        raise ValueError("Usuario de tanda no valido")
+
+    if db.session.get_bind().dialect.name == "postgresql":
+        db.session.execute(
+            text("SELECT pg_advisory_xact_lock(:namespace, :uid)"),
+            {"namespace": 18362026, "uid": user_id},
+        )
+
+    ultimo_id = db.session.query(func.max(ResultadoBacktest.id_estrategia)).filter(
+        ResultadoBacktest.usuario_id == user_id
+    ).scalar()
+    siguiente_id = int(ultimo_id or 0) + 1
+    # El orquestador comparte config_final entre las entradas. Actualizarla
+    # propaga la identidad definitiva al historial y a la vista previa.
+    for entry in entries:
+        entry["config_dict"]["tanda_id"] = siguiente_id
+    return siguiente_id
+
+
+def save_backtest_batch(entries, *, asignar_tanda_segura=False):
+    """Publica todos los resultados y trades de una tanda en una sola transaccion.
+
+    Cada entrada contiene los mismos argumentos de save_backtest_run, salvo
+    commit. No borra tandas anteriores ni decide si una tanda es completa.
+    Con asignar_tanda_segura se reserva un id por usuario bajo bloqueo SQL.
+    """
+    if not entries:
+        raise ValueError("No se puede guardar una tanda vacia")
+
+    ids = []
+    try:
+        if asignar_tanda_segura:
+            _reservar_id_tanda_en_transaccion(entries)
+        for entry in entries:
+            ids.append(save_backtest_run(**entry, commit=False))
+        db.session.commit()
+        logger.info("[DBStore] Tanda guardada atomicamente: %d resultados", len(ids))
+        return ids
+    except Exception:
+        db.session.rollback()
+        logger.exception("[DBStore] Guardado de tanda revertido; no se publican resultados parciales")
+        raise
+
