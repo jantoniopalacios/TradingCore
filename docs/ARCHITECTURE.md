@@ -1,4 +1,4 @@
-# Arquitectura de TradingCore
+﻿# Arquitectura de TradingCore
 
 Documento canónico de arquitectura funcional y técnica de la aplicación.
 
@@ -244,6 +244,15 @@ En cada vela:
 - Estado de pestañas (`activeTabKey` y `activeSubTabKey`) persistido en `localStorage` para mantener contexto visual entre recargas.
 - El estado/PID del scheduler en `logs/` (`backtest_scheduler_status.json`, `backtest_scheduler.pid`) es distinto de su log persistente, guardado en `Backtesting/logs/backtest_scheduler.log`.
 
+### Persistencia atomica y conservacion de tandas
+
+- `DBStore.save_backtest_batch()` guarda todos los resultados y trades de una tanda en una unica transaccion SQL. Ante cualquier error se ejecuta rollback y no se publican resultados parciales.
+- La tanda se identifica mediante (`usuario_id`, `id_estrategia`). La reserva de `id_estrategia` utiliza `MAX + 1` y `pg_advisory_xact_lock` por usuario en PostgreSQL.
+- `historial_retention.py` gestiona la conservacion automatica. Solo se ejecuta tras confirmar la nueva tanda, con consentimiento explicito y limite entre 1 y 10.
+- Un error posterior de retencion no revierte la nueva tanda ya confirmada.
+- La retencion y la limpieza administrativa eliminan tandas completas, incluidos sus trades, dentro del usuario correspondiente.
+- Las tandas se ordenan por su fecha representativa `MAX(fecha_ejecucion)`; el identificador no determina su antiguedad.
+- Limitaciones conocidas: `MAX + 1` puede reutilizar identificadores eliminados; los borrados manuales y administrativos no estan completamente serializados con las reservas concurrentes.
 ## 9. Reglas de Extensión
 
 Para añadir un nuevo indicador o filtro:
@@ -261,3 +270,4 @@ Para añadir un nuevo indicador o filtro:
 - La trazabilidad de decisiones es parte del diseño (logs y razones técnicas).
 - La configuración funcional se trata como dato persistente por usuario.
 - Parámetros operativos de ejecución puntual pueden ser no persistentes (ejemplo: `end_date` con valor por defecto dinámico `ayer`).
+

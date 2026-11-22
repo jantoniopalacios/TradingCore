@@ -154,3 +154,51 @@ python -m pytest -q
 1. Revisar esta versión consolidada y, **solo con autorización expresa**, incorporar su contenido a `docs/PROJECT_HANDOFF.md` local sin sobrescribir trabajo inesperado.
 2. Verificar que la funcionalidad de persistencia/retención satisface los contratos y pruebas, sin cambios innecesarios.
 3. Abrir un chat específico para la ampliación EMA, acompañado del handoff actualizado y el código relevante, y definir requisitos antes de modificar archivos.
+
+---
+
+## Cierre de deduplicacion, persistencia atomica y retencion - 23/11/2026
+
+### Estado Git
+- Rama: feature/deduplicacion-tandas
+- Punto de partida: 53dbcfc
+- Persistencia atomica: 3a3ec56
+- Retencion automatica: 917211e
+- Limpieza y configuracion: f7a0cc7
+- Sin push realizado durante este cierre.
+
+### Funcionalidad implementada
+- Guardado atomico de resultados y trades por tanda.
+- Rollback completo ante errores de persistencia.
+- Reserva de id_estrategia por usuario mediante bloqueo transaccional PostgreSQL.
+- Retencion automatica posterior al guardado confirmado.
+- Limite configurable de 1 a 10 tandas.
+- Consentimiento explicito para autorizar eliminaciones.
+- Borrado de tandas completas, incluyendo operaciones asociadas.
+- Limpieza administrativa por fecha de tanda, utilizando MAX(fecha_ejecucion).
+- Aislamiento de resultados entre usuarios.
+- Extraccion segura de parametros de System.
+
+### Validacion
+- Prueba especifica de limpieza administrativa: 1 passed.
+- Pruebas web seleccionadas: 18 passed.
+- Suite completa: 327 passed (29.29 s).
+- Suite ejecutada antes de confirmar los tres commits, sin cambios de codigo posteriores.
+
+### Limitaciones conocidas
+- MAX(id_estrategia) + 1 puede reutilizar identificadores eliminados.
+- No todos los borrados manuales y administrativos usan el bloqueo de reserva.
+- La fecha de tanda se representa mediante MAX(fecha_ejecucion) de sus resultados.
+- No se ha realizado una nueva auditoria de datos reales en PostgreSQL.
+
+### Seguridad y continuidad
+- Preservar los dos stashes existentes.
+- No incluir Data_Files, parches temporales ni modificaciones ajenas.
+- Mantener fuera de estos commits los cambios pendientes del scheduler y start_web.bat.
+- No considerar cerrada la rama hasta revisar documentacion y requisitos finales.
+
+### Siguiente paso
+1. Revisar y confirmar la documentacion de cierre.
+2. Actualizar ARCHITECTURE.md con los contratos vigentes.
+3. Verificar los archivos exactos antes de cada commit documental.
+4. Abrir una conversacion independiente para el analisis funcional EMA.
