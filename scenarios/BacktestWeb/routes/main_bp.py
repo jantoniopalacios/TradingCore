@@ -63,6 +63,8 @@ from .graph_render import (
 from .graph_data import _load_graph_market_data, _run_graph_backtest
 
 from ..database import db, ResultadoBacktest, Trade, Usuario, Simbolo # Importa tus modelos
+from ..system_param_snapshot import extract_system_parameters
+from ..historial_retention import borrar_resultados_en_sesion
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 from sqlalchemy.exc import ResourceClosedError
@@ -663,14 +665,9 @@ def launch_strategy():
             logger.error(f"[LAUNCH] No se pudo guardar configuración previa al lanzamiento: {persist_error}")
             return jsonify({"status": "error", "message": f"No se pudo guardar la configuración antes del lanzamiento: {persist_error}"}), 500
 
-        config_web = {}
-
-        # 1. Cargar valores por defecto de la clase System
-        for attr in dir(System):
-            if not attr.startswith("__"):
-                val = getattr(System, attr)
-                if not callable(val):
-                    config_web[attr] = val
+        # Capturar solo parametros declarados de la estrategia. dir(System)
+        # incluye descriptores y objetos internos de backtesting.py (_abc_data).
+        config_web = extract_system_parameters(System)
 
         # 2. LISTA MAESTRA DE BOOLEANOS (Switches de tu UI)
         # Asegúrate de que los nombres coincidan exactamente con el 'name' en tu HTML
@@ -763,6 +760,7 @@ def backtest_status():
         if not state:
             return jsonify({"status": "idle", "message": "Sin ejecuciones recientes."})
         return jsonify(state)
+
 
 
 @main_bp.route('/scheduler/status', methods=['GET'])
@@ -1233,10 +1231,15 @@ def export_tanda(tanda_id):
         # Si se pasa usuario_id como query param (admin descargando tanda ajena), lo usamos.
         # En caso contrario usamos el usuario de la sesión.
         usuario_id_param = request.args.get('usuario_id', type=int)
-        if usuario_id_param is not None:
+        usuario_sesion = Usuario.query.filter_by(username=user_mode).first()
+        if usuario_sesion is None:
+            return "Usuario no encontrado", 404
+        if usuario_id_param is not None and usuario_id_param != usuario_sesion.id:
+            if user_mode != 'admin':
+                return "Acceso denegado", 403
             u = db.session.get(Usuario, usuario_id_param)
         else:
-            u = Usuario.query.filter_by(username=user_mode).first()
+            u = usuario_sesion
 
         if u is None:
             return "Usuario no encontrado", 404
@@ -1415,28 +1418,36 @@ def limpiar_datos_admin():
         if not usuario:
             return jsonify({"success": False, "message": "Usuario no encontrado"}), 404
         
-        # Obtener todos los backtests del usuario que sean anteriores a la fecha límite
+        # Seleccionar tandas completas segun la fecha representativa del historial.
+        # MAX(fecha_ejecucion) evita eliminar parcialmente tandas historicas
+        # cuyos resultados tengan marcas de tiempo distintas.
+        corte = datetime.combine(fecha_limite, datetime.min.time())
+        tandas_a_eliminar = db.session.query(
+            ResultadoBacktest.id_estrategia
+        ).filter(
+            ResultadoBacktest.usuario_id == usuario_id
+        ).group_by(
+            ResultadoBacktest.id_estrategia
+        ).having(
+            func.max(ResultadoBacktest.fecha_ejecucion) < corte
+        ).all()
+        ids_tandas = [fila[0] for fila in tandas_a_eliminar]
         backtests_a_eliminar = ResultadoBacktest.query.filter(
             ResultadoBacktest.usuario_id == usuario_id,
-            ResultadoBacktest.fecha_ejecucion < datetime.combine(fecha_limite, datetime.min.time())
-        ).all()
+            ResultadoBacktest.id_estrategia.in_(ids_tandas),
+        ).all() if ids_tandas else []
         
         # Contar los trades que serán eliminados
         trades_count = 0
         for backtest in backtests_a_eliminar:
             trades_count += Trade.query.filter(Trade.backtest_id == backtest.id).count()
         
-        # Eliminar todos los trades asociados a esos backtests
-        for backtest in backtests_a_eliminar:
-            Trade.query.filter(Trade.backtest_id == backtest.id).delete()
-        
-        # Eliminar los backtests
-        backtests_eliminados = len(backtests_a_eliminar)
-        for backtest in backtests_a_eliminar:
-            db.session.delete(backtest)
-        
-        # Confirmar cambios
+        # Borrado compartido y atomico de resultados y operaciones.
+        backtests_eliminados = len(ids_tandas)
+        borrar_resultados_en_sesion(backtests_a_eliminar, sesion=db.session)
         db.session.commit()
+        for backtest in backtests_a_eliminar:
+            _remove_graph_artifacts_for_result(backtest)
         
         mensaje = f"Limpieza completada: Se eliminaron {backtests_eliminados} tandas y {trades_count} operaciones del usuario '{usuario.username}' anteriores a {fecha_limite_str}."
         
@@ -1475,10 +1486,13 @@ def save_config_file():
         symbols_list = _extract_symbols_from_form_data(form_data)
         requested_name = form_data.get('config_file_name') or _build_default_snapshot_filename(user_mode, config_params)
 
+        # Un snapshot puede reutilizarse; no debe transportar autorizacion de borrado.
+        snapshot_config = dict(config_params)
+        snapshot_config.pop('historial_retencion_autorizada', None)
         payload = {
             "usuario": user_mode,
             "fecha_guardado": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(),
-            "configuracion": config_params,
+            "configuracion": snapshot_config,
             "activos": symbols_list,
         }
         file_path = _write_config_snapshot(user_mode, requested_name, payload)
@@ -1542,10 +1556,13 @@ def load_config_file():
             return jsonify({"status": "error", "message": "El fichero no existe"}), 404
 
         data = json.loads(file_path.read_text(encoding='utf-8'))
-        config_data = data.get('configuracion') or {}
+        config_data = dict(data.get('configuracion') or {})
+        # Los ficheros no transfieren autorizaciones de borrado de historial.
+        config_data.pop('historial_retencion_autorizada', None)
         activos = data.get('activos') or []
 
         runtime_config = dict(config_data)
+        runtime_config['historial_retencion_autorizada'] = 'False'
         runtime_config.pop('end_date', None)
         u.config_actual = json.dumps(runtime_config, ensure_ascii=True)
         Simbolo.query.filter_by(usuario_id=u.id).delete()
@@ -1587,11 +1604,10 @@ def eliminar_backtest(id_estrategia, usuario_id):
             activos = ResultadoBacktest.query.filter_by(id_estrategia=id_estrategia, usuario_id=u.id).all()
 
         if activos:
+            borrar_resultados_en_sesion(activos, sesion=db.session)
+            db.session.commit()
             for activo in activos:
                 _remove_graph_artifacts_for_result(activo)
-                Trade.query.filter_by(backtest_id=activo.id).delete()
-                db.session.delete(activo)
-            db.session.commit()
             flash(f"✅ Tanda #{id_estrategia} eliminada.", "success")
         
     except Exception as e:

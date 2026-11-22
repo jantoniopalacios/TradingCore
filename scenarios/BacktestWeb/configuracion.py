@@ -13,6 +13,7 @@ import shutil
 
 # Importamos db
 from trading_engine.core.database_pg import db, DATABASE_URL
+from .system_param_snapshot import extract_system_parameters
 
 
 
@@ -269,7 +270,7 @@ def asignar_parametros_a_system(config_data: dict, rutas: dict):
 
     logger.info(f"✅ Configuración cargada y TIPADA para usuario: {user_mode}")
 
-    all_params = {k: getattr(System, k) for k in dir(System) if not k.startswith('_') and not callable(getattr(System, k))}
+    all_params = extract_system_parameters(System)
     resultado = {**all_params, **rutas}
     resultado.update({
         'data_files_path': data_files_path,
