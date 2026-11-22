@@ -81,6 +81,28 @@
     </div>
 </div>
 
+<div class="row row-control align-items-center mb-3">
+    <div class="col-4"><label for="tandas_historial_max" class="form-label">Tandas a conservar en Historial SQL:</label></div>
+    <div class="col-6">
+        <input type="number" class="form-control" id="tandas_historial_max" name="tandas_historial_max"
+               min="1" max="10" step="1" required
+               value="{{ config.get('tandas_historial_max', 10)|int }}">
+    </div>
+    <div class="col-2"><span class="text-muted small">1 a 10</span></div>
+    <div class="col-12">
+        <div class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" id="historial_retencion_autorizada"
+                   name="historial_retencion_autorizada" value="True"
+                   {% if config.get('historial_retencion_autorizada') in (True, 'True') %}checked{% endif %}
+                   onchange="if (this.checked &amp;&amp; !window.confirm('¿Confirmas que, después del próximo backtest guardado correctamente, se eliminarán de forma permanente las tandas que excedan el límite seleccionado, junto con sus operaciones?')) this.checked = false;">
+            <label class="form-check-label" for="historial_retencion_autorizada">
+                Eliminar automáticamente las tandas anteriores a las últimas N
+            </label>
+        </div>
+        <small class="text-muted">Por defecto se conservan todas las tandas existentes (sin borrado). Si marcas la casilla y guardas la configuración, tras cada nueva ejecución correcta se conservarán únicamente las últimas N tandas de este usuario, ordenadas por la fecha de Historial SQL. Incluye ejecuciones programadas.</small>
+    </div>
+</div>
+
 <h4 class="mb-3 text-primary border-bottom pb-2">Configuración de Datos y Reporte</h4>
 
 <div class="row row-control align-items-center mb-2">

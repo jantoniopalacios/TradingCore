@@ -43,7 +43,11 @@ except ImportError as e:
 
 # 5. Imports Locales y Persistencia
 from .database import db, Simbolo, Usuario
-from .DBStore import save_backtest_run
+from .DBStore import save_backtest_batch
+from .historial_retention import (
+    RETENCION_AUTOMATICA_ACTIVA, aplicar_conservacion,
+    vista_previa_conservacion, validar_limite, retencion_autorizada,
+)
 from .configuracion import (
     BACKTESTING_BASE_DIR,
     cargar_y_asignar_configuracion,
@@ -425,7 +429,7 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
         if not resultados_df.empty:
             try:
                 current_user_id = config_dict.get('user_id', u_actual.id)
-                saved_count = 0
+                batch_entries = []
                 batch_note_parts = []
                 if diagnostics_summary['skipped_count']:
                     batch_note_parts.append(diagnostics_summary['summary_text'])
@@ -434,41 +438,57 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
                 batch_notes = ' | '.join(part for part in batch_note_parts if part) or None
                 for _, row in resultados_df.iterrows():
                     ticker = row.get('Symbol', 'UNKNOWN')
-                    try:
-                        graph_html = diccionario_graficos_html.get(ticker) if PREWARM_GRAPH_CACHE else None
-                        bt_result_for_symbol = backtest_objects.get(ticker)
-                        market_df_for_symbol = stocks_data_dict.get(ticker, pd.DataFrame())
-                        snapshot_payload = None
-                        if bt_result_for_symbol is not None:
-                            try:
-                                snapshot_payload = _build_graph_snapshot_payload(
-                                    symbol=ticker,
-                                    intervalo=intervalo,
-                                    market_df=market_df_for_symbol,
-                                    bt_results=bt_result_for_symbol,
-                                )
-                            except Exception as snapshot_err:
-                                logger.warning(f"⚠️  No se pudo construir snapshot de gráfico para {ticker}: {snapshot_err}")
+                    graph_html = diccionario_graficos_html.get(ticker) if PREWARM_GRAPH_CACHE else None
+                    bt_result_for_symbol = backtest_objects.get(ticker)
+                    market_df_for_symbol = stocks_data_dict.get(ticker, pd.DataFrame())
+                    snapshot_payload = None
+                    if bt_result_for_symbol is not None:
+                        try:
+                            snapshot_payload = _build_graph_snapshot_payload(
+                                symbol=ticker,
+                                intervalo=intervalo,
+                                market_df=market_df_for_symbol,
+                                bt_results=bt_result_for_symbol,
+                            )
+                        except Exception as snapshot_err:
+                            logger.warning(f"⚠️  No se pudo construir snapshot de gráfico para {ticker}: {snapshot_err}")
 
-                        result_id = save_backtest_run(
-                            user_id=current_user_id,
-                            stats=row.to_dict(),
-                            config_dict=config_final,
-                            trades_df=trades_df[trades_df['Symbol'] == ticker] if not trades_df.empty else None,
-                            grafico_html=graph_html if STORE_GRAPH_HTML_IN_DB else None,
-                            graph_snapshot_payload=snapshot_payload,
-                            notes=batch_notes,
+                    batch_entries.append({
+                        "user_id": current_user_id,
+                        "stats": row.to_dict(),
+                        "config_dict": config_final,
+                        "trades_df": trades_df[trades_df['Symbol'] == ticker] if not trades_df.empty else None,
+                        "grafico_html": graph_html if STORE_GRAPH_HTML_IN_DB else None,
+                        "graph_snapshot_payload": snapshot_payload,
+                        "notes": batch_notes,
+                    })
+                saved_ids = save_backtest_batch(batch_entries, asignar_tanda_segura=True)
+                logger.info("✅ %d/%d resultados guardados en BD (transacción única)", len(saved_ids), len(resultados_df))
+                # La tanda nueva ya esta confirmada. Ningun dato anterior se borra
+                # si el usuario no acepto expresamente la politica de conservacion.
+                try:
+                    config_guardada = json.loads(u_actual.config_actual) if u_actual.config_actual else {}
+                    if RETENCION_AUTOMATICA_ACTIVA and retencion_autorizada(config_guardada):
+                        limite = validar_limite(config_guardada.get('tandas_historial_max', 10))
+                        candidatos = vista_previa_conservacion(
+                            current_user_id, config_final.get('tanda_id'), limite
                         )
-
-                        saved_count += 1
-                    except Exception as e:
-                        logger.error(f"  ❌ Error guardando resultado para {ticker}: {e}")
-                
-                logger.info(f"✅ {saved_count}/{len(resultados_df)} resultados guardados en BD")
-            except Exception as e:
-                logger.error(f"❌ Error crítico en persistencia: {e}")
-                import traceback
-                traceback.print_exc()
+                        if candidatos:
+                            eliminadas = aplicar_conservacion(
+                                current_user_id, config_final.get('tanda_id'), limite, confirmar=True
+                            )
+                            logger.info(
+                                "Retencion ejecutada: usuario=%s limite=%s tandas=%s",
+                                current_user_id, limite, eliminadas,
+                            )
+                    else:
+                        logger.info("Historial conservado: el usuario no autorizo limpieza automatica")
+                except Exception:
+                    # Un error de retencion no invalida el guardado ya confirmado.
+                    logger.exception("No se pudo aplicar la retencion; los resultados nuevos siguen guardados")
+            except Exception:
+                logger.exception("❌ Error crítico en persistencia; tanda no publicada")
+                return None, None, {}
         else:
             logger.warning("⚠️  No hay resultados para guardar")
 

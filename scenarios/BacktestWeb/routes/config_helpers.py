@@ -22,6 +22,21 @@ def _build_config_params_from_form_data(form_data, boolean_fields, include_dates
 
     config_params = {k: v for k, v in form_data.items() if k not in excluded}
 
+    # Preferencia operativa por usuario; nunca se interpreta como parámetro de estrategia.
+    raw_limit = form_data.get('tandas_historial_max', 10)
+    if str(raw_limit).strip() not in {str(i) for i in range(1, 11)}:
+        raise ValueError('Tandas a conservar debe ser un entero entre 1 y 10')
+    config_params['tandas_historial_max'] = int(raw_limit)
+
+    # El usuario debe confirmar expresamente el borrado de tandas sobrantes.
+    # No se habilita por el mero hecho de tener configurado un limite.
+    opt_in = form_data.get('historial_retencion_autorizada', '')
+    if str(opt_in).strip().lower() not in {'', 'true', 'on', '1'}:
+        raise ValueError('Autorizacion de conservacion invalida')
+    config_params['historial_retencion_autorizada'] = (
+        'True' if str(opt_in).strip().lower() in {'true', 'on', '1'} else 'False'
+    )
+
     for field in boolean_fields:
         config_params[field] = 'True' if field in form_data else 'False'
 
