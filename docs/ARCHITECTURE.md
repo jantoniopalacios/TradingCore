@@ -1,8 +1,8 @@
-﻿# Arquitectura de TradingCore
+# Arquitectura de TradingCore
 
 Documento canónico de arquitectura funcional y técnica de la aplicación.
 
-Última actualización: 29/09/2026
+Última actualización: 02/12/2026 (adenda EMA unificada; se conservan las secciones históricas)
 
 ## 1. Visión General
 
@@ -253,6 +253,38 @@ En cada vela:
 - La retencion y la limpieza administrativa eliminan tandas completas, incluidos sus trades, dentro del usuario correspondiente.
 - Las tandas se ordenan por su fecha representativa `MAX(fecha_ejecucion)`; el identificador no determina su antiguedad.
 - Limitaciones conocidas: `MAX + 1` puede reutilizar identificadores eliminados; los borrados manuales y administrativos no estan completamente serializados con las reservas concurrentes.
+### 8.1 EMA versionada y posicion inicial de diagnostico (24/11/2026)
+
+**Contrato de configuracion EMA:**
+
+- `ema_config_version` diferencia tres comportamientos. Version 1 (o ausencia de version explicita): modo clasico heredado, con semantica historica de senales y fallback Buy & Hold; version 2: condiciones EMA activas combinadas mediante AND independiente para compra y venta; version 3: cada una de las 18 condiciones por bloque (compra/venta) dispone de ON/OFF y papel `signal` o `filter`.
+- EMA v3 exige al menos una condicion `signal` activa y verdadera (OR), y todas las condiciones `filter` activas verdaderas (AND) **en la misma vela**. Sin senales activas no se genera senal EMA. Las condiciones OFF no intervienen. Compra y venta se configuran por separado.
+- Los cruces son eventos puntuales, no estados retenidos. Los extremos locales se identifican cuando una vela posterior al extremo confirma el giro: extremo en t-1, confirmacion en t. La auditoria de causalidad no encontro uso explicito de velas posteriores a la vela de confirmacion en los casos cubiertos.
+- Los filtros internos de EMA v3 condicionan **la senal del propio bloque EMA**. No equivalen a los filtros globales: la compra del motor puede combinar por OR senales de EMA y otros indicadores, y despues aplica los filtros globales AND. No interpretar un filtro interno EMA como veto global a todas las senales.
+- En EMA v2 y v3 se evita el fallback automatico Buy & Hold; el comportamiento clasico se conserva por compatibilidad. Validar comparativas historicas antes de afirmar equivalencia de resultados entre versiones.
+
+**Rutas de integracion:**
+
+- `trading_engine/indicators/Filtro_EMA.py`: calculo y evaluacion de condiciones EMA, incluidos papeles de senal/filtro para v3.
+- `trading_engine/core/Logica_Trading.py`: integra las decisiones EMA en el OR de indicadores, los filtros globales de compra y la gestion de cierres.
+- `scenarios/BacktestWeb/estrategia_system.py` y `configuracion.py`: parametros, estado y configuracion de la estrategia.
+- `scenarios/BacktestWeb/routes/main_bp.py` y `routes/config_helpers.py`: recepcion, normalizacion y persistencia de configuracion.
+- `scenarios/BacktestWeb/templates/_tab_ema.html`: interfaz EMA v3 compacta; seis condiciones principales por lado y doce adicionales bajo opciones avanzadas; parametros temporales plegables. El plegado no elimina condiciones ni modifica su semantica.
+
+**Posicion inicial de diagnostico (funcionalidad transversal al backtest):**
+
+- Se activa en Gestion de activos, plantilla `_tab_symbols.html`, mediante `posicion_inicial_diagnostico`; valor predeterminado `False`. El formulario pasa el parametro por `main_bp.py`, `configuracion.py` y `estrategia_system.py` al motor.
+- Con la opcion activa, cada instancia por activo intenta **una sola** compra inicial excepcional al primer `next()` operable, sin exigir senales tecnicas ni filtros globales de compra. Las reglas de salida/proteccion siguen vigentes; una vez cerrada la posicion, las compras siguientes se rigen por la estrategia normal. No recupera activos excluidos antes del motor por problemas de datos/seleccion.
+- Se invoca `buy()` en `Logica_Trading.py`. El historial conserva `Tipo=COMPRA` por compatibilidad SQL y el texto `POSICION_INICIAL` en `Descripcion`; no se inventa un tipo SQL nuevo. La fecha/precio anotados en la razon de la operacion pueden representar la vela de decision, **no necesariamente el precio efectivo de ejecucion** de `backtesting.py`; esta diferencia queda pendiente de auditoria.
+- Es una simulacion de diagnostico distinta de la estrategia normal. Los resultados con y sin esta opcion **no son directamente comparables** como medida de calidad de las senales.
+
+**Estado verificado y limites (24/11/2026):**
+
+- HP250/TradingCoreOld: 370 pruebas tras incorporar posicion inicial; validacion visual de cinco activos (SAN.MC, SAN, ACS.MC, ACX.MC, ANA.MC). Posteriormente se incorporaron 23 pruebas de causalidad en `tests/unit/test_ema_v3_causality.py`; bateria total: **393 passed**.
+- Pruebas y capturas respaldan los escenarios observados, no una demostracion exhaustiva de ausencia de sesgo. Pendientes: auditoria separada de la vela y precio reales de ejecucion; comparativa clasico/v2/v3; casos temporales extremos y comprobacion exhaustiva de no repeticion de entrada inicial.
+- BreakEven se define operativamente como proteccion inicial mas exigente que el Stop Loss base, no necesariamente una salida sin perdida; no inferir errores por la etiqueta y el PnL aislados.
+- Esta documentacion describe la implementacion observada en HP250, **no autoriza despliegue a TradingCorePro** ni sustituye la verificacion de Git y pruebas de una sesion futura.
+
 ## 9. Reglas de Extensión
 
 Para añadir un nuevo indicador o filtro:
@@ -271,3 +303,16 @@ Para añadir un nuevo indicador o filtro:
 - La configuración funcional se trata como dato persistente por usuario.
 - Parámetros operativos de ejecución puntual pueden ser no persistentes (ejemplo: `end_date` con valor por defecto dinámico `ayer`).
 
+
+
+## 11. EMA unificada en la interfaz — contrato vigente desde 02/12/2026
+
+Esta seccion **actualiza** la descripcion historica de tres modos visibles en el apartado 8.1. Las versiones 1/2/3 permanecen documentadas como historial de semanticas del motor, pero el formulario de **nuevos backtests** ya no muestra un selector de version: presenta una unica **EMA** cuya semantica corresponde a `ema_config_version=3`.
+
+- Persistencia/compatibilidad: se mantienen `ema_config_version="3"`, los campos `ema_v3_buy_*`/`ema_v3_sell_*`, sus flags ON/OFF, roles `signal`/`filter` y parametros temporales; no renombrarlos a ciegas ni reinterpretar un JSON antiguo de modo clasico o v2 como si fuera v3. La compatibilidad historica del motor no equivale a disponer de un selector visible.
+- Semantica: compra y venta son bloques independientes; basta una senal activa verdadera (OR) y deben cumplirse todos los filtros activos (AND) sobre la misma vela. Condiciones OFF no participan. Los filtros internos de EMA no equivalen a los filtros globales de compra.
+- Vista: `templates/_tab_ema.html` presenta seis condiciones principales y doce adicionales por cada lado, con ajustes temporales, umbrales, controles ON/OFF, roles, ayudas y expresion de resumen. `templates/index.html` participa en el formulario. `routes/main_bp.py` y `routes/config_helpers.py` reciben y normalizan los datos.
+- Historial SQL: `routes/helpers.py` / `_build_strategy_short_title()` debe reconocer EMA cuando existan condiciones `ema_v3_buy_*` o `ema_v3_sell_*` **activadas**, no por la sola presencia de parametros, roles o umbrales. Debe conservar deteccion de EMA clasica y otros indicadores, asi como `BASE` para estrategias sin indicadores. La etiqueta se genera para la presentacion y su correccion no exige reescribir operaciones SQL.
+- Pruebas de contrato: `tests/unit/test_ema_unificacion_referencia.py`, `tests/unit/test_ema_unificacion_contrato.py` y `tests/unit/test_ema_titulo_unificado.py`. Suite completa comunicada tras los cambios: **425 passed** en ENVY-JUANTXU el 02/12/2026.
+- Verificacion empirica: tandas 60 y 61 coinciden en rendimiento agregado, operaciones por activo y, segun la comprobacion comunicada, detalle de los 24 registros operativos. Esto confirma la regresion concreta, no una equivalencia universal de todas las configuraciones ni resuelve la auditoria pendiente de causalidad y ejecucion.
+- Seguridad de despliegue: cambios solo en ENVY-JUANTXU; **no** se han autorizado commits, push ni cambios de TradingCorePro. Conservar stashes y modificaciones locales ajenas a EMA.

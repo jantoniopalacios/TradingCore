@@ -1,5 +1,24 @@
 # TradingCore - Handoff de continuidad
 
+## Punto de continuidad vigente — 02/12/2026 (ENVY-JUANTXU)
+
+**Este punto actualiza el estado de trabajo sin borrar los hitos historicos inferiores, que corresponden a fechas y entornos anteriores.** Fuente de verdad: repositorio local en ENVY-JUANTXU; esta copia se genero a partir de los documentos exportados el 02/12/2026 (sus ultimas entradas anteriores eran del 24/11/2026).
+
+- Entorno de desarrollo/pruebas: ENVY-JUANTXU, `C:\Users\juant\Proyectos\Python\TradingCore`; servidor web en `127.0.0.1:5001`, PostgreSQL de desarrollo en puerto 5433. Produccion `TradingCorePro` no modificada.
+- Ultima rama/HEAD comunicados durante esta linea de trabajo: `feature/deduplicacion-tandas` / `3b90ef6`. **No reconfirmados con `git status` y `git log` en este cierre**; comprobar antes de cualquier commit. Mantener intactos cambios locales previos y `stash@{0}` / `stash@{1}` hasta verificarlos y obtener autorizacion.
+- Ultima suite completa ejecutada en ENVY-JUANTXU: `python -m pytest -q` -> **425 passed** (02/12/2026, salida comunicada por el usuario). Secuencia: 393 de referencia anterior, 406 tras pruebas de linea base, 419 tras unificacion (+13) y 425 tras corregir etiqueta de historial (+6).
+- **EMA unificada para nuevas configuraciones**: se elimino del formulario el selector Clasico / v2 / v3 y se expone una unica estrategia denominada EMA, basada en la semantica de EMA v3: condiciones ON/OFF, Senales OR y Filtros AND independientes para compra y venta, 18 condiciones por lado (6 visibles + 12 avanzadas), parametros temporales, umbrales, ayudas y resumen logico. Se conservan `ema_config_version=3` y las claves `ema_v3_*` como contrato interno. No se modifico el motor EMA en el parche de unificacion.
+- Archivos modificados mediante `apply_ema_unificacion.py`: `scenarios/BacktestWeb/templates/_tab_ema.html`, `templates/index.html`, `routes/main_bp.py`, `routes/config_helpers.py`, `tests/unit/test_ema_unificacion_referencia.py`; nueva prueba `tests/unit/test_ema_unificacion_contrato.py`. Respaldo: `_backup_ema_unificacion\20261202_003251_237967`.
+- Guardado/carga JSON comprobados visualmente: 25/175, activaciones y roles por lado, expresiones logicas. En la nueva exportacion permanecen los valores operativos `ema_v3_*`; se detectaron diferencias en claves legacy no operativas (algunas `ema_v2_*` y `ema_slow_minimo`). **No interpretar sin auditoria las configuraciones historicas clasicas/v2 como EMA unificada.** Mantener compatibilidad del motor heredado hasta una decision especifica.
+- Regresion real controlada: tanda 60 (antes, 01/12/2026 23:24) frente a tanda 61 (despues, 01/12/2026 23:38), usuario `juan`, 1d, cinco activos `SAN.MC`, `SAN`, `ACS.MC`, `ACX.MC`, `ANA.MC`, EMA 25/175, BE activo, posicion inicial de diagnostico desactivada. **Ambas:** rentabilidad media -4,69 %, 12 operaciones completas (24 registros compra/venta); desglose SAN.MC -6,45 % (5), SAN -6,00 % (3), ACS.MC 0 % (0), ACX.MC -11,00 % (4), ANA.MC 0 % (0). Las comparaciones comunicadas de CSV indican identidad de los registros operativos salvo identificador de tanda. La equivalencia se limita a este escenario observado, no prueba todos los casos ni ausencia de sesgo temporal.
+- Incidencia solucionada: la nueva tanda se mostraba `BASE | BE (1d)` aunque ejecutaba EMA. `_build_strategy_short_title()` en `scenarios/BacktestWeb/routes/helpers.py` detectaba solo flags EMA clasicos. `apply_ema_titulo.py` amplio el reconocimiento a condiciones EMA actuales habilitadas; nueva prueba `tests/unit/test_ema_titulo_unificado.py`; respaldo `_backup_ema_titulo\20261202_004552_369213`. Tras reiniciar BacktestWeb, **captura de Historial SQL valida `EMA | BE (1d)`** en tanda 61 y anteriores, sin reescritura SQL.
+- En el arranque se identificaron dos procesos Python relacionados con BacktestWeb (PIDs 34280 y 40020); 40020 escuchaba en puerto 5001, se detuvo y el puerto quedo libre; se inicio una nueva instancia sin reloader. No asumir que el PID 34280 haya desaparecido ni iniciar varias instancias sin comprobar puertos/procesos.
+- **Sin commits ni push autorizados para esta unificacion.** `git diff --check`, estado de Git y lista de ficheros a incluir en cualquier futuro commit siguen pendientes de comprobacion final.
+
+**Proximos pasos, por separado:** (1) verificar estado final de Git y cambios ajenos, revisar `git diff --check`, instalar/verificar estas actualizaciones documentales sin sobrescribir cambios concurrentes, decidir commits especificos solo con autorizacion; (2) nueva conversacion para retencion automatica por defecto de cinco tandas, editable por usuario y sin borrado retroactivo ni perdida de preferencias; (3) auditoria separada de tiempo/precio de ejecucion, casos extremos de EMA y configuraciones historicas cuando se priorice.
+
+---
+
 ## Cómo reanudar
 Al retomar el proyecto:
 1. leer este documento completo;
@@ -202,3 +221,216 @@ python -m pytest -q
 2. Actualizar ARCHITECTURE.md con los contratos vigentes.
 3. Verificar los archivos exactos antes de cada commit documental.
 4. Abrir una conversacion independiente para el analisis funcional EMA.
+
+---
+
+## Continuidad EMA - analisis funcional y preparacion - 23/11/2026
+
+### Entornos y punto de control verificado
+- TradingCoreOld: servidor de pruebas en HP250; solo el responsable realiza pruebas y cambios.
+- TradingCorePro: servidor de produccion en DESKTOP-1A1F26I; ambos equipos usan el mismo repositorio remoto GitHub, pero mantienen copias locales independientes. No desplegar cambios sin validacion y autorizacion.
+- Ruta local comunicada en HP250: `C:\Users\juant\Proyectos\Python\TradingCore`.
+- Rama activa verificada: `feature/deduplicacion-tandas`; HEAD: `3b90ef6` (`docs: documentar cierre de deduplicacion y retencion de tandas`).
+- `git status`: seis archivos rastreados modificados ajenos a EMA: `routes/backtest_status.py`, `templates/_sidebar.html`, `templates/_tab_historial.html`, `templates/_tab_scheduler.html`, `templates/index.html` y `start_web.bat` (rutas bajo `scenarios/BacktestWeb/` donde corresponda); sin cambios preparados. Sin seguimiento: `Data_Files/`, `docs/Informe_auditoria_TradingCore.md`, `docs/PROJECT_HANDOFF_backup_2026-11-22.md`.
+- Stashes preservados: `stash@{0}` (`WIP cambios locales inesperados tras handoff`) y `stash@{1}` (`WIP cambios inesperados rutas scheduler`).
+- Pruebas antes de cambios EMA: `python -m pytest -q` -> **327 passed in 45.91s**, segun salida PowerShell del usuario.
+- `git status --short` sobre los cinco archivos EMA principales no mostro cambios locales.
+- La rama temporal `feature/ampliacion-filtros-ema` y el worktree adicional `TradingCore_EMA`, creados durante la preparacion, se retiraron sin errores; se continua en el repositorio habitual del HP250. No se hizo commit ni push para EMA.
+
+### Objetivo EMA acordado
+- Ofrecer al usuario la maxima libertad para combinar parametros EMA y evaluar estrategias distintas con backtesting de activos reales, sin imponer recetas de trading ni un editor ilimitado de reglas.
+- Una configuracion de COMPRA EMA y una de VENTA EMA, independientes, evaluadas mediante **AND entre todas las condiciones activadas** de cada bloque. Las desactivadas no intervienen; si no se activa ninguna, ese bloque EMA no genera senal.
+- Los cruces son **eventos puntuales**: solo se consideran verdaderos en la vela en que ocurren y el resto de condiciones activas han de cumplirse en esa misma vela; no quedan senales pendientes para velas posteriores.
+- Mantener la integracion de la senal EMA de compra en el OR general con otros indicadores y conservar la separacion de filtros globales de compra (AND) y cierres tecnicos.
+- Permitir combinaciones tecnicamente evaluables aunque sean contradictorias o no produzcan operaciones. Validar errores tecnicos de entrada, sin corregir ni bloquear decisiones de estrategia del usuario; advertencias informativas son admisibles.
+
+### Matriz de parametros propuesta para compra y venta
+- Periodos EMA rapida y lenta compartidos; evaluar por separado compra y venta.
+- Condiciones de cruce alcista/bajista; posicion relativa rapida encima/debajo; pendiente ascendente/descendente de cada EMA; minimos y maximos locales de cada EMA.
+- Separacion porcentual minima y maxima; distinguir separacion con signo y distancia absoluta.
+- Evolucion de separacion: acercamiento y alejamiento; numero de velas de confirmacion; cambio minimo porcentual; ventanas temporales.
+- Evaluacion temporal configurable: comparacion con N velas atras o persistencia N velas consecutivas; cambio minimo por vela o acumulado. Precisar semantica exacta al implementar y cubrirla con tests.
+- No confundir el periodo de calculo EMA con la ventana de pendiente ni las velas de confirmacion.
+
+### Interfaz y ayuda aprobadas como direccion de diseno
+- Configuracion **progresiva**: mostrar parametros especificos al activar cada condicion; conservar valores ocultos al desactivar; controles compactos para escritorio y una columna en movil.
+- Ayuda contextual accesible por raton y toque para cada control, con definicion, ejemplo, consecuencia operativa y limitacion. Revisar integralmente la ayuda modal EMA.
+- Resumen visible de las condiciones activadas; preservar controles existentes y trazabilidad de motivos de entrada/salida para interpretar graficos y resultados.
+- La adaptacion del menu principal lateral es una funcionalidad distinta y queda fuera de esta linea de trabajo.
+
+### Revision de codigo y riesgos detectados en instantanea aportada
+- Fuentes examinadas: `TradingCore_fuentes.zip` y documentacion compartida; la instantanea no sustituye al repositorio local vigente.
+- `estrategia_system.py`: la serie EMA rapida depende de `ema_cruce_signal`; revisarla para que las condiciones independientes dispongan de datos.
+- `Filtro_EMA.py`: posible retorno temprano que omite filtros porcentuales configurados; separar senales de filtros globales.
+- `Logica_Trading.py`: revisar interaccion del fallback Buy & Hold con filtros aplicados y preservar el OR entre indicadores.
+- La configuracion historica EMA utiliza OR entre ciertas senales internas y algunos controles cumplen simultaneamente papel de senal y filtro. **Pendiente definir compatibilidad/migracion de configuraciones guardadas**; no alterar silenciosamente resultados anteriores.
+
+### Estado y siguientes pasos
+- **Completado:** analisis funcional inicial, matriz propuesta, decisiones de combinacion AND interna y comportamiento puntual de cruces, revision de interfaz y comprobaciones Git/pruebas de partida.
+- **Pendiente:** validar la matriz contra los archivos locales completos actuales y cerrar detalles de semantica temporal, compatibilidad historica, esquema de configuracion, tests y trazabilidad antes de editar codigo.
+- Proxima accion recomendada: revisar esta actualizacion documental frente a `docs/PROJECT_HANDOFF.md` del HP250, sin sobrescribir cambios inesperados. Tras aprobacion, incorporar el apartado al handoff y comprobar su diff. No modificar codigo ni desplegar hasta revisar requisitos y pruebas.
+
+---
+
+## EMA v2 - implementacion y validacion funcional - 23/11/2026
+
+### Implementacion realizada en TradingCoreOld
+- EMA v2 instalada en HP250 mediante TradingCore_EMA_v2_iteracion_completa.zip.
+- Motor con bloques independientes de COMPRA y VENTA, evaluados mediante AND.
+- Incorporadas condiciones de cruces, pendientes, extremos locales, separaciones porcentuales y evolucion de distancia.
+- Parametros temporales de comparacion, confirmacion y cambio minimo.
+- Interfaz con seleccion de modo Clasico / EMA v2, ayudas y resumen de condiciones activas.
+- Persistencia e integracion de parametros EMA v2 con el motor.
+- Trazabilidad de los motivos EMA v2 en el historial de operaciones.
+- El modo clasico se mantiene separado por version; falta validar su equivalencia mediante backtests reales.
+
+### Pruebas automatizadas
+- En HP250: python -m pytest -q
+- Resultado comunicado: 353 passed.
+- Referencia anterior: 327 passed.
+- No se han comunicado fallos en la bateria completa.
+
+### Backtests funcionales EMA v2
+- Fecha: 23/11/2026.
+- Intervalo: 1d. Cinco activos: SAN.MC, SAN, ACS.MC, ACX.MC y ANA.MC.
+- EMA rapida: 25. EMA lenta: 175.
+- Venta en las tres pruebas: fast_descending.
+- Prueba 1: compra fast_ascending.
+  Resultado medio: +94.48 %. Operaciones registradas: 403.
+- Prueba 2: compra fast_ascending AND slow_ascending.
+  Resultado medio: +98.94 %. Operaciones registradas: 334.
+- Prueba 3: compra cross_up AND fast_ascending.
+  Resultado medio: -1.88 %. Operaciones registradas: 23.
+- Las tres pruebas finalizaron y mostraron resultados en el historial SQL.
+- El historial registra explicitamente los nombres de las condiciones EMA v2.
+- Los graficos muestran las operaciones y las series EMA rapida y lenta.
+- La reduccion de operaciones en la tercera prueba es coherente con un cruce puntual, pero no sustituye a una comprobacion vela por vela.
+- Las rentabilidades son resultados historicos del backtest, no una validacion de rentabilidad futura.
+
+### Aspectos pendientes
+1. Verificar cruces puntuales frente a las EMA de la vela anterior y actual.
+2. Comprobar AND y umbrales temporales con casos de borde y backtests adicionales.
+3. Comparar resultados del modo clasico con ejecuciones previas para confirmar compatibilidad.
+4. Mejorar la visibilidad progresiva de parametros temporales no aplicables.
+5. Revisar el resumen del grafico que muestra "Indicadores activos: Ninguno" pese a representar las EMA.
+6. Completar la validacion funcional antes de considerar cerrada EMA v2.
+7. Actualizar ARCHITECTURE.md con los contratos EMA v2 una vez estabilizados.
+
+### Seguridad y continuidad
+- Cambios implementados exclusivamente en TradingCoreOld (HP250).
+- TradingCorePro no modificado ni desplegado.
+- Sin commit ni push autorizados para EMA v2.
+- Preservar los cambios locales ajenos a EMA y los stashes existentes.
+- Proximo paso recomendado: comprobar compatibilidad real del modo clasico y los casos de borde de EMA v2.
+---
+
+## EMA v3 - señales OR, filtros AND e interfaz compacta
+
+### Implementacion
+- EMA v3 instalada en TradingCoreOld (HP250).
+- Cada condicion EMA dispone de ON/OFF y funcion Señal (OR) o Filtro (AND).
+- Compra y venta se configuran independientemente.
+- Una operacion EMA requiere al menos una señal verdadera y todos los filtros EMA activos verdaderos en la misma vela.
+- Las condiciones desactivadas no intervienen.
+- Se mantienen separados los modos clasico, EMA v2 y EMA v3 para preservar las configuraciones historicas.
+- La interfaz se ha compactado: seis condiciones principales por bloque, doce avanzadas plegables y parametros temporales plegables.
+- Corregido el resumen dinamico de señales y filtros; funcionamiento comprobado visualmente.
+
+### Pruebas y validacion
+- Ultima bateria completa comunicada: python -m pytest -q -> 365 passed.
+- Backtest EMA v3 realizado el 23/11/2026 a las 23:20.
+- Cinco activos, intervalo 1d: SAN.MC, SAN, ACS.MC, ACX.MC y ANA.MC.
+- Compra: cross_up OR slow_minimum, con fast_ascending como filtro AND.
+- Venta: fast_descending como señal.
+- Rendimiento medio registrado: +7.12 %.
+- Operaciones registradas: 60.
+- El historial identifica señales y filtros que participan en las operaciones.
+- En ACX.MC se verifico una compra con cross_up y slow_minimum simultaneos y otra con solo slow_minimum.
+- Se observaron avisos de reutilizacion de datos de cache de Yahoo; diferenciarlos de fallos del motor EMA.
+- La interfaz compacta fue validada visualmente tras instalarse, manteniendo 365 pruebas superadas.
+
+### Decisiones y trabajo pendiente
+- Mantener disponibles las condiciones EMA avanzadas sin eliminarlas del motor.
+- Revisar posteriormente que condiciones conviene mostrar como principales o recomendar como filtros.
+- Incorporar compra inicial opcional, una sola vez por activo, respetando los filtros globales de compra.
+- Mantener el comportamiento B&H heredado exclusivamente para compatibilidad clasica.
+- No considerar concluidas las pruebas de compatibilidad clasica ni la validacion exhaustiva de cruces y umbrales temporales.
+- Revisar el resumen de indicadores del grafico, que puede mostrar "Ninguno" aunque represente EMA.
+- Actualizar docs/ARCHITECTURE.md cuando se estabilicen los contratos finales.
+- No se han realizado commits ni push de EMA v3 ni despliegue a TradingCorePro.
+
+---
+
+## Posicion inicial de diagnostico - validacion 24/11/2026
+
+- Incorporado control en Gestion de activos, desactivado por defecto.
+- Posicion inicial incondicional por activo, sin exigir señales ni filtros de compra.
+- Tras el cierre, las entradas posteriores utilizan la estrategia normal.
+- Operacion identificada como POSICION_INICIAL en el historial SQL.
+- Parche aplicado mediante instalador compatible con los cambios locales.
+- Bateria completa: 370 passed.
+- Backtest real con cinco activos: SAN.MC, SAN, ACS.MC, ACX.MC y ANA.MC.
+- Verificada visualmente la entrada POSICION_INICIAL en los cinco activos.
+- Comprobadas salidas tecnicas EMA y salidas por Stop Loss.
+- Comprobadas compras tecnicas EMA v3 posteriores a la posicion inicial.
+- Pendiente verificar exhaustivamente que no se repite la entrada forzada por activo.
+- Pendiente revisar etiquetas StopLoss (BreakEven) asociadas a perdidas significativas.
+- Pendiente validar de forma especifica la ejecucion temporal y el respeto al modelo de precios.
+- Sin commits ni push. TradingCorePro no modificado.
+
+---
+
+## Auditoria de causalidad EMA v3 - 24/11/2026
+
+- Incorporado tests/unit/test_ema_v3_causality.py.
+- Ejecutadas 23 pruebas especificas de causalidad en HP250: 23 passed.
+- Bateria completa posterior: 393 passed en 33.24 segundos.
+- Comprobados los cruces puntuales y la confirmacion de extremos locales.
+- Comprobada la independencia de las señales anteriores frente a datos futuros en los casos incluidos.
+- Comprobada la combinacion OR de señales y AND de filtros EMA v3.
+- Incluidos casos limite temporales y de compatibilidad EMA v2/v3.
+- No se ha modificado el motor durante esta fase.
+- Pendiente verificar el momento y precio de ejecucion de las ordenes.
+- Pendiente ampliar la validacion de casos extremos cuando corresponda.
+- Sin commits ni push. TradingCorePro no modificado.
+
+---
+
+## Cierre documental EMA v3 y posicion inicial - 24/11/2026
+
+### Entorno y estado comprobado
+- Desarrollo y pruebas en TradingCoreOld (HP250), ruta `C:\Users\juant\Proyectos\Python\TradingCore`.
+- Ultima rama activa **observada** en esta conversacion: `feature/deduplicacion-tandas`. Referencia de commit **historica, no reconfirmada al cierre**: `3b90ef6`.
+- Ultima suite completa comunicada por el usuario: `python -m pytest -q` -> **393 passed in 33.24s** (24/11/2026).
+- El comando `git diff --check -- docs/PROJECT_HANDOFF.md` termino sin errores; solo aviso informativo de conversion LF/CRLF.
+- Ningun commit ni push autorizado para EMA v2/v3 o posicion inicial en esta conversacion. TradingCorePro no modificado.
+
+### Funcionalidades completadas y alcance de validacion
+- EMA v3: condiciones ON/OFF con papel senal OR o filtro AND por bloque, compra y venta independientes; interfaz compacta y resumen dinamico comprobados.
+- Posicion inicial de diagnostico: control en Gestion de activos, desactivado por defecto; una entrada incondicional por activo seguida de gestion y entradas normales. Comprobada visualmente en SAN.MC, SAN, ACS.MC, ACX.MC y ANA.MC.
+- Auditoria de causalidad EMA: `tests/unit/test_ema_v3_causality.py`, 23 pruebas nuevas superadas en HP250; 393 superadas en total. No se modifico el motor durante esta auditoria.
+- Se ha preparado una actualizacion de `docs/ARCHITECTURE.md` para reflejar los contratos y sus limites. Verificar que esta instalada antes de iniciar la nueva conversacion.
+
+### Pendientes y riesgos que deben permanecer visibles
+- **Siguiente linea de trabajo, en una conversacion nueva**: auditoria del motor de backtesting, momento de generacion de senales frente a vela y precio efectivo de ejecucion; investigar potencial `look-ahead bias` sin presuponer defecto.
+- EMA: comparar configuraciones clasica, v2 y v3; ampliar pruebas de umbrales temporales y compatibilidad historica.
+- Posicion inicial: comprobar exhaustivamente que no se repite por activo y reconciliar marca de decision, precio de la orden y precio efectivo real.
+- BreakEven: proteccion de perdidas inicial mas exigente que el Stop Loss ordinario, segun aclaracion del usuario; su etiqueta con perdida no demuestra fallo.
+- No incluir en futuros commits archivos `Data_Files`, ZIP, pruebas temporales ni cambios ajenos a la funcionalidad. Preservar stashes y modificaciones locales preexistentes.
+
+### Protocolo de inicio de la conversacion nueva
+- Leer `docs/PROJECT_HANDOFF.md` y `docs/ARCHITECTURE.md` **actuales del HP250**. Los archivos del proyecto ChatGPT son copias y no se sincronizan automaticamente.
+- Verificar en orden y con un solo comando PowerShell por turno: `git status`, `git log --oneline -5`, `git stash list` y `python -m pytest -q` cuando corresponda. No asumir rama, HEAD ni stashes basandose en este cierre.
+- No modificar codigo ni hacer commit/push sin verificar el estado real y recibir autorizacion.
+
+## Cierre Git - 02/12/2026
+
+- Rama: feature/deduplicacion-tandas.
+- Commit EMA: b3ece43.
+- Commit posicion inicial de diagnostico: ab7b171.
+- Documentacion instalada y revisada.
+- git diff --check: sin errores, solo avisos LF/CRLF.
+- Suite de referencia: 425 pruebas superadas.
+- Pendiente: commit documental y comprobacion final de Git.
+- Scheduler y otros cambios independientes quedan fuera de estos commits.
+- Sin push ni despliegue en TradingCorePro.
