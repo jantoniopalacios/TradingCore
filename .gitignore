@@ -65,7 +65,11 @@ backup_*
 site/
 
 # --- Configuraciones locales de usuarios de Backtest ---
-Data_files/Backtest_config/**/*.json
+Data_Files/Backtest_config/**/*.json
 # --- Cache fundamental normalizada generada ---
 Data_Files/Fundamentals/
 Data_Files/Fundamentals_Legacy/
+
+# --- Cache de pruebas y paquetes locales de datos ---
+.pytest_cache/
+/Data_Files/*.zip
