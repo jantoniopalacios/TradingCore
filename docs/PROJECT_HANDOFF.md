@@ -5,17 +5,44 @@
 **Este punto actualiza el estado de trabajo sin borrar los hitos historicos inferiores, que corresponden a fechas y entornos anteriores.** Fuente de verdad: repositorio local en ENVY-JUANTXU; esta copia se genero a partir de los documentos exportados el 02/12/2026 (sus ultimas entradas anteriores eran del 24/11/2026).
 
 - Entorno de desarrollo/pruebas: ENVY-JUANTXU, `C:\Users\juant\Proyectos\Python\TradingCore`; servidor web en `127.0.0.1:5001`, PostgreSQL de desarrollo en puerto 5433. Produccion `TradingCorePro` no modificada.
-- Ultima rama/HEAD comunicados durante esta linea de trabajo: `feature/deduplicacion-tandas` / `3b90ef6`. **No reconfirmados con `git status` y `git log` en este cierre**; comprobar antes de cualquier commit. Mantener intactos cambios locales previos y `stash@{0}` / `stash@{1}` hasta verificarlos y obtener autorizacion.
-- Ultima suite completa ejecutada en ENVY-JUANTXU: `python -m pytest -q` -> **425 passed** (02/12/2026, salida comunicada por el usuario). Secuencia: 393 de referencia anterior, 406 tras pruebas de linea base, 419 tras unificacion (+13) y 425 tras corregir etiqueta de historial (+6).
+- Rama/HEAD verificados el 02/12/2026: `feature/deduplicacion-tandas` / `525e6c3`. Ambos stashes conservados; siete archivos rastreados modificados, sin cambios preparados. Reconfirmar antes de cualquier commit.
+- Ultima suite completa ejecutada en ENVY-JUANTXU: `python -m pytest -q` -> **425 passed in 10.37s** (02/12/2026, comprobacion final comunicada en el cierre EMA). Secuencia: 393 de referencia anterior, 406 tras pruebas de linea base, 419 tras unificacion (+13) y 425 tras corregir etiqueta de historial (+6).
 - **EMA unificada para nuevas configuraciones**: se elimino del formulario el selector Clasico / v2 / v3 y se expone una unica estrategia denominada EMA, basada en la semantica de EMA v3: condiciones ON/OFF, Senales OR y Filtros AND independientes para compra y venta, 18 condiciones por lado (6 visibles + 12 avanzadas), parametros temporales, umbrales, ayudas y resumen logico. Se conservan `ema_config_version=3` y las claves `ema_v3_*` como contrato interno. No se modifico el motor EMA en el parche de unificacion.
 - Archivos modificados mediante `apply_ema_unificacion.py`: `scenarios/BacktestWeb/templates/_tab_ema.html`, `templates/index.html`, `routes/main_bp.py`, `routes/config_helpers.py`, `tests/unit/test_ema_unificacion_referencia.py`; nueva prueba `tests/unit/test_ema_unificacion_contrato.py`. Respaldo: `_backup_ema_unificacion\20261202_003251_237967`.
 - Guardado/carga JSON comprobados visualmente: 25/175, activaciones y roles por lado, expresiones logicas. En la nueva exportacion permanecen los valores operativos `ema_v3_*`; se detectaron diferencias en claves legacy no operativas (algunas `ema_v2_*` y `ema_slow_minimo`). **No interpretar sin auditoria las configuraciones historicas clasicas/v2 como EMA unificada.** Mantener compatibilidad del motor heredado hasta una decision especifica.
 - Regresion real controlada: tanda 60 (antes, 01/12/2026 23:24) frente a tanda 61 (despues, 01/12/2026 23:38), usuario `juan`, 1d, cinco activos `SAN.MC`, `SAN`, `ACS.MC`, `ACX.MC`, `ANA.MC`, EMA 25/175, BE activo, posicion inicial de diagnostico desactivada. **Ambas:** rentabilidad media -4,69 %, 12 operaciones completas (24 registros compra/venta); desglose SAN.MC -6,45 % (5), SAN -6,00 % (3), ACS.MC 0 % (0), ACX.MC -11,00 % (4), ANA.MC 0 % (0). Las comparaciones comunicadas de CSV indican identidad de los registros operativos salvo identificador de tanda. La equivalencia se limita a este escenario observado, no prueba todos los casos ni ausencia de sesgo temporal.
 - Incidencia solucionada: la nueva tanda se mostraba `BASE | BE (1d)` aunque ejecutaba EMA. `_build_strategy_short_title()` en `scenarios/BacktestWeb/routes/helpers.py` detectaba solo flags EMA clasicos. `apply_ema_titulo.py` amplio el reconocimiento a condiciones EMA actuales habilitadas; nueva prueba `tests/unit/test_ema_titulo_unificado.py`; respaldo `_backup_ema_titulo\20261202_004552_369213`. Tras reiniciar BacktestWeb, **captura de Historial SQL valida `EMA | BE (1d)`** en tanda 61 y anteriores, sin reescritura SQL.
 - En el arranque se identificaron dos procesos Python relacionados con BacktestWeb (PIDs 34280 y 40020); 40020 escuchaba en puerto 5001, se detuvo y el puerto quedo libre; se inicio una nueva instancia sin reloader. No asumir que el PID 34280 haya desaparecido ni iniciar varias instancias sin comprobar puertos/procesos.
-- **Sin commits ni push autorizados para esta unificacion.** `git diff --check`, estado de Git y lista de ficheros a incluir en cualquier futuro commit siguen pendientes de comprobacion final.
+- **Commits locales autorizados en la conversacion EMA:** `b3ece43`, `ab7b171`, `525e6c3`. Sin push ni despliegue. El 02/12/2026 se reconfirmaron HEAD, ambos stashes y `git diff --check` sin errores (aviso LF/CRLF).
 
-**Proximos pasos, por separado:** (1) verificar estado final de Git y cambios ajenos, revisar `git diff --check`, instalar/verificar estas actualizaciones documentales sin sobrescribir cambios concurrentes, decidir commits especificos solo con autorizacion; (2) nueva conversacion para retencion automatica por defecto de cinco tandas, editable por usuario y sin borrado retroactivo ni perdida de preferencias; (3) auditoria separada de tiempo/precio de ejecucion, casos extremos de EMA y configuraciones historicas cuando se priorice.
+**Proximos pasos, por separado:** retencion automatica por defecto de cinco tandas, editable por usuario y sin borrado retroactivo ni perdida de preferencias; revisar primero la implementacion existente. Auditoria separada de tiempo/precio de ejecucion, casos extremos de EMA, configuraciones historicas y scheduler cuando se prioricen.
+
+---
+
+## Cierre técnico de migración HP250 → ENVY — 02/12/2026
+
+### Objetivo y entornos
+- ENVY-JUANTXU es el laboratorio independiente de desarrollo y pruebas de TradingCoreOld, no un sustituto de producción. Ruta `C:\Users\juant\Proyectos\Python\TradingCore`.
+- TradingCorePro en DESKTOP-1A1F26I queda intacto; HP250-ELENA permanece como respaldo de origen, con TradingCore detenido al finalizar la transferencia. No se ha reconfirmado su estado posteriormente.
+- Transferencia del directorio completo, incluido `.git`, mediante TAR con SHA-256 coincidente en origen y destino. Se conservaron los cambios locales y los dos stashes.
+- En ambos equipos se conservaron `TradingCore_migracion.tar`, `TradingCore_backup_20261124_234813.sql` y `requirements_migracion.txt` en el directorio de usuario. Contienen datos privados; no compartir ni incorporar a Git. El respaldo SQL lógico no se ha probado mediante restauración.
+- Python 3.13.7 y 106 paquetes reproducidos a partir del inventario real; `pip check` correcto y comparación de inventarios sin diferencias. Entorno nuevo `.venv`; copia antigua `.venv_hp250` conservada durante la migración.
+- PostgreSQL embebido 16.11, `data_pg`, puerto 5433; copia física con origen detenido limpiamente. Acceso SQL verificado en ENVY: `trading_db` de 1024 MB, 14 usuarios, 656 símbolos, 5663 resultados y 87945 trades en la comprobación inicial. No son recuentos actuales ni una comparación fila a fila con origen.
+
+### Validaciones
+- HP250: referencia histórica 393 passed en 33.24 s. ENVY tras migración: 393 passed en 15.20 s, con PostgreSQL detenido. Posteriormente, en la conversación EMA: 425 passed en 10.37 s y regresión real de tandas 60/61 documentada arriba.
+- `start_web.bat` y `stop_web.bat`: puerto 5001 en ENVY, 5000 en otros equipos; escucha web local 127.0.0.1 en ENVY, comportamiento anterior en otros equipos.
+- El 02/12/2026 se verificó un ciclo arranque/parada: códigos 0, `/login` HTTP 200, PostgreSQL de TradingCore en 5433, liberación de 5001/5433 y ningún proceso residual detectado tras parada. AutoPromjetPostgreSQL permaneció activo en 5432 con PID 22928 durante ambas pruebas. Su web en 5000 estaba detenida; no se probó la coexistencia simultánea de ambas webs.
+- Scheduler: tarea programada `Backtest` deshabilitada, ningún proceso Python del scheduler detectado antes ni después del arranque; PID/JSON heredados del 16/11/2026 conservados. No activar ni ejecutar `--ahora` sin revisión de configuración y destinatarios. No se ha auditado exhaustivamente todo mecanismo de inicio automático.
+- El lanzador comprueba disponibilidad del puerto SQL, no identidad inequívoca del clúster antes de arrancar; la comprobación manual `pg_ctl status -D data_pg` sí identificó el clúster local. La dirección Tailscale histórica de otros equipos requiere revisión si se usa.
+
+### Git y continuidad
+- Rama `feature/deduplicacion-tandas`, HEAD `525e6c3` comprobados el 02/12/2026. Dos stashes intactos: `WIP cambios locales inesperados tras handoff` y `WIP cambios inesperados rutas scheduler`.
+- Siete archivos rastreados pendientes antes de esta actualización: `scenarios/BacktestWeb/routes/backtest_status.py`, `scenarios/BacktestWeb/templates/_sidebar.html`, `_tab_historial.html`, `_tab_scheduler.html`, `index.html` (estos cuatro últimos bajo templates), `start_web.bat`, `stop_web.bat`. Sin staged; `git diff --check` correcto salvo aviso LF/CRLF. Preservar datos y artefactos sin seguimiento.
+- No se hicieron commits ni push en la conversación de migración. Los tres commits de EMA/posición inicial/documentación pertenecen a otra conversación.
+- El cierre técnico del laboratorio está validado; quedan instalación y revisión de esta actualización documental y confirmación del último arranque si se desea dejarlo activo. No se recibió la salida de ese último arranque junto al ZIP documental.
+- Pendientes no bloqueantes: restauración de respaldo SQL en entorno aislado, auditoría del scheduler y correo, coexistencia de ambas webs, verificación específica de VS Code y equivalencia histórica entre equipos con datos y parámetros idénticos. No confundir la regresión EMA dentro de ENVY con comparación HP250/ENVY.
+- Al iniciar nuevas conversaciones, usar documentación local vigente y verificar Git, stashes y pruebas. Se pueden agrupar comandos de consulta del mismo contexto cuando el usuario lo solicite, manteniendo revisión previa de cambios. No desplegar a producción sin autorización y validación específica.
 
 ---
 
@@ -431,6 +458,6 @@ python -m pytest -q
 - Documentacion instalada y revisada.
 - git diff --check: sin errores, solo avisos LF/CRLF.
 - Suite de referencia: 425 pruebas superadas.
-- Pendiente: commit documental y comprobacion final de Git.
+- Commit documental `525e6c3` confirmado el 02/12/2026; suite final comunicada: 425 passed in 10.37s.
 - Scheduler y otros cambios independientes quedan fuera de estos commits.
 - Sin push ni despliegue en TradingCorePro.

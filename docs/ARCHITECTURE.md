@@ -2,7 +2,7 @@
 
 Documento canónico de arquitectura funcional y técnica de la aplicación.
 
-Última actualización: 02/12/2026 (adenda EMA unificada; se conservan las secciones históricas)
+Última actualización: 02/12/2026 (EMA unificada y separación de entornos; se conservan las secciones históricas)
 
 ## 1. Visión General
 
@@ -315,4 +315,21 @@ Esta seccion **actualiza** la descripcion historica de tres modos visibles en el
 - Historial SQL: `routes/helpers.py` / `_build_strategy_short_title()` debe reconocer EMA cuando existan condiciones `ema_v3_buy_*` o `ema_v3_sell_*` **activadas**, no por la sola presencia de parametros, roles o umbrales. Debe conservar deteccion de EMA clasica y otros indicadores, asi como `BASE` para estrategias sin indicadores. La etiqueta se genera para la presentacion y su correccion no exige reescribir operaciones SQL.
 - Pruebas de contrato: `tests/unit/test_ema_unificacion_referencia.py`, `tests/unit/test_ema_unificacion_contrato.py` y `tests/unit/test_ema_titulo_unificado.py`. Suite completa comunicada tras los cambios: **425 passed** en ENVY-JUANTXU el 02/12/2026.
 - Verificacion empirica: tandas 60 y 61 coinciden en rendimiento agregado, operaciones por activo y, segun la comprobacion comunicada, detalle de los 24 registros operativos. Esto confirma la regresion concreta, no una equivalencia universal de todas las configuraciones ni resuelve la auditoria pendiente de causalidad y ejecucion.
-- Seguridad de despliegue: cambios solo en ENVY-JUANTXU; **no** se han autorizado commits, push ni cambios de TradingCorePro. Conservar stashes y modificaciones locales ajenas a EMA.
+- Seguridad de despliegue: cambios solo en ENVY-JUANTXU; commits locales autorizados `b3ece43`, `ab7b171`, `525e6c3`; sin push ni cambios de TradingCorePro. Conservar stashes y modificaciones locales ajenas a EMA.
+
+## 12. Entornos de desarrollo y producción — 02/12/2026
+
+| Entorno | Equipo | Función | Web | PostgreSQL |
+|---|---|---|---|---|
+| TradingCoreOld | ENVY-JUANTXU | Desarrollo y pruebas | 127.0.0.1:5001 | 5433, clúster embebido independiente |
+| TradingCorePro | DESKTOP-1A1F26I | Producción | Sin cambios en esta migración | Sin cambios en esta migración |
+| Respaldo de origen | HP250-ELENA | Recuperación de la migración | Detenido al transferir | Detenido al transferir |
+| AutoPromjet | ENVY-JUANTXU | Aplicación independiente | 5000 (asignación prevista) | 5432, servicio AutoPromjetPostgreSQL |
+
+- TradingCoreOld utiliza `C:\Users\juant\Proyectos\Python\TradingCore`, `.venv` con Python 3.13.7 y PostgreSQL embebido 16.11 en `data_pg`. Las bases de datos son independientes; no dirigir las pruebas a producción.
+- `start_web.bat` y `stop_web.bat` seleccionan 5001 por nombre de equipo en ENVY y conservan 5000 en otros equipos. El arranque en ENVY usa `--host=127.0.0.1 --port=5001 --no-debug --no-reloader`. `app.py` ya admite puerto por argumento o `TRADINGCORE_WEB_PORT`; no fue necesario modificarlo. Los scripts de diagnóstico que aún referencian 5000 deben revisarse antes de utilizarlos en ENVY.
+- El lanzador de parada comprueba módulo y puerto en la línea de comandos del proceso web antes de terminarlo; PostgreSQL se detiene por directorio de datos. El arranque comprueba disponibilidad del puerto SQL, no identidad del clúster, por lo que conviene verificar `pg_ctl status -D data_pg` ante conflictos.
+- Validación del 02/12/2026: arranque y parada con código 0, HTTP 200 en `/login`, puertos 5001/5433 liberados al parar, sin procesos residuales detectados; servicio AutoPromjetPostgreSQL activo en 5432 durante todo el ciclo. No se probó ambas webs simultáneamente.
+- Scheduler de desarrollo no activado: tarea `Backtest` deshabilitada y ningún proceso detectado durante las comprobaciones. Los archivos PID/estado heredados no equivalen a ejecución activa. Auditar arranque automático, configuración por usuario y correo antes de habilitarlo.
+- La transferencia física y el respaldo SQL lógico se conservaron por separado. La restauración lógica no está validada. Mantener secretos, datos y respaldos fuera de Git y de los paquetes compartidos con ChatGPT.
+- La promoción de mejoras desde ENVY a producción exige revisión de cambios, pruebas y autorización explícita. Los resultados del laboratorio no implican despliegue ni equivalencia universal.
