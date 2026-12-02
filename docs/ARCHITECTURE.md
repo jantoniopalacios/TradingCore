@@ -2,7 +2,7 @@
 
 Documento canónico de arquitectura funcional y técnica de la aplicación.
 
-Última actualización: 02/12/2026 (EMA unificada y separación de entornos; se conservan las secciones históricas)
+Última actualización: 02/12/2026 (EMA unificada, separación de entornos y consolidación del repositorio; se conservan las secciones históricas)
 
 ## 1. Visión General
 
@@ -333,3 +333,12 @@ Esta seccion **actualiza** la descripcion historica de tres modos visibles en el
 - Scheduler de desarrollo no activado: tarea `Backtest` deshabilitada y ningún proceso detectado durante las comprobaciones. Los archivos PID/estado heredados no equivalen a ejecución activa. Auditar arranque automático, configuración por usuario y correo antes de habilitarlo.
 - La transferencia física y el respaldo SQL lógico se conservaron por separado. La restauración lógica no está validada. Mantener secretos, datos y respaldos fuera de Git y de los paquetes compartidos con ChatGPT.
 - La promoción de mejoras desde ENVY a producción exige revisión de cambios, pruebas y autorización explícita. Los resultados del laboratorio no implican despliegue ni equivalencia universal.
+
+## 13. Organización del repositorio y vistas operativas — 02/12/2026
+
+- Código versionado: `trading_engine/`, `scenarios/`, `scripts/`, `tests/`; documentación vigente en `docs/`, automatización en `.github/`. Mantener las rutas operativas existentes.
+- Datos e infraestructura locales: `Data_Files/`, `data_pg/`, `pgsql/`, `.venv/`, `logs/`, resultados y configuraciones locales de `Backtesting/`. No trasladar ni versionar datos sensibles o generados; consultar `.gitignore` para las reglas concretas. Se normalizó la ruta de configuraciones JSON y se añadieron `.pytest_cache/` y `/Data_Files/*.zip`.
+- Materiales históricos de desarrollo: `C:\Users\juant\Proyectos\Python\TradingCore_Archivo`, fuera del repositorio; 36 elementos archivados con manifiestos y registros de movimientos. No constituye por sí solo un respaldo independiente del equipo.
+- Historial SQL (`d416c5b`): `_tab_historial.html` muestra número de activos con símbolos en ayuda emergente, mantiene detalle individual y acciones; fecha y estado de cada activo permanecen en el detalle. Configuración y descarga CSV verificadas; borrado no ejecutado.
+- Scheduler (`bd81466`): `_tab_scheduler.html` muestra monitorización sin botones manuales de inicio/parada/refresco; `index.html` programa consultas cada 15 s con comprobación de visibilidad. Se observaron respuestas HTTP 200; no se verificó la suspensión en pestaña oculta. La administración prevista es desde Windows; funciones y endpoints de control no quedan deshabilitados por retirar botones. Auditar permisos, estado heredado, jobs, arranque y correo antes de activar.
+- Suite comunicada después de la limpieza: 425 pruebas superadas en 16.42 s. El informe `docs/Informe_auditoria_TradingCore.md` es una referencia histórica del commit `9bca38b`, pendiente de contrastar con el código vigente.
