@@ -1062,6 +1062,14 @@
         refreshSchedulerOnTabEntry();
         setTimeout(refreshSchedulerOnTabEntry, 120);
         setTimeout(refreshSchedulerOnTabEntry, 500);
+
+        // Actualizar el panel cada 15 segundos, solo cuando esté visible.
+        setInterval(() => {
+            if (!document.hidden) {
+                refreshSchedulerOnTabEntry();
+            }
+        }, 15000);
+
     }
 
     document.addEventListener('DOMContentLoaded', () => initSchedulerTabRefreshHooks());
