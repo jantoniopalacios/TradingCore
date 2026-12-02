@@ -1,5 +1,12 @@
 # TradingCore - Handoff de continuidad
 
+## Planificación vigente — 03/12/2026
+
+- Prioridades acordadas: FUND (fundamentales), MOTOR (motor), SQL (recuperación), SCHED (scheduler), RET (retención). MANT conserva rendimiento, observabilidad y mantenimiento como línea revisable.
+- Fuente canónica de planificación: [Plans/ROADMAP.md](Plans/ROADMAP.md). Prevalece sobre las recomendaciones históricas de este handoff. Desarrollo incremental: primera entrega útil, validación, documentación y posibilidad de pausar y retomar por ID. No esperar al cierre de toda una línea para considerar despliegues autorizados.
+- Último cierre Git comunicado y verificado: `a9db478`, rama `feature/deduplicacion-tandas`, cero cambios pendientes, dos stashes conservados, 425 pruebas en 16,42 s. No asumir que sigue vigente. Commits finales: `52182bc` y `a9db478`; sin push ni cambios de producción.
+- Próxima conversación: FUND-01, diagnóstico de fundamentales y definición de la primera mejora útil. Consultar también [convenciones](Index/CONVENCIONES_DOCUMENTACION.md) e [impacto funcional](Summaries/IMPACTO_FUNCIONAL_EVOLUCION_TRADINGCORE.md). Actualizar ambos registros de seguimiento (plan y handoff) tras cada incremento; sincronizar las copias compartidas de ChatGPT manualmente.
+
 ## Punto de continuidad vigente — 02/12/2026 (ENVY-JUANTXU)
 
 **Este punto actualiza el estado de trabajo sin borrar los hitos historicos inferiores, que corresponden a fechas y entornos anteriores.** Fuente de verdad: repositorio local en ENVY-JUANTXU; esta revision incorpora el cierre de migracion y limpieza del 02/12/2026.

@@ -8,6 +8,10 @@ Manual práctico basado en el flujo de trabajo utilizado durante la revisión, r
 
 **Proyecto:** TradingCore
 
+## Nota operativa vigente — 03/12/2026
+
+ENVY es laboratorio, no producción. Web local 5001 y PostgreSQL 5433; AutoPromjet tiene 5000 asignado y SQL 5432. Para las consultas de este manual definir `$webPort = if ($env:COMPUTERNAME -eq 'ENVY-JUANTXU') { 5001 } else { 5000 }`. Verificar identidad del proceso y del clúster, no solo el puerto. Los lanzadores se adaptaron; scripts de diagnóstico antiguos pueden seguir usando 5000. No iniciar scheduler, correo ni ejecuciones manuales sin revisar permisos y destinatarios. No aplicar ni eliminar stashes, ni ejecutar operaciones destructivas, commits, merge o push sin autorización. El plan vivo es [ROADMAP.md](Plans/ROADMAP.md); trabajar por incrementos y registrar continuidad.
+
 ## Cómo utilizar este manual
 
 El objetivo es poder repetir manualmente el proceso que hemos seguido: observar el estado real del repositorio, aislar cambios, hacer modificaciones pequeñas y reversibles, verificar, integrar, documentar y dejar un punto de recuperación claro. Los ejemplos usan las rutas y nombres de TradingCore, pero el método es reutilizable en otros proyectos Python/Git.
@@ -30,7 +34,7 @@ El objetivo es poder repetir manualmente el proceso que hemos seguido: observar 
 
 7. Integrar mediante fast-forward cuando sea posible y volver a verificar.
 
-8. Realizar una prueba funcional sobre una única instancia realmente reiniciada; en cambios web, comprobar antes los procesos que escuchan en el puerto 5000.
+8. Realizar una prueba funcional sobre una única instancia realmente reiniciada; en cambios web, comprobar antes los procesos que escuchan en el puerto web del equipo.
 
 9. Documentar, etiquetar y limpiar respaldos temporales solo al final.
 
@@ -174,21 +178,21 @@ ForEach-Object {
 
 | Objetivo | Comando | Qué hace | Cuándo usarlo |
 | --- | --- | --- | --- |
-| Puerto 5000 | $pid5000 = (Get-NetTCPConnection -LocalPort 5000 -State Listen).OwningProcess | Obtiene PID del proceso que escucha el puerto web. | Evitar instancias duplicadas. |
-| Proceso por PID | Get-CimInstance Win32_Process -Filter "ProcessId=$pid5000" \| Select-Object ProcessId, ExecutablePath, CommandLine | Muestra ejecutable y línea de comandos. | Confirmar qué aplicación ocupa el puerto. |
+| Puerto web | $webPid = (Get-NetTCPConnection -LocalPort $webPort -State Listen).OwningProcess | Obtiene PID del proceso que escucha el puerto web. | Evitar instancias duplicadas. |
+| Proceso por PID | Get-CimInstance Win32_Process -Filter "ProcessId=$webPid" \| Select-Object ProcessId, ExecutablePath, CommandLine | Muestra ejecutable y línea de comandos. | Confirmar qué aplicación ocupa el puerto. |
 | Comando completo | Get-CimInstance Win32_Process -Filter "ProcessId=6716" \| Select-Object -ExpandProperty CommandLine | Evita truncado de CommandLine. | Ver módulo/script exacto lanzado. |
 | Matar árbol | taskkill /PID 6716 /T /F | Finaliza proceso y descendientes. | Solo después de confirmar el PID. |
-| Comprobar puerto libre | Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue | No devuelve nada si el puerto está libre. | Antes de reiniciar la web. |
+| Comprobar puerto libre | Get-NetTCPConnection -LocalPort $webPort -State Listen -ErrorAction SilentlyContinue | No devuelve nada si el puerto está libre. | Antes de reiniciar la web. |
 | Buscar scheduler | Get-CimInstance Win32_Process \| Where-Object { $_.CommandLine -match "backtest_scheduler.py" } \| Select-Object ProcessId, ParentProcessId, CommandLine | Localiza procesos del scheduler. | Diagnóstico de duplicados/huérfanos. |
 | PID file | Test-Path .\logs\backtest_scheduler.pid | Comprueba si existe el PID persistido. | Después de detener el scheduler. |
 
 ## 11. Arranque y verificación de TradingCore
 
-La operación normal de la aplicación web se realiza con `.\start_web.bat` y `.\stop_web.bat`. El arranque comprueba PostgreSQL y el puerto 5000 antes de crear una nueva instancia.
+La operación normal de la aplicación web se realiza con `.\start_web.bat` y `.\stop_web.bat`. El arranque comprueba PostgreSQL y el puerto web del equipo antes de crear una nueva instancia.
 
-`start_web.bat` trabaja desde la raíz del proyecto, comprueba PostgreSQL e identifica el PID, proceso y línea de comandos del listener del puerto 5000. Si el puerto ya está ocupado, no lanza una segunda instancia. Tras el arranque valida `/login` y devuelve un código de salida coherente con el resultado.
+`start_web.bat` trabaja desde la raíz del proyecto, comprueba PostgreSQL e identifica el PID, proceso y línea de comandos del listener del puerto web del equipo. Si el puerto ya está ocupado, no lanza una segunda instancia. Tras el arranque valida `/login` y devuelve un código de salida coherente con el resultado.
 
-`stop_web.bat` obtiene primero el PID propietario del puerto 5000 y comprueba que corresponda a `scenarios.BacktestWeb.app`. Si el puerto pertenece a otro programa, no termina ese proceso ni detiene PostgreSQL. Si reconoce TradingCore, libera el puerto y después detiene PostgreSQL.
+`stop_web.bat` obtiene primero el PID propietario del puerto web del equipo y comprueba que corresponda a `scenarios.BacktestWeb.app`. Si el puerto pertenece a otro programa, no termina ese proceso ni detiene PostgreSQL. Si reconoce TradingCore, libera el puerto y después detiene PostgreSQL.
 
 #### Clave para bootstrap fundamental Alpha Vantage
 
@@ -204,7 +208,7 @@ Esta asignación es temporal: solo está disponible en esa sesión y en los proc
 
 | Objetivo | Comando | Qué hace | Cuándo usarlo |
 | --- | --- | --- | --- |
-| Arrancar web | .\start_web.bat | Comprueba PostgreSQL, puerto 5000 y lanza BacktestWeb si procede. | Prueba funcional o arranque normal. |
+| Arrancar web | .\start_web.bat | Comprueba PostgreSQL, puerto web del equipo y lanza BacktestWeb si procede. | Prueba funcional o arranque normal. |
 | Arrancar scheduler | .\run_backtest_scheduler.bat | Ejecuta el scheduler con el Python configurado. | Validar jobs y operación programada. |
 | Suite de verificación | `.\scripts\verify.ps1` | Ejecuta 4 pasos: sintaxis Python, tests base, estado del servidor web y estado Git. | Antes de un commit importante y después de un merge. |
 | Import NumPy | .\.venv\Scripts\python.exe -c "import sys; print(sys.executable); import numpy; print(numpy.__version__)" | Comprueba intérprete y NumPy. | Si el arranque parece bloquearse durante imports. |
@@ -508,9 +512,9 @@ En cambios de plantillas Jinja/HTML, la prueba visual debe hacerse contra una ú
 
 `.\scripts\verify.ps1`
 
-Comprobar el paso `[3/4] Web server state` y confirmar qué PID, proceso y línea de comandos están escuchando en el puerto 5000. Para reiniciar la aplicación utilizar `.\stop_web.bat` y después `.\start_web.bat`. `stop_web.bat` verifica previamente que el listener corresponda a TradingCore y no termina procesos ajenos. Después realizar `Ctrl+F5` en el navegador.
+En ENVY comprobar directamente el puerto 5001 y el comando del proceso; `scripts/verify.ps1` puede seguir consultando 5000. Comprobar el paso `[3/4] Web server state` y confirmar qué PID, proceso y línea de comandos están escuchando en el puerto web del equipo. Para reiniciar la aplicación utilizar `.\stop_web.bat` y después `.\start_web.bat`. `stop_web.bat` verifica previamente que el listener corresponda a TradingCore y no termina procesos ajenos. Después realizar `Ctrl+F5` en el navegador.
 
-- ☐ Una única instancia TradingCore identificada como listener del puerto 5000.
+- ☐ Una única instancia TradingCore identificada como listener del puerto web del equipo.
 
 - ☐ Rama y cwd confirmados antes de arrancar.
 

@@ -1,6 +1,6 @@
 # Convenciones de Documentacion
 
-Ultima actualizacion: 19/09/2026
+Ultima actualizacion: 03/12/2026
 
 Este documento define el formato recomendado para mantener uniformidad en todos los archivos `.md` de `docs/`.
 
@@ -112,7 +112,7 @@ Cada documento debe identificarse como uno de estos dos tipos:
 Esta clasificacion debe mantenerse alineada con:
 
 - `scenarios/BacktestWeb/file_handler.py` (`DOCS_ALLOWED_FOR_USER` e `is_docs_path_allowed`);
-- `docs/Index/00_INDEX_DOCUMENTACION.md`;
+- `docs/README.md`;
 - los tests de autorizacion documental por rol.
 
 ## 9. Definition of Done documental
@@ -137,4 +137,8 @@ Todo cambio funcional debe revisar, antes de darse por cerrado, si requiere actu
 
 - Manual de usuario vigente: `docs/User/MANUAL_USUARIO_TRADINGCORE.md`
 - Arquitectura vigente y referencia canonica tecnica: `docs/ARCHITECTURE.md`
-- Navegacion general: `docs/Index/00_INDEX_DOCUMENTACION.md`
+- Navegacion general: `docs/README.md`
+
+## 11. Desarrollo incremental y continuidad
+
+La planificación canónica está en [ROADMAP.md](../Plans/ROADMAP.md). Trabajar por incrementos pequeños y útiles con ID estable; acordar alcance y aceptación antes de implementar. Registrar pausa y próxima acción, dependencias y estado de despliegue; cambiar prioridades sin perder trabajo pendiente. Actualizar [handoff](../PROJECT_HANDOFF.md), plan e impacto funcional al cerrar o pausar; arquitectura si cambian contratos. Revisar ayudas y manual de usuario cuando proceda. Validar en ENVY antes de considerar producción; commit, merge, tag y push requieren autorización cuando corresponda. Ningún cambio de documentación altera por sí solo permisos de acceso.

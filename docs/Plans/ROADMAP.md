@@ -1,3 +1,76 @@
+# Hoja de ruta de TradingCore
+
+Actualización: 03/12/2026. Audiencia: administración y desarrollo.
+
+## 1. Propósito y punto de partida
+
+Plan vivo de prioridades, entregas incrementales y continuidad. El [handoff](../PROJECT_HANDOFF.md) registra el estado técnico; la [arquitectura](../ARCHITECTURE.md) define los contratos; el [impacto funcional](../Summaries/IMPACTO_FUNCIONAL_EVOLUCION_TRADINGCORE.md) registra efectos sobre usuarios y estrategias. No duplicar el historial de commits.
+
+Último cierre verificado: ENVY, rama `feature/deduplicacion-tandas`, HEAD `a9db478`, árbol limpio, dos stashes conservados, 425 pruebas en 16,42 s. Reconfirmar al iniciar cada sesión. Producción no modificada en ese cierre; no inferir que sus funcionalidades coinciden con ENVY.
+
+## 2. Prioridades vigentes acordadas
+
+| Orden | ID | Línea | Situación inicial | Próximo incremento |
+|---|---|---|---|---|
+| 1 | FUND | Datos fundamentales | EPS normalizado existente; evolución pendiente | FUND-01 |
+| 2 | MOTOR | Motor y backtesting | Validación parcial; auditoría pendiente | MOTOR-01 |
+| 3 | SQL | Respaldo y recuperación | Copia lógica existente, restauración no probada | SQL-01 |
+| 4 | SCHED | Scheduler y correo | Monitorización validada parcialmente; ejecución no auditada | SCHED-01 |
+| 5 | RET | Retención de tandas | Retención con consentimiento existente; nuevo valor por defecto pendiente | RET-01 |
+| Revisable | MANT | Observabilidad, rendimiento y mantenimiento | Línea recuperada del plan anterior | MANT-01 |
+
+Orden flexible: se puede cambiar de línea tras un incremento estable, o pausar dejando un punto de recuperación verificable. Si se prevén migraciones SQL o eliminaciones reales, adelantar la prueba de recuperación correspondiente. No activar scheduler/correo antes de su revisión. La seguridad y la causalidad no se posponen si son requisitos del incremento actual.
+
+## 3. Incrementos propuestos
+
+Los identificadores son estables; el orden interno y el alcance se acuerdan al iniciar cada incremento. Todos los incrementos de esta tabla son **propuestos**, no funcionalidades nuevas ya implementadas ni compromisos de despliegue. Los estados de producción deben verificarse aparte.
+
+| ID | Entrega mínima / valor | Dependencia y aceptación |
+|---|---|---|
+| FUND-01 | Auditoría de datos, código, cobertura y necesidades; elegir primera mejora útil | Inventario real sin cambios ni llamadas externas innecesarias; diagnóstico y alcance consensuados |
+| FUND-02 | Cobertura EPS comprensible: suficiencia, continuidad y vigencia | FUND-01; distinguir periodos ausentes, discontinuos y fechas no verificadas; no alterar fórmulas |
+| FUND-03 | Evaluación de proveedores y contrato mínimo de datos para una nueva métrica | FUND-01; identidad emisor/activo, moneda, unidad, periodicidad, origen, publicación y revisiones; evaluar cuotas y cobertura |
+| FUND-04 | Primera métrica adicional consultable en el dashboard, sin modificar estrategias | FUND-03; elegir métrica por utilidad y cobertura; trazabilidad, pruebas offline y compatibilidad |
+| FUND-05 | Añadir ingresos, OCF y CapEx uno a uno; FCF cuando los datos sean comparables | FUND-04; validar signo, unidad, moneda y periodo; separar casos sectoriales; no inventar datos |
+| FUND-06 | Histórico fiable por métrica, objetivo de 20 trimestres consecutivos | Contrato FUND-03; verificar cobertura y disponibilidad temporal, distinguir revisiones y faltantes |
+| FUND-07 | Actualización independiente, persistencia segura y reintentos | Auditoría de concurrencia; adelantar protecciones si se requieren antes; conservar fallback hasta validar equivalencia |
+| FUND-08 | Nuevas valoraciones/filtros opcionales, una capacidad por entrega | Datos fiables y pruebas temporales; preservar PER/LTM/PER M5Y/MoS/Full Ratio hasta aprobar cambios |
+| MOTOR-01 | Auditoría de señal, vela y precio efectivo | Casos reproducibles con datos fijos; distinguir decisión y ejecución |
+| MOTOR-02 | Auditoría de rentabilidad, costes, stops y posición inicial | MOTOR-01; casos límite y coherencia SQL/gráfico |
+| MOTOR-03 | Regresiones de OR/AND, causalidad y compatibilidad EMA histórica | Pruebas independientes; corregir solo defectos demostrados |
+| SQL-01 | Restaurar copia lógica en clúster aislado | Nunca sobre producción ni clúster activo; verificar inventario, roles y relaciones |
+| SQL-02 | Procedimiento reproducible de backup y recuperación | SQL-01; validar integridad, periodicidad y conservación |
+| SCHED-01 | Diagnóstico de tareas Windows, PID/estado, permisos y jobs | Solo lectura; verificar endpoints y destinatarios sin enviar correo |
+| SCHED-02 | Ejecución controlada y recuperación de errores | SCHED-01; evitar duplicados, probar concurrencia y estados sin proveedores reales |
+| SCHED-03 | Notificación y programación fiables | SCHED-02; validar destinatarios con transporte simulado antes de habilitar |
+| RET-01 | Revisar retención existente y proponer cinco tandas por defecto editables | Preservar preferencias, consentimiento y ausencia de borrado retroactivo |
+| RET-02 | Validar límites, aislamiento y eliminación transaccional | RET-01; recuperación SQL probada antes de borrados reales; pruebas de concurrencia e IDs |
+| MANT-01 | Medir tiempos, logs, cachés y artefactos | Línea base reproducible; sin modificar resultados |
+| MANT-02 | Optimizar un cuello de botella a la vez | MANT-01; equivalencia de resultados y medición antes/después |
+| MANT-03 | Retirar legacy de forma controlada y separar utilidades | Compatibilidad y cobertura demostradas; no retirar fallback fundamental prematuramente |
+
+## 4. Desarrollo incremental y seguimiento
+
+- Elegir la menor entrega que aporte valor real o reduzca un riesgo comprobable; no esperar a completar toda la línea para considerar su despliegue autorizado.
+- Antes de editar, revisar estado Git, stashes, código y pruebas vigentes. Una conversación por incremento o alcance coherente; agrupar consultas relacionadas si el usuario lo solicita.
+- Conservar contratos, preferencias y datos; evitar cambios ajenos. Probar sin proveedores externos reales cuando corresponda.
+- Estados de trabajo: propuesto, planificado, en desarrollo, en pausa, en validación, validado en ENVY, descartado. Registrar el despliegue separadamente: no verificado, no desplegado, desplegado y verificado. Nunca deducir despliegue de un commit local.
+- Al iniciar o pausar: registrar ID, objetivo, alcance mínimo, dependencias, criterios de aceptación, estado, rama/commit verificado, archivos/pruebas relevantes, decisiones, riesgos, siguiente acción y estado de producción. Mantener el árbol estable o documentar cambios pendientes; no aplicar/eliminar stashes sin permiso.
+- Al cerrar: pruebas específicas y generales pertinentes, validación funcional, diff limpio, revisión de ayudas/manual, impacto funcional (también si no se espera impacto), handoff y roadmap actualizados. Arquitectura solo si cambian contratos. Commit, merge, tag y push únicamente cuando procedan y estén autorizados.
+- Prioridades revisables en cualquier momento; conservar IDs e incrementos aplazados. No imponer fechas ficticias.
+
+## 5. Hitos anteriores y pendientes recuperados
+
+El plan original registró manual de usuario, acceso por rol, MACD, contratos UI/configuración/motor, tests combinados, arranque/parada web y primera capa fundamental como cerrados. No equivalen a auditoría integral actual. Las mejoras EMA, diagnóstico de posición inicial, persistencia/retención y migración a ENVY constan en el handoff. Mantener los pendientes de UX fundamental (acciones, mensajes, ayudas), compatibilidad Q0/Q3 y FR legacy, cobertura, diagnóstico y rendimiento. Revisar documentación de usuario y ayudas en cada entrega. El informe histórico de auditoría orienta FUND-01 y MOTOR-01, pero sus hallazgos requieren revalidación.
+
+## 6. Próxima conversación
+
+**FUND-01 — revisión de fundamentales y definición del primer incremento útil.** Primero diagnóstico y acuerdo de alcance; no modificar código ni producción todavía. Consultar los documentos canónicos y solicitar un paquete actualizado de los archivos relevantes.
+
+## 7. Referencia histórica del plan original
+
+El texto siguiente conserva el contenido íntegro del plan de septiembre (última actualización declarada 29/09/2026). Sus prioridades, rutas históricas y referencias a `main`, puertos y validaciones describen aquel momento, no instrucciones vigentes. Las secciones 1–6 anteriores prevalecen. Los nombres de documentos retirados se conservan aquí como referencias históricas, no enlaces activos.
+
 # Plan de siguientes pasos - TradingCore
 
 Última actualización: 29/09/2026

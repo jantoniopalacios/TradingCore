@@ -365,3 +365,18 @@ Al cerrar cada bloque del plan se debe añadir una entrada que indique:
 7. incertidumbres o aspectos todavía pendientes.
 
 Si un bloque no tiene impacto funcional esperado, debe registrarse igualmente con la frase **“sin impacto funcional esperado sobre los resultados de las estrategias”**.
+
+## 14. Actualización de impacto — noviembre y diciembre de 2026
+
+| Hito (validación en desarrollo, no despliegue acreditado) | Impacto para el usuario y resultados | Referencia y límites |
+|---|---|---|
+| Persistencia atómica y retención | Guardado de tandas completas; eliminación autorizada posterior. Puede cambiar qué resultados se conservan, no su cálculo esperado. | 3a3ec56, 917211e, f7a0cc7; revisar concurrencia, IDs y recuperación antes de borrados reales. |
+| EMA unificada | Una interfaz EMA con señales OR y filtros AND independientes. Configuraciones clásicas/v2 no deben reinterpretarse automáticamente. | b3ece43; tandas 60/61 coincidentes en escenario observado, no equivalencia universal. Repetir comparativas si cambia semántica. |
+| Posición inicial de diagnóstico | Compra excepcional inicial opcional; modifica resultados cuando se activa. No comparar directamente con estrategia normal. | ab7b171; pendiente auditar ejecución efectiva y repetición. |
+| Migración y lanzadores ENVY | Sin impacto funcional esperado sobre los resultados de las estrategias; equivalencia entre equipos no demostrada. | 9384741, 323776e; restauración SQL pendiente. |
+| Historial compacto | Sin impacto funcional esperado sobre los resultados de las estrategias; detalle y exportación conservados. | d416c5b; borrado no probado. |
+| Monitorización scheduler | Sin impacto funcional esperado sobre los resultados de las estrategias; cambia presentación y consultas, no acredita ejecución ni correo. | bd81466; no activar antes de auditar. |
+| Limpieza, exclusiones y documentación | Sin impacto funcional esperado sobre los resultados de las estrategias. | 52182bc, a9db478; 425 pruebas en 16,42 s. |
+| Reorganización documental y prioridades | Sin impacto funcional esperado sobre los resultados de las estrategias; propuesta exclusivamente documental. | Commit pendiente; no modifica código ni requiere repetir backtests por sí misma. |
+
+Mantener este registro por incremento, distinguiendo siempre validación en ENVY y despliegue autorizado en producción.
