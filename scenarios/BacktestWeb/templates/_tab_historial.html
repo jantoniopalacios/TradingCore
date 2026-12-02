@@ -137,9 +137,12 @@ function ejecutarLimpiezaDatos() {
                 {% endif %}
 
                 <td>
-                    {% for r in datos.activos %}
-                        <span class="badge border text-dark bg-white shadow-sm">{{ r.symbol }}</span>
-                    {% endfor %}
+                    <span class="badge border text-dark bg-white shadow-sm"
+                          title="{{ datos.activos|map(attribute='symbol')|join(', ') }}"
+                          aria-label="Activos con resultados: {{ datos.activos|map(attribute='symbol')|join(', ') }}"
+                          tabindex="0">
+                        {{ num_activos }} {{ "activo" if num_activos == 1 else "activos" }}
+                    </span>
                 </td>
                 
                 <td>
@@ -147,34 +150,20 @@ function ejecutarLimpiezaDatos() {
                         {{ avg_return|round(2) }}%
                     </span>
                 </td>
-                
-                <td class="text-center small text-muted">
-                    {{ datos.ultima_operacion_fecha if datos.ultima_operacion_fecha else '-' }}
-                </td>
-                
-                <td class="text-center">
-                    {% if datos.ultima_operacion_tipo and datos.ultima_operacion_tipo != '-' %}
-                        <span class="badge {{ 'bg-success' if datos.ultima_operacion_tipo == 'Dentro' else 'bg-secondary' }}">
-                            {{ datos.ultima_operacion_tipo }}
-                        </span>
-                    {% else %}
-                        <span class="text-muted">-</span>
-                    {% endif %}
-                </td>
 
                 <td class="text-end">
                     <div class="btn-group">
-                        <button type="button" class="btn btn-sm btn-outline-primary" 
+                        <button type="button" class="btn btn-sm btn-outline-primary" title="Ver configuración de la tanda" aria-label="Ver configuración de la tanda"
                                 onclick="event.stopPropagation(); verConfiguracion('{{ tanda_id }}', '{{ datos.activos[0].id }}')">
                             <i class="bi bi-gear-fill"></i>
                         </button>
                         
                         <a href="{{ url_for('main.export_tanda', tanda_id=datos.id_tanda, usuario_id=datos.usuario_id) }}" 
-                           class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation();">
+                           class="btn btn-sm btn-outline-secondary" title="Exportar trades de la tanda (CSV)" aria-label="Exportar trades de la tanda" onclick="event.stopPropagation();">
                             <i class="bi bi-download"></i>
                         </a>
 
-                        <button type="button" class="btn btn-sm btn-danger" 
+                        <button type="button" class="btn btn-sm btn-danger" title="Eliminar tanda" aria-label="Eliminar tanda"
                                 onclick="confirmDelete(event, '{{ url_for('main.eliminar_backtest', id_estrategia=datos.id_tanda, usuario_id=datos.usuario_id) }}', 'Tanda #{{ tanda_id }}')">
                             <i class="bi bi-trash"></i>
                         </button>
