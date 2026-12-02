@@ -1,5 +1,9 @@
 @echo off
 setlocal EnableExtensions
+set "WEB_PORT=5000"
+set "WEB_HOST=0.0.0.0"
+if /I "%COMPUTERNAME%"=="ENVY-JUANTXU" set "WEB_PORT=5001"
+if /I "%COMPUTERNAME%"=="ENVY-JUANTXU" set "WEB_HOST=127.0.0.1"
 title Finalizador TradingCore
 
 :: --- CONFIGURACION ---
@@ -14,28 +18,28 @@ echo ==========================================
 echo    DETENIENDO INFRAESTRUCTURA TRADING
 echo ==========================================
 
-:: 1. LOCALIZAR EL PROPIETARIO REAL DEL PUERTO 5000
-echo [*] Comprobando servidor web en puerto 5000...
+:: 1. LOCALIZAR EL PROPIETARIO REAL DEL PUERTO %WEB_PORT%
+echo [*] Comprobando servidor web en puerto %WEB_PORT%...
 
 set "WEB_PID="
-for /f "delims=" %%P in ('powershell -NoProfile -Command "$c = @(Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue); if ($c.Count -gt 0) { $c[0].OwningProcess }"') do (
+for /f "delims=" %%P in ('powershell -NoProfile -Command "$c = @(Get-NetTCPConnection -LocalPort %WEB_PORT% -State Listen -ErrorAction SilentlyContinue); if ($c.Count -gt 0) { $c[0].OwningProcess }"') do (
     set "WEB_PID=%%P"
 )
 
 if not defined WEB_PID (
-    echo [OK] No hay ningun proceso escuchando en el puerto 5000.
+    echo [OK] No hay ningun proceso escuchando en el puerto %WEB_PORT%.
     goto :stop_postgres
 )
 
-echo [*] Proceso propietario del puerto 5000:
+echo [*] Proceso propietario del puerto %WEB_PORT%:
 powershell -NoProfile -Command "$p = Get-CimInstance Win32_Process -Filter 'ProcessId = %WEB_PID%' -ErrorAction SilentlyContinue; if ($p) { Write-Host ('    PID:     ' + $p.ProcessId); Write-Host ('    Proceso: ' + $p.Name); Write-Host ('    Comando: ' + $p.CommandLine) }"
 
 :: Verificar que el listener es realmente TradingCore
-powershell -NoProfile -Command "$p = Get-CimInstance Win32_Process -Filter 'ProcessId = %WEB_PID%' -ErrorAction SilentlyContinue; if ($p -and $p.CommandLine -match 'scenarios\.BacktestWeb\.app' -and $p.CommandLine -match '--port(?:=|\s+)5000') { exit 0 } else { exit 1 }" >nul 2>&1
+powershell -NoProfile -Command "$p = Get-CimInstance Win32_Process -Filter 'ProcessId = %WEB_PID%' -ErrorAction SilentlyContinue; if ($p -and $p.CommandLine -match 'scenarios\.BacktestWeb\.app' -and $p.CommandLine -match '--port(?:=|\s+)%WEB_PORT%') { exit 0 } else { exit 1 }" >nul 2>&1
 
 if errorlevel 1 (
     echo.
-    echo [ERROR] El puerto 5000 esta ocupado por un proceso que no se ha identificado
+    echo [ERROR] El puerto %WEB_PORT% esta ocupado por un proceso que no se ha identificado
     echo como el servidor TradingCore esperado.
     echo Por seguridad NO se terminara ese proceso.
     echo Tampoco se detendra PostgreSQL.
@@ -58,7 +62,7 @@ set "WEB_STOPPED=0"
 
 for /L %%i in (1,1,10) do (
     set "CURRENT_PID="
-    for /f "delims=" %%P in ('powershell -NoProfile -Command "$c = @(Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue); if ($c.Count -gt 0) { $c[0].OwningProcess }"') do (
+    for /f "delims=" %%P in ('powershell -NoProfile -Command "$c = @(Get-NetTCPConnection -LocalPort %WEB_PORT% -State Listen -ErrorAction SilentlyContinue); if ($c.Count -gt 0) { $c[0].OwningProcess }"') do (
         set "CURRENT_PID=%%P"
     )
 
@@ -73,12 +77,12 @@ for /L %%i in (1,1,10) do (
 :web_stopped
 
 if not "%WEB_STOPPED%"=="1" (
-    echo [ERROR] El puerto 5000 sigue ocupado despues de detener el servidor.
+    echo [ERROR] El puerto %WEB_PORT% sigue ocupado despues de detener el servidor.
     timeout /t 5
     exit /b 1
 )
 
-echo [OK] Servidor TradingCore Web detenido. Puerto 5000 libre.
+echo [OK] Servidor TradingCore Web detenido. Puerto %WEB_PORT% libre.
 
 :stop_postgres
 

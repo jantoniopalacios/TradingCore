@@ -1,5 +1,9 @@
 @echo off
 setlocal EnableExtensions
+set "WEB_PORT=5000"
+set "WEB_HOST=0.0.0.0"
+if /I "%COMPUTERNAME%"=="ENVY-JUANTXU" set "WEB_PORT=5001"
+if /I "%COMPUTERNAME%"=="ENVY-JUANTXU" set "WEB_HOST=127.0.0.1"
 title Gestor TradingCore
 
 :: --- CONFIGURACION ---
@@ -51,17 +55,17 @@ if not "%PG_READY%"=="1" (
     exit /b 1
 )
 
-:: 2. COMPROBAR PROPIETARIO REAL DEL PUERTO 5000
-echo [*] Comprobando servidor web en puerto 5000...
+:: 2. COMPROBAR PROPIETARIO REAL DEL PUERTO %WEB_PORT%
+echo [*] Comprobando servidor web en puerto %WEB_PORT%...
 
 set "WEB_PID="
-for /f "delims=" %%P in ('powershell -NoProfile -Command "$c = @(Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue); if ($c.Count -gt 0) { $c[0].OwningProcess }"') do (
+for /f "delims=" %%P in ('powershell -NoProfile -Command "$c = @(Get-NetTCPConnection -LocalPort %WEB_PORT% -State Listen -ErrorAction SilentlyContinue); if ($c.Count -gt 0) { $c[0].OwningProcess }"') do (
     set "WEB_PID=%%P"
 )
 
 if defined WEB_PID (
     echo.
-    echo [ADVERTENCIA] El puerto 5000 ya esta ocupado.
+    echo [ADVERTENCIA] El puerto %WEB_PORT% ya esta ocupado.
     echo [*] Proceso propietario:
     powershell -NoProfile -Command "$p = Get-CimInstance Win32_Process -Filter 'ProcessId = %WEB_PID%' -ErrorAction SilentlyContinue; if ($p) { Write-Host ('    PID:     ' + $p.ProcessId); Write-Host ('    Proceso: ' + $p.Name); Write-Host ('    Comando: ' + $p.CommandLine) } else { Write-Host '    No se pudo consultar el proceso.' }"
     echo.
@@ -78,7 +82,7 @@ for /f "delims=" %%P in ('powershell -NoProfile -Command "$p = @(Get-CimInstance
 
 if defined ORPHAN_PID (
     echo.
-    echo [ADVERTENCIA] Existe un proceso TradingCore Web sin listener detectado en puerto 5000.
+    echo [ADVERTENCIA] Existe un proceso TradingCore Web sin listener detectado en puerto %WEB_PORT%.
     powershell -NoProfile -Command "$p = Get-CimInstance Win32_Process -Filter 'ProcessId = %ORPHAN_PID%' -ErrorAction SilentlyContinue; if ($p) { Write-Host ('    PID:     ' + $p.ProcessId); Write-Host ('    Proceso: ' + $p.Name); Write-Host ('    Comando: ' + $p.CommandLine) }"
     echo.
     echo Revisalo o detenlo antes de lanzar una nueva instancia.
@@ -89,7 +93,7 @@ if defined ORPHAN_PID (
 :: 3. LANZAR SERVIDOR EN SEGUNDO PLANO
 echo [*] Lanzando servidor TradingCore Web en segundo plano...
 
-powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath '%PYTHON_EXE%' -ArgumentList '-m %APP_PATH% --host=0.0.0.0 --port=5000 --no-debug --no-reloader' -WorkingDirectory '%PROJECT_ROOT%' -WindowStyle Hidden"
+powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath '%PYTHON_EXE%' -ArgumentList '-m %APP_PATH% --host=%WEB_HOST% --port=%WEB_PORT% --no-debug --no-reloader' -WorkingDirectory '%PROJECT_ROOT%' -WindowStyle Hidden"
 
 timeout /t 2 >nul
 
@@ -97,7 +101,7 @@ timeout /t 2 >nul
 set "WEB_READY=0"
 
 for /L %%i in (1,1,12) do (
-    powershell -NoProfile -Command "try { $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:5000/login -TimeoutSec 3; if ($r.StatusCode -ge 200 -and $r.StatusCode -lt 500) { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
+    powershell -NoProfile -Command "try { $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:%WEB_PORT%/login -TimeoutSec 3; if ($r.StatusCode -ge 200 -and $r.StatusCode -lt 500) { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
     if not errorlevel 1 (
         set "WEB_READY=1"
         goto :web_ready
@@ -109,32 +113,32 @@ for /L %%i in (1,1,12) do (
 
 :: Fallback: listener activo aunque /login aun no responda
 if not "%WEB_READY%"=="1" (
-    powershell -NoProfile -Command "if (Test-NetConnection -ComputerName 127.0.0.1 -Port 5000 -InformationLevel Quiet) { exit 0 } else { exit 1 }" >nul 2>&1
+    powershell -NoProfile -Command "if (Test-NetConnection -ComputerName 127.0.0.1 -Port %WEB_PORT% -InformationLevel Quiet) { exit 0 } else { exit 1 }" >nul 2>&1
 
     if not errorlevel 1 (
         set "WEB_READY=1"
-        echo [ADVERTENCIA] El puerto 5000 esta activo, pero /login aun no responde. Puede estar iniciando.
+        echo [ADVERTENCIA] El puerto %WEB_PORT% esta activo, pero /login aun no responde. Puede estar iniciando.
     )
 )
 
 if "%WEB_READY%"=="1" (
     set "WEB_PID="
-    for /f "delims=" %%P in ('powershell -NoProfile -Command "$c = @(Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue); if ($c.Count -gt 0) { $c[0].OwningProcess }"') do (
+    for /f "delims=" %%P in ('powershell -NoProfile -Command "$c = @(Get-NetTCPConnection -LocalPort %WEB_PORT% -State Listen -ErrorAction SilentlyContinue); if ($c.Count -gt 0) { $c[0].OwningProcess }"') do (
         set "WEB_PID=%%P"
         echo PID servidor web: %%P
     )
 
     echo.
     echo [EXITO] Infraestructura lista.
-    echo Acceso local:          http://127.0.0.1:5000
-    echo Acceso via Tailscale:  http://tradingcore:5000
+    echo Acceso local:          http://127.0.0.1:%WEB_PORT%
+    if /I not "%COMPUTERNAME%"=="ENVY-JUANTXU" echo Acceso via Tailscale:  http://tradingcoreold:%WEB_PORT%
     echo ==========================================
     timeout /t 5
     exit /b 0
 )
 
 echo.
-echo [ERROR] El servidor no respondio en puerto 5000 tras varios intentos.
+echo [ERROR] El servidor no respondio en puerto %WEB_PORT% tras varios intentos.
 echo Revisa: Backtesting\logs\trading_app.log
 echo ==========================================
 timeout /t 5
