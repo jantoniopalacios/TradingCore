@@ -123,8 +123,14 @@ def _has_technical_buy_signals_enabled(strategy_self: 'StrategySelf') -> bool:
             getattr(strategy_self, 'rsi_ascendente', False)
         )
     )
+    if int(getattr(strategy_self, 'ema_config_version', 1) or 1) in (2, 3):
+        # Incluso un bloque v2 vacío desactiva el fallback B&H;
+        # solo otras señales técnicas pueden producir compras.
+        ema_buy_active = True
+    else:
+        ema_buy_active = getattr(strategy_self, 'ema_cruce_signal', False)
     return bool(
-        getattr(strategy_self, 'ema_cruce_signal', False) or
+        ema_buy_active or
         rsi_tiene_switches_compra or
         _macd_has_buy_signal_enabled(strategy_self) or
         _stoch_has_buy_signal_enabled(strategy_self, 'stoch_fast') or
@@ -604,6 +610,7 @@ def manage_existing_position(strategy_self: 'StrategySelf') -> None:
     # Lógica de Control: Solo ejecuta cierre técnico si hay indicadores activos.
     macd_tiene_senal_venta = _macd_has_sell_signal_enabled(strategy_self)
     indicadores_tecnicos_activos = (
+        int(getattr(strategy_self, 'ema_config_version', 1) or 1) in (2, 3) or
         strategy_self.ema_cruce_signal or
         (getattr(strategy_self, 'ema_slow_minimo', False) or getattr(strategy_self, 'ema_slow_maximo', False) or getattr(strategy_self, 'ema_slow_ascendente', False) or getattr(strategy_self, 'ema_slow_descendente', False)) or
         strategy_self.rsi or

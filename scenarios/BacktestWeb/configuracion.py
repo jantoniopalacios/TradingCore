@@ -200,6 +200,52 @@ def asignar_parametros_a_system(config_data: dict, rutas: dict):
     System.ema_price_above_fast_pct = get_param('ema_price_above_fast_pct', 0, float)
     System.ema_fast_above_slow_pct = get_param('ema_fast_above_slow_pct', 0, float)
 
+    # EMA v2: atributos distintos de los controles históricos para impedir
+    # que una configuración existente cambie de significado por accidente.
+    System.ema_config_version = get_param('ema_config_version', 1, int)
+    from trading_engine.indicators.Filtro_EMA import EMA_V2_BOOLEAN_CONDITIONS
+    for side in ('buy', 'sell'):
+        group = {
+            name: get_param(f'ema_v2_{side}_{name}', False, bool)
+            for name in EMA_V2_BOOLEAN_CONDITIONS
+        }
+        for name in ('spread_signed_min', 'spread_signed_max',
+                     'spread_absolute_min', 'spread_absolute_max'):
+            if group[name]:
+                group[name] = {
+                    'enabled': True,
+                    'value': get_param(f'ema_v2_{side}_{name}_value', 0, float),
+                }
+        group.update({
+            'lookback': get_param(f'ema_v2_{side}_lookback', 1, int),
+            'confirmation_bars': get_param(f'ema_v2_{side}_confirmation_bars', 1, int),
+            'minimum_change_pp': get_param(f'ema_v2_{side}_minimum_change_pp', 0, float),
+            'change_mode': get_param(f'ema_v2_{side}_change_mode', 'cumulative'),
+        })
+        if System.ema_config_version == 3:
+            # La versión 3 conserva la activación de cada condición y añade
+            # un papel independiente; el papel persistido se respeta incluso OFF.
+            group = {
+                name: get_param(f'ema_v3_{side}_{name}', False, bool)
+                for name in EMA_V2_BOOLEAN_CONDITIONS
+            }
+            for name in ('spread_signed_min', 'spread_signed_max',
+                         'spread_absolute_min', 'spread_absolute_max'):
+                if group[name]:
+                    group[name] = {
+                        'enabled': True,
+                        'value': get_param(f'ema_v3_{side}_{name}_value', 0, float),
+                    }
+            for name in EMA_V2_BOOLEAN_CONDITIONS:
+                group[f'{name}_role'] = get_param(f'ema_v3_{side}_{name}_role', 'signal')
+            group.update({
+                'lookback': get_param(f'ema_v3_{side}_lookback', 1, int),
+                'confirmation_bars': get_param(f'ema_v3_{side}_confirmation_bars', 1, int),
+                'minimum_change_pp': get_param(f'ema_v3_{side}_minimum_change_pp', 0, float),
+                'change_mode': get_param(f'ema_v3_{side}_change_mode', 'cumulative'),
+            })
+        setattr(System, f'ema_{side}', group)
+
     # --- 3. RSI ---
     System.rsi = get_param('rsi', False, bool)
     System.rsi_period = get_param('rsi_period', 14, int)

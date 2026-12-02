@@ -21,7 +21,27 @@ def _build_strategy_short_title(result_row):
         params = {}
 
     indicators = []
-    if _is_enabled(params.get('ema_cruce_signal')) or any(_is_enabled(params.get(k)) for k in ('ema_slow_minimo', 'ema_slow_maximo', 'ema_slow_ascendente', 'ema_slow_descendente')):
+    # Los nombres *_role, umbrales y periodos no indican activacion:
+    # solo una condicion EMA v3 encendida identifica la estrategia EMA.
+    ema_v3_conditions = (
+        'cross_up', 'cross_down', 'fast_ascending', 'fast_descending',
+        'slow_ascending', 'slow_descending', 'fast_minimum', 'fast_maximum',
+        'slow_minimum', 'slow_maximum', 'fast_above_slow', 'fast_below_slow',
+        'spread_signed_min', 'spread_signed_max',
+        'spread_absolute_min', 'spread_absolute_max',
+        'distance_approaching', 'distance_diverging',
+    )
+    ema_v3_active = any(
+        _is_enabled(params.get(f'ema_v3_{side}_{condition}'))
+        for side in ('buy', 'sell')
+        for condition in ema_v3_conditions
+    )
+    ema_legacy_active = _is_enabled(params.get('ema_cruce_signal')) or any(
+        _is_enabled(params.get(key))
+        for key in ('ema_slow_minimo', 'ema_slow_maximo',
+                    'ema_slow_ascendente', 'ema_slow_descendente')
+    )
+    if ema_v3_active or ema_legacy_active:
         indicators.append('EMA')
     if _is_enabled(params.get('rsi')):
         indicators.append('RSI')

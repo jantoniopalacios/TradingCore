@@ -16,7 +16,7 @@ def _extract_symbols_from_form_data(form_data):
 
 
 def _build_config_params_from_form_data(form_data, boolean_fields, include_dates=False):
-    excluded = {'symbols_content', 'action', 'config_file_name'}
+    excluded = {'symbols_content', 'action', 'config_file_name', 'ema_legacy_conversion_confirmed'}
     if not include_dates:
         excluded.update({'end_date', 'fecha_fin'})
 
@@ -36,6 +36,43 @@ def _build_config_params_from_form_data(form_data, boolean_fields, include_dates
     config_params['historial_retencion_autorizada'] = (
         'True' if str(opt_in).strip().lower() in {'true', 'on', '1'} else 'False'
     )
+
+    # Los formularios operativos nuevos solo admiten EMA actual (version interna 3).
+    if str(form_data.get('ema_config_version', '3')).strip() != '3':
+        raise ValueError('Solo se permite configurar EMA actual (version 3)')
+    config_params['ema_config_version'] = '3'
+    from trading_engine.indicators.Filtro_EMA import EMA_V2_BOOLEAN_CONDITIONS
+    version = '3'
+    for side in ('buy', 'sell'):
+        prefix = f'ema_v{version}_{side}_'
+        for suffix in ('lookback', 'confirmation_bars'):
+            value = str(form_data.get(prefix + suffix, '1')).strip()
+            if not value.isdecimal() or int(value) < 1:
+                raise ValueError(f'{prefix}{suffix} debe ser un entero positivo')
+        value = form_data.get(prefix + 'minimum_change_pp', '0')
+        try:
+            threshold = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f'{prefix}minimum_change_pp debe ser un número') from exc
+        import math
+        if not math.isfinite(threshold) or threshold < 0:
+            raise ValueError(f'{prefix}minimum_change_pp debe ser positivo o cero')
+        if form_data.get(prefix + 'change_mode', 'cumulative') not in ('per_bar', 'cumulative'):
+            raise ValueError(f'{prefix}change_mode no válido')
+        if version == '3':
+            for name in EMA_V2_BOOLEAN_CONDITIONS:
+                role = form_data.get(prefix + name + '_role', 'signal')
+                if role not in ('signal', 'filter'):
+                    raise ValueError(f'{prefix}{name}_role invalido')
+        for name in ('spread_signed_min', 'spread_signed_max',
+                     'spread_absolute_min', 'spread_absolute_max'):
+            if prefix + name in form_data:
+                try:
+                    limit = float(form_data.get(prefix + name + '_value'))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(f'{prefix}{name}_value debe ser numérico') from exc
+                if not math.isfinite(limit) or ('absolute' in name and limit < 0):
+                    raise ValueError(f'{prefix}{name}_value fuera de rango')
 
     for field in boolean_fields:
         config_params[field] = 'True' if field in form_data else 'False'

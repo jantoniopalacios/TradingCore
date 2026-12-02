@@ -97,6 +97,9 @@ class System(Strategy):
     # MEDIAS MÓVILES (EMA)
     # MODIFICACIÓN: 'ema_cruce_signal' añadido para coincidir con .env
     ema_cruce_signal = False
+    ema_config_version = 1
+    ema_buy = {}
+    ema_sell = {}
     ema_fast_period = None
     ema_slow_period = None
     # Series de indicadores (Para evitar conflicto con la variable de activación)
@@ -279,7 +282,7 @@ class System(Strategy):
             self.ema_slow_ascendente_s = self.ema_slow_series.copy() * 0
             self.ema_slow_descendente_s = self.ema_slow_series.copy() * 0
 
-        if self.ema_cruce_signal and self.ema_fast_period:
+        if (self.ema_cruce_signal or int(getattr(self, "ema_config_version", 1)) in (2, 3)) and self.ema_fast_period:
             self.ema_fast_series = self.I(
                 ta.trend.ema_indicator, self.data.Close.s, 
                 int(self.ema_fast_period), name='EMA_Rapida'

@@ -698,6 +698,7 @@
         if (symbolsField && Array.isArray(activos)) {
             symbolsField.value = activos.join(', ');
         }
+        document.dispatchEvent(new Event('ema-config-loaded'));
     }
 
     function cargarConfigDesdeFichero(filename) {

@@ -16,54 +16,10 @@
             <div class="modal-body">
                 <p><strong>¿Qué hace la EMA en esta implementación?</strong> La EMA se usa como filtro de tendencia y como fuente de señales de entrada/salida, pero la lógica real está condicionada por los flags activos del usuario y por los estados calculados del indicador.</p>
 
-                <h6 class="mt-4 text-dark"><strong>Parámetros actuales</strong></h6>
-                <ul class="mb-3">
-                    <li><strong>EMA rápida:</strong> <code>ema_fast_period</code>, default 5.</li>
-                    <li><strong>EMA lenta:</strong> <code>ema_slow_period</code>, default 30.</li>
-                    <li><strong>Compra por cruce:</strong> <code>ema_cruce_signal</code> (default False).</li>
-                    <li><strong>Estados de la EMA lenta:</strong> mínimo, máximo, ascendente y descendente.</li>
-                </ul>
-
-                <h6 class="text-dark"><strong>Lógica real que ejecuta el motor</strong></h6>
-                <div class="ps-3 border-start border-warning">
-                    <p class="mb-2"><strong class="text-success">🟢 Compra</strong></p>
-                    <ul class="small mb-3">
-                        <li><strong>Cruce alcista:</strong> si <code>ema_cruce_signal</code> está activo y la EMA rápida cruza por encima de la lenta.</li>
-                        <li><strong>Mínimo local:</strong> si <code>ema_slow_minimo</code> está activo y la EMA lenta está en estado mínimo.</li>
-                        <li><strong>Tendencia alcista:</strong> si <code>ema_slow_ascendente</code> está activo y la EMA lenta está ascendente.</li>
-                    </ul>
-
-                    <p class="mb-2"><strong class="text-danger">🔴 Cierre / bloqueo</strong></p>
-                    <ul class="small mb-3">
-                        <li><strong>Descendente:</strong> si <code>ema_slow_descendente</code> está activo y la EMA lenta está descendiendo, se cierra la posición y se bloquean compras.</li>
-                        <li><strong>Máximo local:</strong> si <code>ema_slow_maximo</code> está activo y la EMA lenta toca máximo local, se cierra la posición y se bloquean compras.</li>
-                        <li><strong>Crossdown:</strong> si <code>ema_cruce_signal</code> está activo y la EMA rápida cruza por debajo de la lenta, también se interpreta como venta.</li>
-                    </ul>
-                </div>
-
-                <div class="alert alert-warning alert-sm mt-3 mb-3">
-                    <strong>⚠️ Veto real de compra:</strong> cuando <code>ema_slow_descendente</code> está activo y la EMA lenta está descendiendo, <strong>se bloquea la entrada</strong> con un filtro duro. Esto no es una señal de compra ni un valor puramente visual: es un bloqueo de veto implementado en el motor.
-                </div>
-
-                <div class="alert alert-info alert-sm mb-3">
-                    <strong>💡 Filtros adicionales de porcentaje</strong><br>
-                    <small>
-                        Además de los estados de tendencia, el motor puede bloquear compras si se configura alguno de estos porcentajes:
-                        <ul class="mb-0 mt-2">
-                            <li><code>ema_price_above_slow_pct</code>: bloquea si el precio está más de X% por encima de la EMA lenta.</li>
-                            <li><code>ema_price_above_fast_pct</code>: bloquea si el precio está más de X% por encima de la EMA rápida.</li>
-                            <li><code>ema_fast_above_slow_pct</code>: bloquea si la EMA rápida está más de X% por encima de la lenta.</li>
-                        </ul>
-                        Si todos valen 0, esos bloqueos quedan desactivados.
-                    </small>
-                </div>
-
-                <div class="alert alert-success alert-sm mb-0">
-                    <strong>✅ Modo sin switches activos</strong><br>
-                    <small>
-                        Si no hay ningún switch de EMA habilitado, el sistema puede seguir en <strong>Buy &amp; Hold</strong> cuando la EMA lenta está en mínimo o ascendente, siempre que no haya indicadores técnicos activos. La estrategia no genera ventas técnicas por EMA sin esos switches activos; el cierre se hace por stop loss o por otras señales si las hay.
-                    </small>
-                </div>
+                <h6 class="mt-3 text-dark"><strong>Señales y filtros EMA</strong></h6>
+                <p>Cada condición dispone de ON/OFF y de un papel independiente: <strong>Señal (OR)</strong> o <strong>Filtro (AND)</strong>. Se necesita al menos una señal verdadera y todos los filtros activos verdaderos en la misma vela. Los filtros EMA afectan a la señal EMA, no a señales de otros indicadores. Las condiciones OFF conservan su papel para futuras activaciones.</p>
+                <p>Los cruces ocurren en una sola vela; los extremos locales se confirman con el giro observado en la vela actual. Las pendientes, separaciones y umbrales usan los parámetros temporales configurados. Compra y venta son independientes.</p>
+                <p>Los filtros globales de distancia de precio/EMA se aplican además de las condiciones del bloque EMA. Las ayudas individuales explican cada condición.</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
@@ -72,109 +28,596 @@
     </div>
 </div>
 
-<div class="row">
-    <div class="col-6 border-end">
-        <h4 class="mb-3 text-primary">Configuración de Cruce de EMA</h4>
-        
-        <div class="row row-control align-items-center mb-4">
-            <div class="col-7"><label for="ema_cruce_signal" class="form-check-label fw-bold">Activar Cruce (Fast > Slow):</label></div>
-            <div class="col-3">
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" role="switch" id="ema_cruce_signal" name="ema_cruce_signal" value="True" 
-                           {% if config.ema_cruce_signal == 'True' %}checked{% endif %}>
-                </div>
-            </div>
-        </div>
-
-        <div class="row row-control align-items-center mb-3">
-            <div class="col-7"><label for="ema_fast_period" class="form-label">Período de EMA Rápida:</label></div>
-            <div class="col-3">
-                <input type="number" class="form-control" id="ema_fast_period" name="ema_fast_period" min="2" value="{{ config.ema_fast_period }}">
-            </div>
-        </div>
-
-        <div class="row row-control align-items-center mb-4">
-            <div class="col-7"><label for="ema_slow_period" class="form-label">Período de EMA Lenta:</label></div>
-            <div class="col-3">
-                <input type="number" class="form-control" id="ema_slow_period" name="ema_slow_period" min="2" value="{{ config.ema_slow_period }}">
-            </div>
-        </div>
-    </div>
-
-    <div class="col-6">
-        <h4 class="mb-3 text-dark">Filtros de Estado</h4>
-        <p class="text-muted small">Activa los tipos de señal que deseas usar. Ver recuadro anterior para detalles.</p>
-
-        <h5 class="mt-4 text-success">🟢 Signals de Compra (OR)</h5>
-        <div class="row mb-2">
-            <div class="col-12 mb-3">
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" id="ema_slow_minimo" name="ema_slow_minimo" value="True"
-                           {% if config.ema_slow_minimo == 'True' %}checked{% endif %}>
-                    <label class="form-check-label fw-bold" for="ema_slow_minimo">Mínimo Local</label>
-                </div>
-            </div>
-            <div class="col-12">
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" id="ema_slow_ascendente" name="ema_slow_ascendente" value="True"
-                           {% if config.ema_slow_ascendente == 'True' %}checked{% endif %}>
-                    <label class="form-check-label fw-bold" for="ema_slow_ascendente">Tendencia Alcista</label>
-                </div>
-            </div>
-        </div>
-
-        <h5 class="mt-4 text-danger">🔴 Señales de Venta (OR) / Bloqueos (AND)</h5>
-        <div class="row">
-            <div class="col-12 mb-3">
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" id="ema_slow_maximo" name="ema_slow_maximo" value="True"
-                           {% if config.ema_slow_maximo == 'True' %}checked{% endif %}>
-                    <label class="form-check-label fw-bold" for="ema_slow_maximo">Máximo Local (Venta + Bloqueo)</label>
-                </div>
-            </div>
-            <div class="col-12">
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" id="ema_slow_descendente" name="ema_slow_descendente" value="True"
-                           {% if config.ema_slow_descendente == 'True' %}checked{% endif %}>
-                    <label class="form-check-label fw-bold" for="ema_slow_descendente">Tendencia Bajista (Venta + Veto)</label>
-                </div>
-            </div>
-        </div>
-
-        <h5 class="mt-4 text-info">⚙️ Filtros de Precio Adicionales (Bloqueos AND)</h5>
-        <p class="text-muted small">Establece porcentajes máximos de distancia para bloquear compras. Ingresa 0 para desactivar cada filtro.</p>
-
-        <div class="row row-control align-items-center mb-3">
-            <div class="col-7"><label for="ema_price_above_slow_pct" class="form-label">Precio por encima de EMA Lenta (%):</label></div>
-            <div class="col-3">
-                <input type="number" class="form-control" id="ema_price_above_slow_pct" name="ema_price_above_slow_pct" 
-                       min="0" step="0.1" value="{{ config.ema_price_above_slow_pct | default(0) }}">
-            </div>
-            <div class="col-2 text-muted small">
-                <i class="bi bi-question-circle" data-bs-toggle="tooltip" title="Si el precio está más % por encima de la EMA Lenta, no compra"></i>
-            </div>
-        </div>
-
-        <div class="row row-control align-items-center mb-3">
-            <div class="col-7"><label for="ema_price_above_fast_pct" class="form-label">Precio por encima de EMA Rápida (%):</label></div>
-            <div class="col-3">
-                <input type="number" class="form-control" id="ema_price_above_fast_pct" name="ema_price_above_fast_pct" 
-                       min="0" step="0.1" value="{{ config.ema_price_above_fast_pct | default(0) }}">
-            </div>
-            <div class="col-2 text-muted small">
-                <i class="bi bi-question-circle" data-bs-toggle="tooltip" title="Si el precio está más % por encima de la EMA Rápida, no compra"></i>
-            </div>
-        </div>
-
-        <div class="row row-control align-items-center mb-3">
-            <div class="col-7"><label for="ema_fast_above_slow_pct" class="form-label">EMA Rápida por encima de Lenta (%):</label></div>
-            <div class="col-3">
-                <input type="number" class="form-control" id="ema_fast_above_slow_pct" name="ema_fast_above_slow_pct" 
-                       min="0" step="0.1" value="{{ config.ema_fast_above_slow_pct | default(0) }}">
-            </div>
-            <div class="col-2 text-muted small">
-                <i class="bi bi-question-circle" data-bs-toggle="tooltip" title="Si la EMA Rápida está más % por encima de la EMA Lenta, no compra"></i>
-            </div>
-        </div>
-    </div>
+<input type="hidden" name="ema_config_version" id="ema_config_version" value="3">
+{% set ema_historica = config.get('ema_config_version', '1') | string != '3' and config.get('ema_config_version', '1') | string != '' %}
+{% if ema_historica %}
+<div class="alert alert-warning" role="alert">
+  <strong>Configuración EMA histórica detectada.</strong> Esta pantalla solo permite configurar EMA actual. La configuración guardada no se convertirá automáticamente.
+  <div class="form-check mt-2">
+    <input class="form-check-input" type="checkbox" id="ema_legacy_conversion_confirmed" name="ema_legacy_conversion_confirmed" value="True">
+    <label class="form-check-label" for="ema_legacy_conversion_confirmed">Confirmo que deseo reemplazar mi configuración operativa anterior por una nueva configuración EMA con los valores visibles.</label>
+  </div>
 </div>
+{% endif %}
+<div class="row g-3 mb-3">
+  <div class="col-12 col-sm-6">
+    <label class="form-label fw-semibold" for="ema_fast_period">Período EMA rápida</label>
+    <input type="number" class="form-control" id="ema_fast_period" name="ema_fast_period" min="2" value="{{ config.get('ema_fast_period', 25) }}">
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label fw-semibold" for="ema_slow_period">Período EMA lenta</label>
+    <input type="number" class="form-control" id="ema_slow_period" name="ema_slow_period" min="2" value="{{ config.get('ema_slow_period', 175) }}">
+  </div>
+</div>
+<style>
+  #ema-v3-panel .ema-v3-role { max-width: 118px; font-size: .78rem; padding: .15rem 1.5rem .15rem .4rem; vertical-align: middle; }
+  #ema-v3-panel [data-ema-v3-condition] .form-check-label { font-size: .83rem; }
+  #ema-v3-panel [data-ema-v3-condition] summary { font-size: .74rem; }
+  #ema-v3-panel [data-ema-v3-condition] .form-check { margin-bottom: 0; }
+  #ema-v3-panel .ema-v3-advanced, #ema-v3-panel .ema-v3-temporal { border-top: 1px solid #dee2e6; }
+  #ema-v3-panel .ema-v3-advanced > summary, #ema-v3-panel .ema-v3-temporal > summary { cursor: pointer; }
+  @media (max-width: 575.98px) {
+    #ema-v3-panel .ema-v3-role { max-width: 102px; }
+    #ema-v3-panel [data-ema-v3-condition] .form-check-label { font-size: .79rem; }
+  }
+</style>
+<div id="ema-v3-panel" class="mb-4">
+  <p class="small text-muted">Cada condición ON puede ser Señal (OR) o Filtro (AND). Al menos una Señal debe ser verdadera y todos los Filtros activos deben cumplirse en la misma vela. OFF conserva su función configurada.</p>
+  <div class="row g-3">
+    <div class="col-12 col-lg-6"><section class="border rounded p-2 p-md-3 h-100" aria-label="EMA Compra">
+      <h4 class="h6 fw-bold mb-2">🟢 Compra — Señales OR + Filtros AND</h4>
+      <div class="ema-v3-main-group" data-ema-v3-main>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_cross_up" id="ema_v3_buy_cross_up" value="True" {% if config.get('ema_v3_buy_cross_up') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_cross_up">Cruce alcista</label>
+          <label class="visually-hidden" for="ema_v3_buy_cross_up_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_cross_up_role" id="ema_v3_buy_cross_up_role" aria-label="Función de ema_v3_buy_cross_up">
+            <option value="signal" {% if config.get('ema_v3_buy_cross_up_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_cross_up_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">La rápida cruza de debajo a encima en esta vela; no se almacena para velas futuras.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_fast_ascending" id="ema_v3_buy_fast_ascending" value="True" {% if config.get('ema_v3_buy_fast_ascending') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_fast_ascending">Rápida ascendente</label>
+          <label class="visually-hidden" for="ema_v3_buy_fast_ascending_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_fast_ascending_role" id="ema_v3_buy_fast_ascending_role" aria-label="Función de ema_v3_buy_fast_ascending">
+            <option value="signal" {% if config.get('ema_v3_buy_fast_ascending_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_fast_ascending_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">La rápida crece respecto a N velas anteriores y cumple confirmación.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_slow_ascending" id="ema_v3_buy_slow_ascending" value="True" {% if config.get('ema_v3_buy_slow_ascending') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_slow_ascending">Lenta ascendente</label>
+          <label class="visually-hidden" for="ema_v3_buy_slow_ascending_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_slow_ascending_role" id="ema_v3_buy_slow_ascending_role" aria-label="Función de ema_v3_buy_slow_ascending">
+            <option value="signal" {% if config.get('ema_v3_buy_slow_ascending_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_slow_ascending_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">La lenta crece respecto a N velas anteriores.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_fast_minimum" id="ema_v3_buy_fast_minimum" value="True" {% if config.get('ema_v3_buy_fast_minimum') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_fast_minimum">Mínimo local rápida</label>
+          <label class="visually-hidden" for="ema_v3_buy_fast_minimum_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_fast_minimum_role" id="ema_v3_buy_fast_minimum_role" aria-label="Función de ema_v3_buy_fast_minimum">
+            <option value="signal" {% if config.get('ema_v3_buy_fast_minimum_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_fast_minimum_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">El valor penúltimo es menor que el antepenúltimo y el actual; confirmación con la vela actual.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_slow_minimum" id="ema_v3_buy_slow_minimum" value="True" {% if config.get('ema_v3_buy_slow_minimum') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_slow_minimum">Mínimo local lenta</label>
+          <label class="visually-hidden" for="ema_v3_buy_slow_minimum_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_slow_minimum_role" id="ema_v3_buy_slow_minimum_role" aria-label="Función de ema_v3_buy_slow_minimum">
+            <option value="signal" {% if config.get('ema_v3_buy_slow_minimum_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_slow_minimum_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Mínimo confirmado con tres velas, sin mirar el futuro.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_fast_above_slow" id="ema_v3_buy_fast_above_slow" value="True" {% if config.get('ema_v3_buy_fast_above_slow') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_fast_above_slow">Rápida por encima de lenta</label>
+          <label class="visually-hidden" for="ema_v3_buy_fast_above_slow_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_fast_above_slow_role" id="ema_v3_buy_fast_above_slow_role" aria-label="Función de ema_v3_buy_fast_above_slow">
+            <option value="signal" {% if config.get('ema_v3_buy_fast_above_slow_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_fast_above_slow_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Posición relativa estricta en vela actual.</p></details>
+        </div>
+      </div>
+      </div>
+      <details class="ema-v3-advanced mt-2" data-ema-v3-advanced>
+        <summary class="small fw-semibold text-primary py-2">Opciones avanzadas · 12 condiciones <span class="text-muted" data-ema-v3-advanced-count></span></summary>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_cross_down" id="ema_v3_buy_cross_down" value="True" {% if config.get('ema_v3_buy_cross_down') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_cross_down">Cruce bajista</label>
+          <label class="visually-hidden" for="ema_v3_buy_cross_down_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_cross_down_role" id="ema_v3_buy_cross_down_role" aria-label="Función de ema_v3_buy_cross_down">
+            <option value="signal" {% if config.get('ema_v3_buy_cross_down_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_cross_down_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">La rápida cruza de encima a debajo en esta vela.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_fast_descending" id="ema_v3_buy_fast_descending" value="True" {% if config.get('ema_v3_buy_fast_descending') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_fast_descending">Rápida descendente</label>
+          <label class="visually-hidden" for="ema_v3_buy_fast_descending_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_fast_descending_role" id="ema_v3_buy_fast_descending_role" aria-label="Función de ema_v3_buy_fast_descending">
+            <option value="signal" {% if config.get('ema_v3_buy_fast_descending_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_fast_descending_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">La rápida decrece respecto a N velas anteriores.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_slow_descending" id="ema_v3_buy_slow_descending" value="True" {% if config.get('ema_v3_buy_slow_descending') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_slow_descending">Lenta descendente</label>
+          <label class="visually-hidden" for="ema_v3_buy_slow_descending_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_slow_descending_role" id="ema_v3_buy_slow_descending_role" aria-label="Función de ema_v3_buy_slow_descending">
+            <option value="signal" {% if config.get('ema_v3_buy_slow_descending_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_slow_descending_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">La lenta decrece respecto a N velas anteriores.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_fast_maximum" id="ema_v3_buy_fast_maximum" value="True" {% if config.get('ema_v3_buy_fast_maximum') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_fast_maximum">Máximo local rápida</label>
+          <label class="visually-hidden" for="ema_v3_buy_fast_maximum_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_fast_maximum_role" id="ema_v3_buy_fast_maximum_role" aria-label="Función de ema_v3_buy_fast_maximum">
+            <option value="signal" {% if config.get('ema_v3_buy_fast_maximum_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_fast_maximum_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">El valor penúltimo es mayor que ambos vecinos.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_slow_maximum" id="ema_v3_buy_slow_maximum" value="True" {% if config.get('ema_v3_buy_slow_maximum') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_slow_maximum">Máximo local lenta</label>
+          <label class="visually-hidden" for="ema_v3_buy_slow_maximum_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_slow_maximum_role" id="ema_v3_buy_slow_maximum_role" aria-label="Función de ema_v3_buy_slow_maximum">
+            <option value="signal" {% if config.get('ema_v3_buy_slow_maximum_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_slow_maximum_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Máximo confirmado con tres velas, sin mirar el futuro.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_fast_below_slow" id="ema_v3_buy_fast_below_slow" value="True" {% if config.get('ema_v3_buy_fast_below_slow') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_fast_below_slow">Rápida por debajo de lenta</label>
+          <label class="visually-hidden" for="ema_v3_buy_fast_below_slow_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_fast_below_slow_role" id="ema_v3_buy_fast_below_slow_role" aria-label="Función de ema_v3_buy_fast_below_slow">
+            <option value="signal" {% if config.get('ema_v3_buy_fast_below_slow_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_fast_below_slow_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Posición relativa estricta en vela actual.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_spread_signed_min" id="ema_v3_buy_spread_signed_min" value="True" {% if config.get('ema_v3_buy_spread_signed_min') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_spread_signed_min">Separación con signo ≥ mínimo</label>
+          <label class="visually-hidden" for="ema_v3_buy_spread_signed_min_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_spread_signed_min_role" id="ema_v3_buy_spread_signed_min_role" aria-label="Función de ema_v3_buy_spread_signed_min">
+            <option value="signal" {% if config.get('ema_v3_buy_spread_signed_min_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_spread_signed_min_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">100 × (rápida - lenta) / |lenta|; permite valores negativos.</p></details>
+        </div>
+        <div class="mt-1 ms-4" data-ema-v3-extra hidden>
+          <label for="ema_v3_buy_spread_signed_min_value" class="small">Umbral (%)</label>
+          <input class="form-control form-control-sm" type="number" step="any"  name="ema_v3_buy_spread_signed_min_value" id="ema_v3_buy_spread_signed_min_value" value="{{ config.get('ema_v3_buy_spread_signed_min_value', '0') }}">
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_spread_signed_max" id="ema_v3_buy_spread_signed_max" value="True" {% if config.get('ema_v3_buy_spread_signed_max') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_spread_signed_max">Separación con signo ≤ máximo</label>
+          <label class="visually-hidden" for="ema_v3_buy_spread_signed_max_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_spread_signed_max_role" id="ema_v3_buy_spread_signed_max_role" aria-label="Función de ema_v3_buy_spread_signed_max">
+            <option value="signal" {% if config.get('ema_v3_buy_spread_signed_max_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_spread_signed_max_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Cota superior de separación con signo, en porcentaje.</p></details>
+        </div>
+        <div class="mt-1 ms-4" data-ema-v3-extra hidden>
+          <label for="ema_v3_buy_spread_signed_max_value" class="small">Umbral (%)</label>
+          <input class="form-control form-control-sm" type="number" step="any"  name="ema_v3_buy_spread_signed_max_value" id="ema_v3_buy_spread_signed_max_value" value="{{ config.get('ema_v3_buy_spread_signed_max_value', '0') }}">
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_spread_absolute_min" id="ema_v3_buy_spread_absolute_min" value="True" {% if config.get('ema_v3_buy_spread_absolute_min') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_spread_absolute_min">Distancia absoluta ≥ mínimo</label>
+          <label class="visually-hidden" for="ema_v3_buy_spread_absolute_min_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_spread_absolute_min_role" id="ema_v3_buy_spread_absolute_min_role" aria-label="Función de ema_v3_buy_spread_absolute_min">
+            <option value="signal" {% if config.get('ema_v3_buy_spread_absolute_min_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_spread_absolute_min_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Valor absoluto de separación porcentual entre EMA.</p></details>
+        </div>
+        <div class="mt-1 ms-4" data-ema-v3-extra hidden>
+          <label for="ema_v3_buy_spread_absolute_min_value" class="small">Umbral (%)</label>
+          <input class="form-control form-control-sm" type="number" step="any" min="0" name="ema_v3_buy_spread_absolute_min_value" id="ema_v3_buy_spread_absolute_min_value" value="{{ config.get('ema_v3_buy_spread_absolute_min_value', '0') }}">
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_spread_absolute_max" id="ema_v3_buy_spread_absolute_max" value="True" {% if config.get('ema_v3_buy_spread_absolute_max') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_spread_absolute_max">Distancia absoluta ≤ máximo</label>
+          <label class="visually-hidden" for="ema_v3_buy_spread_absolute_max_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_spread_absolute_max_role" id="ema_v3_buy_spread_absolute_max_role" aria-label="Función de ema_v3_buy_spread_absolute_max">
+            <option value="signal" {% if config.get('ema_v3_buy_spread_absolute_max_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_spread_absolute_max_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Cota superior de distancia absoluta.</p></details>
+        </div>
+        <div class="mt-1 ms-4" data-ema-v3-extra hidden>
+          <label for="ema_v3_buy_spread_absolute_max_value" class="small">Umbral (%)</label>
+          <input class="form-control form-control-sm" type="number" step="any" min="0" name="ema_v3_buy_spread_absolute_max_value" id="ema_v3_buy_spread_absolute_max_value" value="{{ config.get('ema_v3_buy_spread_absolute_max_value', '0') }}">
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_distance_approaching" id="ema_v3_buy_distance_approaching" value="True" {% if config.get('ema_v3_buy_distance_approaching') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_distance_approaching">Acercamiento EMA</label>
+          <label class="visually-hidden" for="ema_v3_buy_distance_approaching_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_distance_approaching_role" id="ema_v3_buy_distance_approaching_role" aria-label="Función de ema_v3_buy_distance_approaching">
+            <option value="signal" {% if config.get('ema_v3_buy_distance_approaching_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_distance_approaching_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Disminución consecutiva de distancia absoluta porcentual.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_buy_distance_diverging" id="ema_v3_buy_distance_diverging" value="True" {% if config.get('ema_v3_buy_distance_diverging') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_buy_distance_diverging">Alejamiento EMA</label>
+          <label class="visually-hidden" for="ema_v3_buy_distance_diverging_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_buy_distance_diverging_role" id="ema_v3_buy_distance_diverging_role" aria-label="Función de ema_v3_buy_distance_diverging">
+            <option value="signal" {% if config.get('ema_v3_buy_distance_diverging_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_buy_distance_diverging_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Aumento consecutivo de distancia absoluta porcentual.</p></details>
+        </div>
+      </div>
+      </details>
+      <details class="ema-v3-temporal mt-2" data-ema-v3-temporal>
+        <summary class="small fw-semibold text-primary py-2">Parámetros temporales y umbrales</summary>
+        <div class="row g-2 pt-2">
+      <div class="col-12 col-md-6"><label class="form-label small" for="ema_v3_buy_lookback">Ventanas de comparación (N velas)</label><input class="form-control form-control-sm" type="number" min="1" step="1" name="ema_v3_buy_lookback" id="ema_v3_buy_lookback" value="{{ config.get('ema_v3_buy_lookback', '1') }}"></div>
+      <div class="col-12 col-md-6"><label class="form-label small" for="ema_v3_buy_confirmation_bars">Confirmaciones consecutivas</label><input class="form-control form-control-sm" type="number" min="1" step="1" name="ema_v3_buy_confirmation_bars" id="ema_v3_buy_confirmation_bars" value="{{ config.get('ema_v3_buy_confirmation_bars', '1') }}"></div>
+      <div class="col-12 col-md-6"><label class="form-label small" for="ema_v3_buy_minimum_change_pp">Cambio mínimo (puntos porcentuales)</label><input class="form-control form-control-sm" type="number" min="0" step="any" name="ema_v3_buy_minimum_change_pp" id="ema_v3_buy_minimum_change_pp" value="{{ config.get('ema_v3_buy_minimum_change_pp', '0') }}"></div>
+      <div class="col-12 col-md-6"><label class="form-label small" for="ema_v3_buy_change_mode">Umbral de cambio</label><select class="form-select form-select-sm" name="ema_v3_buy_change_mode" id="ema_v3_buy_change_mode"><option value="cumulative" {% if config.get('ema_v3_buy_change_mode', 'cumulative') == 'cumulative' %}selected{% endif %}>Acumulado en intervalo</option><option value="per_bar" {% if config.get('ema_v3_buy_change_mode') == 'per_bar' %}selected{% endif %}>Por comparación</option></select></div>
+      <p class="small text-muted mt-2 col-12">N velas entre comparaciones. Confirmaciones exige N tramos consecutivos. En distancia se usan puntos porcentuales; en pendientes el cambio mínimo es porcentaje relativo a la EMA de partida.</p>
+        </div>
+      </details>
+      <div class="small fw-semibold" aria-live="polite" data-ema-v3-summary>Sin condiciones activas</div>
+    </section></div>
+    <div class="col-12 col-lg-6"><section class="border rounded p-2 p-md-3 h-100" aria-label="EMA Venta">
+      <h4 class="h6 fw-bold mb-2">🔴 Venta — Señales OR + Filtros AND</h4>
+      <div class="ema-v3-main-group" data-ema-v3-main>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_cross_down" id="ema_v3_sell_cross_down" value="True" {% if config.get('ema_v3_sell_cross_down') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_cross_down">Cruce bajista</label>
+          <label class="visually-hidden" for="ema_v3_sell_cross_down_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_cross_down_role" id="ema_v3_sell_cross_down_role" aria-label="Función de ema_v3_sell_cross_down">
+            <option value="signal" {% if config.get('ema_v3_sell_cross_down_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_cross_down_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">La rápida cruza de encima a debajo en esta vela.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_fast_descending" id="ema_v3_sell_fast_descending" value="True" {% if config.get('ema_v3_sell_fast_descending') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_fast_descending">Rápida descendente</label>
+          <label class="visually-hidden" for="ema_v3_sell_fast_descending_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_fast_descending_role" id="ema_v3_sell_fast_descending_role" aria-label="Función de ema_v3_sell_fast_descending">
+            <option value="signal" {% if config.get('ema_v3_sell_fast_descending_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_fast_descending_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">La rápida decrece respecto a N velas anteriores.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_slow_descending" id="ema_v3_sell_slow_descending" value="True" {% if config.get('ema_v3_sell_slow_descending') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_slow_descending">Lenta descendente</label>
+          <label class="visually-hidden" for="ema_v3_sell_slow_descending_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_slow_descending_role" id="ema_v3_sell_slow_descending_role" aria-label="Función de ema_v3_sell_slow_descending">
+            <option value="signal" {% if config.get('ema_v3_sell_slow_descending_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_slow_descending_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">La lenta decrece respecto a N velas anteriores.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_fast_maximum" id="ema_v3_sell_fast_maximum" value="True" {% if config.get('ema_v3_sell_fast_maximum') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_fast_maximum">Máximo local rápida</label>
+          <label class="visually-hidden" for="ema_v3_sell_fast_maximum_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_fast_maximum_role" id="ema_v3_sell_fast_maximum_role" aria-label="Función de ema_v3_sell_fast_maximum">
+            <option value="signal" {% if config.get('ema_v3_sell_fast_maximum_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_fast_maximum_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">El valor penúltimo es mayor que ambos vecinos.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_slow_maximum" id="ema_v3_sell_slow_maximum" value="True" {% if config.get('ema_v3_sell_slow_maximum') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_slow_maximum">Máximo local lenta</label>
+          <label class="visually-hidden" for="ema_v3_sell_slow_maximum_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_slow_maximum_role" id="ema_v3_sell_slow_maximum_role" aria-label="Función de ema_v3_sell_slow_maximum">
+            <option value="signal" {% if config.get('ema_v3_sell_slow_maximum_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_slow_maximum_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Máximo confirmado con tres velas, sin mirar el futuro.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_fast_below_slow" id="ema_v3_sell_fast_below_slow" value="True" {% if config.get('ema_v3_sell_fast_below_slow') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_fast_below_slow">Rápida por debajo de lenta</label>
+          <label class="visually-hidden" for="ema_v3_sell_fast_below_slow_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_fast_below_slow_role" id="ema_v3_sell_fast_below_slow_role" aria-label="Función de ema_v3_sell_fast_below_slow">
+            <option value="signal" {% if config.get('ema_v3_sell_fast_below_slow_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_fast_below_slow_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Posición relativa estricta en vela actual.</p></details>
+        </div>
+      </div>
+      </div>
+      <details class="ema-v3-advanced mt-2" data-ema-v3-advanced>
+        <summary class="small fw-semibold text-primary py-2">Opciones avanzadas · 12 condiciones <span class="text-muted" data-ema-v3-advanced-count></span></summary>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_cross_up" id="ema_v3_sell_cross_up" value="True" {% if config.get('ema_v3_sell_cross_up') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_cross_up">Cruce alcista</label>
+          <label class="visually-hidden" for="ema_v3_sell_cross_up_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_cross_up_role" id="ema_v3_sell_cross_up_role" aria-label="Función de ema_v3_sell_cross_up">
+            <option value="signal" {% if config.get('ema_v3_sell_cross_up_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_cross_up_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">La rápida cruza de debajo a encima en esta vela; no se almacena para velas futuras.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_fast_ascending" id="ema_v3_sell_fast_ascending" value="True" {% if config.get('ema_v3_sell_fast_ascending') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_fast_ascending">Rápida ascendente</label>
+          <label class="visually-hidden" for="ema_v3_sell_fast_ascending_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_fast_ascending_role" id="ema_v3_sell_fast_ascending_role" aria-label="Función de ema_v3_sell_fast_ascending">
+            <option value="signal" {% if config.get('ema_v3_sell_fast_ascending_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_fast_ascending_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">La rápida crece respecto a N velas anteriores y cumple confirmación.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_slow_ascending" id="ema_v3_sell_slow_ascending" value="True" {% if config.get('ema_v3_sell_slow_ascending') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_slow_ascending">Lenta ascendente</label>
+          <label class="visually-hidden" for="ema_v3_sell_slow_ascending_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_slow_ascending_role" id="ema_v3_sell_slow_ascending_role" aria-label="Función de ema_v3_sell_slow_ascending">
+            <option value="signal" {% if config.get('ema_v3_sell_slow_ascending_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_slow_ascending_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">La lenta crece respecto a N velas anteriores.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_fast_minimum" id="ema_v3_sell_fast_minimum" value="True" {% if config.get('ema_v3_sell_fast_minimum') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_fast_minimum">Mínimo local rápida</label>
+          <label class="visually-hidden" for="ema_v3_sell_fast_minimum_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_fast_minimum_role" id="ema_v3_sell_fast_minimum_role" aria-label="Función de ema_v3_sell_fast_minimum">
+            <option value="signal" {% if config.get('ema_v3_sell_fast_minimum_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_fast_minimum_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">El valor penúltimo es menor que el antepenúltimo y el actual; confirmación con la vela actual.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_slow_minimum" id="ema_v3_sell_slow_minimum" value="True" {% if config.get('ema_v3_sell_slow_minimum') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_slow_minimum">Mínimo local lenta</label>
+          <label class="visually-hidden" for="ema_v3_sell_slow_minimum_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_slow_minimum_role" id="ema_v3_sell_slow_minimum_role" aria-label="Función de ema_v3_sell_slow_minimum">
+            <option value="signal" {% if config.get('ema_v3_sell_slow_minimum_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_slow_minimum_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Mínimo confirmado con tres velas, sin mirar el futuro.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_fast_above_slow" id="ema_v3_sell_fast_above_slow" value="True" {% if config.get('ema_v3_sell_fast_above_slow') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_fast_above_slow">Rápida por encima de lenta</label>
+          <label class="visually-hidden" for="ema_v3_sell_fast_above_slow_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_fast_above_slow_role" id="ema_v3_sell_fast_above_slow_role" aria-label="Función de ema_v3_sell_fast_above_slow">
+            <option value="signal" {% if config.get('ema_v3_sell_fast_above_slow_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_fast_above_slow_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Posición relativa estricta en vela actual.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_spread_signed_min" id="ema_v3_sell_spread_signed_min" value="True" {% if config.get('ema_v3_sell_spread_signed_min') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_spread_signed_min">Separación con signo ≥ mínimo</label>
+          <label class="visually-hidden" for="ema_v3_sell_spread_signed_min_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_spread_signed_min_role" id="ema_v3_sell_spread_signed_min_role" aria-label="Función de ema_v3_sell_spread_signed_min">
+            <option value="signal" {% if config.get('ema_v3_sell_spread_signed_min_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_spread_signed_min_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">100 × (rápida - lenta) / |lenta|; permite valores negativos.</p></details>
+        </div>
+        <div class="mt-1 ms-4" data-ema-v3-extra hidden>
+          <label for="ema_v3_sell_spread_signed_min_value" class="small">Umbral (%)</label>
+          <input class="form-control form-control-sm" type="number" step="any"  name="ema_v3_sell_spread_signed_min_value" id="ema_v3_sell_spread_signed_min_value" value="{{ config.get('ema_v3_sell_spread_signed_min_value', '0') }}">
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_spread_signed_max" id="ema_v3_sell_spread_signed_max" value="True" {% if config.get('ema_v3_sell_spread_signed_max') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_spread_signed_max">Separación con signo ≤ máximo</label>
+          <label class="visually-hidden" for="ema_v3_sell_spread_signed_max_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_spread_signed_max_role" id="ema_v3_sell_spread_signed_max_role" aria-label="Función de ema_v3_sell_spread_signed_max">
+            <option value="signal" {% if config.get('ema_v3_sell_spread_signed_max_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_spread_signed_max_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Cota superior de separación con signo, en porcentaje.</p></details>
+        </div>
+        <div class="mt-1 ms-4" data-ema-v3-extra hidden>
+          <label for="ema_v3_sell_spread_signed_max_value" class="small">Umbral (%)</label>
+          <input class="form-control form-control-sm" type="number" step="any"  name="ema_v3_sell_spread_signed_max_value" id="ema_v3_sell_spread_signed_max_value" value="{{ config.get('ema_v3_sell_spread_signed_max_value', '0') }}">
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_spread_absolute_min" id="ema_v3_sell_spread_absolute_min" value="True" {% if config.get('ema_v3_sell_spread_absolute_min') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_spread_absolute_min">Distancia absoluta ≥ mínimo</label>
+          <label class="visually-hidden" for="ema_v3_sell_spread_absolute_min_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_spread_absolute_min_role" id="ema_v3_sell_spread_absolute_min_role" aria-label="Función de ema_v3_sell_spread_absolute_min">
+            <option value="signal" {% if config.get('ema_v3_sell_spread_absolute_min_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_spread_absolute_min_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Valor absoluto de separación porcentual entre EMA.</p></details>
+        </div>
+        <div class="mt-1 ms-4" data-ema-v3-extra hidden>
+          <label for="ema_v3_sell_spread_absolute_min_value" class="small">Umbral (%)</label>
+          <input class="form-control form-control-sm" type="number" step="any" min="0" name="ema_v3_sell_spread_absolute_min_value" id="ema_v3_sell_spread_absolute_min_value" value="{{ config.get('ema_v3_sell_spread_absolute_min_value', '0') }}">
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_spread_absolute_max" id="ema_v3_sell_spread_absolute_max" value="True" {% if config.get('ema_v3_sell_spread_absolute_max') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_spread_absolute_max">Distancia absoluta ≤ máximo</label>
+          <label class="visually-hidden" for="ema_v3_sell_spread_absolute_max_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_spread_absolute_max_role" id="ema_v3_sell_spread_absolute_max_role" aria-label="Función de ema_v3_sell_spread_absolute_max">
+            <option value="signal" {% if config.get('ema_v3_sell_spread_absolute_max_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_spread_absolute_max_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Cota superior de distancia absoluta.</p></details>
+        </div>
+        <div class="mt-1 ms-4" data-ema-v3-extra hidden>
+          <label for="ema_v3_sell_spread_absolute_max_value" class="small">Umbral (%)</label>
+          <input class="form-control form-control-sm" type="number" step="any" min="0" name="ema_v3_sell_spread_absolute_max_value" id="ema_v3_sell_spread_absolute_max_value" value="{{ config.get('ema_v3_sell_spread_absolute_max_value', '0') }}">
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_distance_approaching" id="ema_v3_sell_distance_approaching" value="True" {% if config.get('ema_v3_sell_distance_approaching') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_distance_approaching">Acercamiento EMA</label>
+          <label class="visually-hidden" for="ema_v3_sell_distance_approaching_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_distance_approaching_role" id="ema_v3_sell_distance_approaching_role" aria-label="Función de ema_v3_sell_distance_approaching">
+            <option value="signal" {% if config.get('ema_v3_sell_distance_approaching_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_distance_approaching_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Disminución consecutiva de distancia absoluta porcentual.</p></details>
+        </div>
+      </div>
+      <div class="border-bottom py-1" data-ema-v3-condition>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="ema_v3_sell_distance_diverging" id="ema_v3_sell_distance_diverging" value="True" {% if config.get('ema_v3_sell_distance_diverging') in ('True', True, 'on') %}checked{% endif %}>
+          <label class="form-check-label" for="ema_v3_sell_distance_diverging">Alejamiento EMA</label>
+          <label class="visually-hidden" for="ema_v3_sell_distance_diverging_role">Función</label>
+          <select class="form-select form-select-sm d-inline-block w-auto ms-1 ema-v3-role" name="ema_v3_sell_distance_diverging_role" id="ema_v3_sell_distance_diverging_role" aria-label="Función de ema_v3_sell_distance_diverging">
+            <option value="signal" {% if config.get('ema_v3_sell_distance_diverging_role', 'signal') == 'signal' %}selected{% endif %}>Señal (OR)</option>
+            <option value="filter" {% if config.get('ema_v3_sell_distance_diverging_role') == 'filter' %}selected{% endif %}>Filtro (AND)</option>
+          </select>
+          <details class="d-inline-block ms-2 small"><summary class="text-info" style="cursor:pointer">ⓘ Ayuda</summary><p class="text-muted mb-1">Aumento consecutivo de distancia absoluta porcentual.</p></details>
+        </div>
+      </div>
+      </details>
+      <details class="ema-v3-temporal mt-2" data-ema-v3-temporal>
+        <summary class="small fw-semibold text-primary py-2">Parámetros temporales y umbrales</summary>
+        <div class="row g-2 pt-2">
+      <div class="col-12 col-md-6"><label class="form-label small" for="ema_v3_sell_lookback">Ventanas de comparación (N velas)</label><input class="form-control form-control-sm" type="number" min="1" step="1" name="ema_v3_sell_lookback" id="ema_v3_sell_lookback" value="{{ config.get('ema_v3_sell_lookback', '1') }}"></div>
+      <div class="col-12 col-md-6"><label class="form-label small" for="ema_v3_sell_confirmation_bars">Confirmaciones consecutivas</label><input class="form-control form-control-sm" type="number" min="1" step="1" name="ema_v3_sell_confirmation_bars" id="ema_v3_sell_confirmation_bars" value="{{ config.get('ema_v3_sell_confirmation_bars', '1') }}"></div>
+      <div class="col-12 col-md-6"><label class="form-label small" for="ema_v3_sell_minimum_change_pp">Cambio mínimo (puntos porcentuales)</label><input class="form-control form-control-sm" type="number" min="0" step="any" name="ema_v3_sell_minimum_change_pp" id="ema_v3_sell_minimum_change_pp" value="{{ config.get('ema_v3_sell_minimum_change_pp', '0') }}"></div>
+      <div class="col-12 col-md-6"><label class="form-label small" for="ema_v3_sell_change_mode">Umbral de cambio</label><select class="form-select form-select-sm" name="ema_v3_sell_change_mode" id="ema_v3_sell_change_mode"><option value="cumulative" {% if config.get('ema_v3_sell_change_mode', 'cumulative') == 'cumulative' %}selected{% endif %}>Acumulado en intervalo</option><option value="per_bar" {% if config.get('ema_v3_sell_change_mode') == 'per_bar' %}selected{% endif %}>Por comparación</option></select></div>
+      <p class="small text-muted mt-2 col-12">N velas entre comparaciones. Confirmaciones exige N tramos consecutivos. En distancia se usan puntos porcentuales; en pendientes el cambio mínimo es porcentaje relativo a la EMA de partida.</p>
+        </div>
+      </details>
+      <div class="small fw-semibold" aria-live="polite" data-ema-v3-summary>Sin condiciones activas</div>
+    </section></div>
+  </div>
+</div>
+<details class="border rounded p-3 mb-3" id="ema-global-distance-filters">
+  <summary class="fw-semibold">Filtros globales de distancia respecto a las EMA</summary>
+  <p class="small text-muted mt-2">Estos límites pueden vetar compras procedentes de cualquier indicador. Introduce 0 para desactivar cada límite.</p>
+  <div class="row g-3 mt-1">
+    <div class="col-12 col-md-4"><label class="form-label small" for="ema_price_above_slow_pct">Precio sobre EMA lenta (%)</label><input class="form-control" type="number" min="0" step="0.1" id="ema_price_above_slow_pct" name="ema_price_above_slow_pct" value="{{ config.get('ema_price_above_slow_pct', 0) }}"></div>
+    <div class="col-12 col-md-4"><label class="form-label small" for="ema_price_above_fast_pct">Precio sobre EMA rápida (%)</label><input class="form-control" type="number" min="0" step="0.1" id="ema_price_above_fast_pct" name="ema_price_above_fast_pct" value="{{ config.get('ema_price_above_fast_pct', 0) }}"></div>
+    <div class="col-12 col-md-4"><label class="form-label small" for="ema_fast_above_slow_pct">EMA rápida sobre lenta (%)</label><input class="form-control" type="number" min="0" step="0.1" id="ema_fast_above_slow_pct" name="ema_fast_above_slow_pct" value="{{ config.get('ema_fast_above_slow_pct', 0) }}"></div>
+  </div>
+</details>
+<script>
+(function () {
+  function setupEma() {
+    const panel = document.getElementById('ema-v3-panel');
+    if (!panel) return;
+    function update() {
+      panel.querySelectorAll('[data-ema-v3-condition]').forEach(group => {
+        const input = group.querySelector('input[type=checkbox]');
+        const extra = group.querySelector('[data-ema-v3-extra]');
+        if (extra) extra.hidden = !input.checked;
+        const role = group.querySelector('select[name$="_role"]');
+        if (role) { role.disabled = false; role.style.opacity = input.checked ? '1' : '0.55'; }
+      });
+      panel.querySelectorAll('section').forEach(section => {
+        const advanced = section.querySelector('[data-ema-v3-advanced]');
+        if (advanced) {
+          const countActive = advanced.querySelectorAll('[data-ema-v3-condition] input:checked').length;
+          const count = advanced.querySelector('[data-ema-v3-advanced-count]');
+          if (count) count.textContent = countActive ? '· ' + countActive + ' activas' : '';
+          if (countActive && !advanced.dataset.emaV3WasActive) advanced.open = true;
+          advanced.dataset.emaV3WasActive = countActive ? '1' : '';
+        }
+        const selected = [...section.querySelectorAll('[data-ema-v3-condition] input:checked')];
+        const summary = section.querySelector('[data-ema-v3-summary]');
+        const signals = [], filters = [];
+        selected.forEach(input => {
+          const role = section.querySelector('[name="' + input.name + '_role"]');
+          const label = section.querySelector('label[for="' + input.id + '"]');
+          const labelText = label ? label.textContent.trim() : input.name;
+          (role && role.value === 'filter' ? filters : signals).push(labelText);
+        });
+        if (summary) summary.textContent = signals.length
+          ? '(' + signals.join(' OR ') + ')' + (filters.length ? ' AND (' + filters.join(' AND ') + ')' : '')
+          : 'Sin señales activas' + (filters.length ? ' (' + filters.length + ' filtros sin señal)' : '');
+      });
+    }
+    panel.addEventListener('change', update);
+    document.addEventListener('ema-config-loaded', update);
+    update();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupEma);
+  else setupEma();
+})();
+</script>

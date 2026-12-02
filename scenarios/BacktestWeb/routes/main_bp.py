@@ -78,6 +78,8 @@ SCHEDULER_STATUS_PATH = PROJECT_ROOT / 'logs' / 'backtest_scheduler_status.json'
 SCHEDULER_PID_PATH = PROJECT_ROOT / 'logs' / 'backtest_scheduler.pid'
 CONFIG_SNAPSHOT_BASE_DIR = PROJECT_ROOT / 'Data_files' / 'Backtest_config'
 
+# Cada condición EMA v2 tiene un switch explícito en compra y venta.
+from trading_engine.indicators.Filtro_EMA import EMA_V2_BOOLEAN_CONDITIONS
 SAVEABLE_BOOLEAN_FIELDS = [
     'macd', 'rsi', 'ema_cruce_signal', 'bb_active', 'bb_buy_crossover', 'bb_sell_crossover',
     'rsi_minimo', 'rsi_ascendente', 'rsi_maximo', 'rsi_descendente',
@@ -87,15 +89,31 @@ SAVEABLE_BOOLEAN_FIELDS = [
     'volume_active', 'volume_minimo', 'volume_ascendente',
     'atr_enabled',
     'stoch_fast', 'stoch_mid', 'stoch_slow',
-    'breakeven_enabled', 'stoploss_swing_enabled'
-]
+    'breakeven_enabled', 'stoploss_swing_enabled',
+] + [f'ema_v{version}_{side}_{name}' for version in (2, 3) for side in ('buy', 'sell') for name in EMA_V2_BOOLEAN_CONDITIONS]
 
 
 def _user_config_snapshot_dir(username):
     return CONFIG_SNAPSHOT_BASE_DIR / str(username)
 
 
+def _ensure_ema_current_form(user, form_data):
+    """Exige consentimiento antes de sustituir configuracion historica en BD."""
+    version = str(form_data.get('ema_config_version', '3')).strip()
+    if version != '3':
+        raise ValueError('La nueva interfaz solo admite configuraciones EMA actuales')
+    try:
+        previous = json.loads(user.config_actual) if isinstance(user.config_actual, str) else (user.config_actual or {})
+        old_version = str(previous.get('ema_config_version', '1')).strip()
+    except (ValueError, TypeError, AttributeError):
+        previous = {}
+        old_version = '1'
+    if previous and old_version != '3' and form_data.get('ema_legacy_conversion_confirmed') != 'True':
+        raise ValueError('Configuracion EMA historica: confirma expresamente la creacion de una nueva EMA en la pantalla')
+
+
 def _persist_user_runtime_config(user, form_data):
+    _ensure_ema_current_form(user, form_data)
     symbol_names = _extract_symbols_from_form_data(form_data)
     config_params = _build_config_params_from_form_data(
         form_data,
@@ -323,6 +341,10 @@ def index():
                 val = getattr(System, attr)
                 if not callable(val):
                     config_para_web[attr] = str(val)
+
+    # Para usuarios nuevos, el formulario siempre empieza con EMA actual.
+    if not u or not u.config_actual:
+        config_para_web['ema_config_version'] = '3'
 
     ayer = date.today() - timedelta(days=1)
     config_para_web['end_date'] = ayer.isoformat()
@@ -1478,6 +1500,7 @@ def save_config_file():
         if 'fecha_fin' in form_data and 'end_date' not in form_data:
             form_data['end_date'] = form_data['fecha_fin']
 
+        _ensure_ema_current_form(u, form_data)
         config_params = _build_config_params_from_form_data(
             form_data,
             SAVEABLE_BOOLEAN_FIELDS,
@@ -1557,6 +1580,8 @@ def load_config_file():
 
         data = json.loads(file_path.read_text(encoding='utf-8'))
         config_data = dict(data.get('configuracion') or {})
+        if str(config_data.get('ema_config_version', '1')).strip() != '3':
+            return jsonify({'status': 'error', 'message': 'Configuracion EMA historica: no se carga automaticamente. Crea una nueva configuracion EMA.'}), 400
         # Los ficheros no transfieren autorizaciones de borrado de historial.
         config_data.pop('historial_retencion_autorizada', None)
         activos = data.get('activos') or []
