@@ -8,6 +8,19 @@
             Usar lista de tickers separados por comas y válidos para yahoo finance. Los cambios se guardarán con el botón **"Guardar Configuración"** en la parte inferior de la página.
         </div>
 
+        <div class="form-check form-switch mb-3 p-3 border rounded">
+            <input class="form-check-input ms-0 me-2" type="checkbox" role="switch"
+                   id="posicion_inicial_diagnostico" name="posicion_inicial_diagnostico"
+                   value="True" {% if config.get('posicion_inicial_diagnostico', 'False')|string|lower in ('true', '1', 'on') %}checked{% endif %}>
+            <label class="form-check-label fw-bold" for="posicion_inicial_diagnostico">
+                Iniciar todos los activos con una posición inicial (diagnóstico)
+            </label>
+            <div class="form-text">Una entrada por activo en la primera vela operable.
+                Ignora señales y filtros de compra solo para esa entrada; las salidas y
+                compras posteriores siguen la estrategia normal. Desactivado por defecto.
+            </div>
+        </div>
+
         <div class="mb-3">
             <label for="symbols_content" class="form-label fw-bold">Lista de Tickers:</label>
             <textarea 

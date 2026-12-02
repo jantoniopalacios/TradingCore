@@ -182,6 +182,7 @@ def asignar_parametros_a_system(config_data: dict, rutas: dict):
     System.atr_min = get_param('atr_min', 2.0, float)
     System.atr_max = get_param('atr_max', 5.0, float)
     
+    System.posicion_inicial_diagnostico = get_param('posicion_inicial_diagnostico', False, bool)
     System.filtro_fundamental = get_param('filtro_fundamental', False, bool)
     System.enviar_mail = get_param('enviar_mail', False, bool)
     System.destinatario_email = get_param('destinatario_email', '', str)

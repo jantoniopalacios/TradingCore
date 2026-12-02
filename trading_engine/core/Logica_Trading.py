@@ -340,6 +340,39 @@ def _actualizar_estados_indicadores(strategy_self: 'StrategySelf') -> None:
 
 
 # ----------------------------------------------------------------------
+def _abrir_posicion_inicial_diagnostico(strategy_self):
+    '''Orden inicial excepcional: sin señales ni filtros de compra.
+
+    Se solicita una sola vez por instancia/activo, al primer next() operable.
+    backtesting.py determina el precio real de ejecucion segun su configuracion.
+    Se conserva Tipo=COMPRA para el historial y la etiqueta va en Descripcion.
+    '''
+    strategy_self._posicion_inicial_intentada = True
+    strategy_self.buy()
+    strategy_self.max_price = strategy_self.data.Close[-1]
+    strategy_self.my_stop_loss = strategy_self.max_price * (
+        1 - strategy_self.stoploss_percentage_below_close
+    )
+    strategy_self.trades_list.append({
+        "Symbol": strategy_self.ticker,
+        "Tipo": "COMPRA",
+        "Descripcion": "POSICION_INICIAL (diagnostico; sin señales ni filtros de compra)",
+        "Fecha": strategy_self.data.index[-1].strftime('%Y-%m-%d %H:%M:%S'),
+        "Precio_Entrada": round(strategy_self.data.Close[-1], 2),
+        "Stop_Loss_Inicial": round(strategy_self.my_stop_loss, 2),
+        "Precio_Salida": "N/A",
+        "PnL_Absoluto": "N/A",
+        "Retorno_Pct": "N/A",
+        "Comision_Total": "N/A",
+        "Signal_Context": _build_signal_context(
+            strategy_self,
+            trigger_indicators={"POSICION_INICIAL": "Sin señales ni filtros de compra"},
+            precio_close=strategy_self.data.Close[-1],
+            stop_loss=strategy_self.my_stop_loss,
+        ),
+    })
+
+
 # --- LÓGICA DE APERTURA (COMPRA) ---
 # ----------------------------------------------------------------------
 
@@ -367,6 +400,13 @@ def check_buy_signal(strategy_self: 'StrategySelf') -> None:
     if strategy_self.position:
         # Ya hay una posición abierta, no hay señal de compra.
         return 
+
+    # La entrada de diagnostico precede intencionadamente a TODOS los filtros.
+    # Se ejecuta una unica vez al primer next() operable de cada activo.
+    if (_as_bool(getattr(strategy_self, 'posicion_inicial_diagnostico', False))
+            and not getattr(strategy_self, '_posicion_inicial_intentada', False)):
+        _abrir_posicion_inicial_diagnostico(strategy_self)
+        return
 
     # 1. CALCULAR Y ACTUALIZAR ESTADOS
     _actualizar_estados_indicadores(strategy_self)

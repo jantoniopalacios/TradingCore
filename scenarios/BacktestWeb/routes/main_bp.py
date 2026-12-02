@@ -90,6 +90,7 @@ SAVEABLE_BOOLEAN_FIELDS = [
     'atr_enabled',
     'stoch_fast', 'stoch_mid', 'stoch_slow',
     'breakeven_enabled', 'stoploss_swing_enabled',
+    'posicion_inicial_diagnostico'
 ] + [f'ema_v{version}_{side}_{name}' for version in (2, 3) for side in ('buy', 'sell') for name in EMA_V2_BOOLEAN_CONDITIONS]
 
 

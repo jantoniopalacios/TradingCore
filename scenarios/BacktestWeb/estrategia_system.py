@@ -97,6 +97,7 @@ class System(Strategy):
     # MEDIAS MÓVILES (EMA)
     # MODIFICACIÓN: 'ema_cruce_signal' añadido para coincidir con .env
     ema_cruce_signal = False
+    posicion_inicial_diagnostico = False
     ema_config_version = 1
     ema_buy = {}
     ema_sell = {}
@@ -202,6 +203,7 @@ class System(Strategy):
     def init(self):
         
         # --- Variables de Gestión de Posición ---
+        self._posicion_inicial_intentada = False  # Un solo intento por activo
         self.my_stop_loss = None  # Stop loss dinámico
         self.max_price = 0        # Precio máximo alcanzado desde la entrada
         
