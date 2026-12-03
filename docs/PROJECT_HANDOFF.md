@@ -1,12 +1,13 @@
 # TradingCore - Handoff de continuidad
 
-## FUND-01A.3 - Integracion validada en ENVY (03/12/2026)
+## FUND-01A.3 - Integracion consolidada en ENVY (03/12/2026)
 
-- Rama `feature/deduplicacion-tandas`; HEAD de referencia `84f8052`
-  (rectificacion del contrato). Modulo previo consolidado en `55b86ae`.
-  Cambios funcionales pendientes de commit autorizado. Reconfirmar Git
-  antes de aplicar esta documentacion; no se han autorizado push ni
-  operaciones sobre stashes.
+- Rama `feature/deduplicacion-tandas`; commit funcional autorizado
+  `beb3aecf9c87dbddbede781055a90deb89638526` (FUND-01A.3).
+  Arbol limpio confirmado tras el commit. Referencias anteriores:
+  `84f8052` (rectificacion del contrato) y `55b86ae` (modulo auxiliar).
+  Reconfirmar Git y stashes al iniciar la siguiente sesion;
+  no se han autorizado push ni operaciones sobre stashes.
 - Contrato definitivo aprobado: ampliar las dos exportaciones existentes,
   sin nuevas rutas, botones ni nombres. Sustituye tanto la descarga
   independiente inicial como la posterior propuesta de 34 columnas fijas.
@@ -61,8 +62,8 @@
   linea la privacidad de parametros preexistentes como destinatario_email.
 
 Estado: integracion y pruebas funcionales de FUND-01A.3 completadas
-segun las comprobaciones realizadas; consolidacion documental y commit
-pendientes de revision y autorizacion. Siguiente: FUND-01A.4, ayuda
+segun las comprobaciones realizadas; consolidado en `beb3aec`.
+Siguiente: FUND-01A.4, ayuda
 contextual para ambas descargas y Manual de Usuario (columnas fijas,
 parametros dinamicos, definiciones, unidades, formulas, ejemplos,
 interpretacion, ausencia y limites; compatibilidad con consumidores

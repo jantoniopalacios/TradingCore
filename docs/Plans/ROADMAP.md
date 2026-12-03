@@ -1,6 +1,6 @@
 # Hoja de ruta de TradingCore
 
-## FUND-01A.3 - Integracion validada (03/12/2026)
+## FUND-01A.3 - Integracion consolidada (03/12/2026)
 
 - Contrato definitivo aprobado: ampliar ambas descargas existentes.
   Individual: 26 columnas. Global: 26 fijas mas los parametros
@@ -16,8 +16,8 @@
 - Individual: 47,37 a 3,16 MB, aproximadamente 11 a 8 segundos.
   Global: 154,36 MB, algo mas de un minuto. La optimizacion interna
   no ha demostrado mejora adicional de tiempo; memoria no medida.
-- Estado: integracion funcional validada, commit pendiente de
-  autorizacion. Referencia 84f8052, rama feature/deduplicacion-tandas.
+- Estado: integracion funcional validada y consolidada en `beb3aec`,
+  rama feature/deduplicacion-tandas; arbol limpio confirmado tras el commit.
 - Siguiente: FUND-01A.4, ayuda contextual de ambas descargas y Manual
   de Usuario; despues FUND-01A.5, validacion integral en ENVY.
 - Produccion sin modificar; despliegue solo con autorizacion expresa.
@@ -67,7 +67,7 @@ Actualización: 03/12/2026. Audiencia: administración y desarrollo.
 
 Plan vivo de prioridades, entregas incrementales y continuidad. El [handoff](../PROJECT_HANDOFF.md) registra el estado técnico; la [arquitectura](../ARCHITECTURE.md) define los contratos; el [impacto funcional](../Summaries/IMPACTO_FUNCIONAL_EVOLUCION_TRADINGCORE.md) registra efectos sobre usuarios y estrategias. No duplicar el historial de commits.
 
-Estado de referencia: ENVY, rama `feature/deduplicacion-tandas`, HEAD `84f8052`, cambios de FUND-01A.3 pendientes de commit, 500 pruebas superadas en 13,68 s. Reconfirmar Git y stashes al iniciar cada sesión. Producción no modificada; no inferir que sus funcionalidades coinciden con ENVY.
+Estado de referencia: ENVY, rama `feature/deduplicacion-tandas`, commit funcional `beb3aec` de FUND-01A.3, árbol limpio confirmado tras ese commit, 500 pruebas superadas en 13,68 s. Reconfirmar Git y stashes al iniciar cada sesión. Producción no modificada; no inferir que sus funcionalidades coinciden con ENVY.
 
 ## 2. Prioridades vigentes acordadas
 
