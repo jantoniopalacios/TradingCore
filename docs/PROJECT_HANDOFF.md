@@ -1,5 +1,65 @@
 # TradingCore - Handoff de continuidad
 
+## FUND-01A.4 - Ayudas y Manual de Usuario validados en ENVY (03/12/2026)
+
+- Rama `feature/deduplicacion-tandas`; HEAD comprobado `a97a4ef`.
+  Cambios locales pendientes de commit autorizado; dos stashes preservados.
+- Incrementos A y B: ayudas contextuales individual y global administrativa,
+  con las 26 columnas fijas y diccionario de 271 claves dinamicas de la
+  muestra real (297 columnas globales), organizado en 12 familias.
+- Manual de Usuario actualizado: apartados 24.1 y 24.2; definiciones,
+  unidades, formulas, ejemplos, interpretacion, valores ausentes y limites.
+  Claves historicas, internas o de efecto no acreditado identificadas.
+  El inventario dinamico es una muestra, no un esquema fijo.
+- Archivos funcionales de presentacion: `_tab_historial.html`,
+  `_help_csv_exports.html` y `_help_csv_dynamic.html` bajo templates de
+  BacktestWeb. Pruebas: `tests/web/test_csv_export_help.py`.
+- ENVY: 6 pruebas especificas en 0,21 s y 506 generales en 11,68 s.
+  Validacion visual de las seis comprobaciones finales confirmada por el
+  usuario: ayudas, familias desplegables, manual y visibilidad por rol.
+  El manual es consultable por usuarios normales; descarga y ayuda global
+  siguen reservadas a administradores.
+- Revision del ZIP de cierre: 9 archivos, integridad correcta, 271 nombres
+  dinamicos unicos presentes tambien en el manual. `git diff --check`
+  sin errores comunicados; aviso LF/CRLF informativo.
+- Sin cambios en motor, estrategias, formulas, rutas, SQL, datos ni
+  contrato de exportacion. Sin impacto funcional esperado sobre resultados.
+  Persisten limites de reconstruccion historica y claves no acreditadas.
+- Pendiente consolidar los cambios mediante commit expresamente autorizado.
+  Siguiente: FUND-01A.5, validacion integral en ENVY, incluida compatibilidad
+  de consumidores externos, concurrencia de actualizaciones y regresion
+  de exportaciones. No se ha acreditado todavia esa validacion integral.
+- TradingCorePro sin modificaciones en este incremento; sin push ni despliegue.
+
+## FUND-01A.4-A - Ayudas contextuales validadas en ENVY (03/12/2026)
+
+- Rama feature/deduplicacion-tandas; HEAD de referencia a97a4ef.
+- Linea base: 500 pruebas superadas en 11,70 s.
+- Incorporadas ayudas contextuales para ambas exportaciones CSV.
+- Documentadas las 26 columnas fijas, formulas, unidades,
+  ejemplos, estados, antiguedad y limitaciones historicas.
+- Archivos afectados:
+  - scenarios/BacktestWeb/templates/_tab_historial.html
+  - scenarios/BacktestWeb/templates/_help_csv_exports.html
+  - tests/web/test_csv_export_help.py
+- Pruebas especificas: 4 passed.
+- Regresion general: 504 passed.
+- Validacion visual satisfactoria de ambas ayudas.
+- Usuario normal: ayuda individual disponible; descarga y ayuda
+  global administrativa no visibles.
+- Reinicio controlado de BacktestWeb en ENVY.
+- git diff --check sin errores comunicados en archivos rastreados.
+- Sin cambios en formulas, motor, estrategias, resultados
+  ni contrato de exportacion.
+- Inventario real: 297 columnas globales, incluidas 271 dinamicas.
+- Cambios locales pendientes de commit autorizado.
+- Ambos stashes preservados.
+
+Siguiente: FUND-01A.4-B, diccionario de parametros dinamicos,
+Manual de Usuario, pruebas de cobertura y validacion funcional.
+
+TradingCorePro permanece sin modificaciones. Sin push ni despliegue.
+
 ## FUND-01A.3 - Integracion consolidada en ENVY (03/12/2026)
 
 - Rama `feature/deduplicacion-tandas`; commit funcional autorizado

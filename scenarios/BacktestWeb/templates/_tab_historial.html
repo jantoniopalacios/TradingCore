@@ -10,6 +10,9 @@
         <a href="{{ url_for('main.export_todo_admin') }}" class="btn btn-danger btn-sm shadow-sm">
             <i class="bi bi-database-fill-down me-2"></i>Descargar Base de Datos Completa
         </a>
+        <button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#csvGlobalHelpModal">
+            <i class="bi bi-info-circle me-1"></i>Ayuda CSV global
+        </button>
     </div>
 </div>
 
@@ -115,7 +118,7 @@ function ejecutarLimpiezaDatos() {
                 {% if session.get('user_mode') == 'admin' %}<th>USUARIO</th>{% endif %}
                 <th>ACTIVOS</th>
                 <th>RENDIMIENTO PROM.</th>
-                <th class="text-end" style="width: 120px;">ACCIONES</th>
+                <th class="text-end" style="width: 160px;">ACCIONES</th>
             </tr>
         </thead>
         <tbody>
@@ -162,6 +165,11 @@ function ejecutarLimpiezaDatos() {
                            class="btn btn-sm btn-outline-secondary" title="Exportar trades de la tanda (CSV)" aria-label="Exportar trades de la tanda" onclick="event.stopPropagation();">
                             <i class="bi bi-download"></i>
                         </a>
+
+                        <button type="button" class="btn btn-sm btn-outline-info" title="Ayuda CSV individual" aria-label="Ayuda CSV individual"
+                                onclick="event.stopPropagation(); bootstrap.Modal.getOrCreateInstance(document.getElementById('csvIndividualHelpModal')).show(this);">
+                            <i class="bi bi-info-circle"></i>
+                        </button>
 
                         <button type="button" class="btn btn-sm btn-danger" title="Eliminar tanda" aria-label="Eliminar tanda"
                                 onclick="confirmDelete(event, '{{ url_for('main.eliminar_backtest', id_estrategia=datos.id_tanda, usuario_id=datos.usuario_id) }}', 'Tanda #{{ tanda_id }}')">
@@ -391,3 +399,5 @@ function cargarEstrategia() {
     alert("✅ Configuración cargada correctamente.");
 }
 </script>
+
+{% include "_help_csv_exports.html" %}

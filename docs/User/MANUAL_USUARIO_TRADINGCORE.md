@@ -1,6 +1,6 @@
 # Manual de Usuario de TradingCore
 
-**Última actualización:** 29/09/2026
+**Última actualización:** 03/12/2026
 **Audiencia:** usuarios de la interfaz web de TradingCore
 **Alcance:** uso funcional de la aplicación. No incluye instalación, arranque/parada del servidor, Git, PowerShell, PostgreSQL, código fuente ni tareas de administración.
 
@@ -458,6 +458,392 @@ Utilícela para:
 - verificar la configuración utilizada en una ejecución concreta.
 
 Cuando compare dos backtests, compruebe que símbolos, fechas, intervalo, capital, comisiones e indicadores sean comparables.
+
+---
+
+### 24.1 Exportaciones CSV de operaciones
+
+Desde Historial SQL, utilice la descarga de una tanda o, si es administrador, la exportación global. Los iconos de ayuda junto a las descargas abren las guías correspondientes. El CSV individual contiene 26 columnas; el global añade las claves dinámicas ordenadas por nombre entre las 11 originales y las 15 fundamentales. Cada fila es un registro de compra o venta, no una operación cerrada necesariamente. Importe con separador punto y coma, respetando comillas y nombres exactos; no divida manualmente las filas por punto y coma. Los valores estructurados pueden ser JSON. Los consumidores externos deben localizar columnas por nombre exacto y revisar posibles colisiones de nombres dinámicos; END_DATE y end_date son distintas. Preserve el archivo original y evite convertir automáticamente fechas, porcentajes y ceros iniciales. Los ejemplos no son recomendaciones.
+
+#### Columnas fijas de ambas descargas
+
+| Columna (individual / global cuando difiere) | Definición, unidad, ejemplo e interpretación |
+|---|---|
+| `Usuario / Usuario Propietario` | Identidad textual. Ej.: ana. Individual: usuario de sesión, incluso si un administrador descarga una tanda ajena. Global: propietario. Vacío: identidad no disponible. |
+| `Tanda / ID Tanda` | Identificador entero de la tanda, por usuario. Ej.: 96. No es un identificador global ni garantiza orden cronológico. |
+| `Activo` | Símbolo exacto del activo. Ej.: SAN.MC. No confundir símbolos de mercados distintos. |
+| `Tipo` | Registro de COMPRA o VENTA. Cada fila es un registro operativo, no necesariamente una operación completa. |
+| `Fecha` | Fecha operativa registrada. Ej.: 2025-06-15. No acredita la fecha/hora de ejecución efectiva. |
+| `Entrada` | Precio de entrada registrado, en unidades monetarias por acción. Ej.: 100. No acredita precio efectivo de ejecución. |
+| `Salida` | Precio de salida registrado, en unidades monetarias por acción. Ej.: 105. Puede faltar en una compra. |
+| `PnL_Abs` | Beneficio o pérdida absoluta almacenada, en unidades monetarias. Ej.: 5. No recalcular solo con Entrada y Salida: cantidad y costes pueden influir. |
+| `Retorno_Pct` | Retorno almacenado. Ej.: 5 para 5 % en la vía porcentual habitual. La escala de rutas históricas alternativas no está auditada; no aplicar conversiones automáticas. |
+| `Trigger` | Desencadenante textual extraído de Signal_Context. Ej.: RSI. Vacío si no existe o no puede extraerse. |
+| `Signal_Context` | Contexto técnico almacenado, normalmente JSON. Ej.: {"trigger":"RSI"}. Puede faltar o contener texto no interpretable como JSON. |
+| `EPS_Diluido` | EPS del último trimestre fiscal utilizable de la serie elegida, moneda por acción; ej.: 1,5. Puede ser negativo o cero. Vacío sin EPS válido. |
+| `LTM_EPS` | Suma de cuatro EPS trimestrales consecutivos; moneda por acción. Ej.: 1 + 1 + 1,5 + 1,5 = 5. Vacío si faltan trimestres o la suma no es válida. |
+| `LTM_EPS_Pct` | 100 × (LTM actual / LTM anterior − 1); %. Ej.: 5 frente a 4 = 25 %. Dos ventanas consecutivas desplazadas un trimestre (cinco EPS); no es interanual. Vacío si falta una ventana o el anterior es cero. Con base negativa el signo puede ser engañoso. |
+| `PER` | Precio de referencia / LTM EPS; veces. Ej.: 100 / 5 = 20. Vacío si LTM no positivo, precio ausente, inválido o demasiado antiguo, o ratio inválido. |
+| `PER_M5Y` | Media de 20 PER trimestrales válidos; veces. Ej.: veinte valores de 25 dan 25. Requiere 23 EPS consecutivos y precios de cierre fiscal o sesión anterior. Vacío si falta alguno o la media no es válida. |
+| `PER_vs_M5Y_Pct` | 100 × (PER − PER_M5Y) / PER_M5Y; %. Ej.: 20 frente a 25 = −20 %. Negativo: inferior a su media. Vacío sin ambos PER válidos. |
+| `MoS` | LTM_EPS_Pct − PER_vs_M5Y_Pct; puntos porcentuales. Ej.: 25 − (−20) = 45. Métrica propia, no descuento frente a valor intrínseco. Vacío si falta un componente. |
+| `Full_Ratio` | MoS / PER; índice propio. Ej.: 45 / 20 = 2,25. Vacío sin ambos valores válidos. No es una orden de compra o venta. |
+| `Fund_Fecha_Publicacion` | Fecha ISO de publicación del EPS elegido; ej.: 2025-04-30. Anterior al día operativo. Vacío sin EPS elegido. |
+| `Fund_Proveedor` | Proveedor de la serie EPS; ej.: yahoo o alpha_vantage. Vacío sin serie elegida. |
+| `Fund_Antiguedad_Dias` | Días naturales desde publicación hasta fecha operativa; ej.: 46. Vacío sin EPS elegido. |
+| `Fund_Estado` | Estado textual de disponibilidad de métricas; ej.: RECONSTRUIDO_PARCIAL. No mide calidad del activo ni fiabilidad histórica. |
+| `Fund_Observaciones` | Avisos y motivos de ausencia separados por \|. Ej.: EPS_POCO_RECIENTE o LTM_EPS:MENOS_DE_4_TRIMESTRES_CONSECUTIVOS. Revisar incluso en reconstrucciones completas. |
+| `Fund_Precio_Referencia` | Cierre diario local anterior al día operativo, moneda por acción; ej.: 100. No es Entrada ni Salida. Vacío si no se obtiene PER válido. |
+| `Fund_Fecha_Precio` | Fecha ISO del cierre de referencia; ej.: 2025-06-13. Vacío si no se obtiene PER válido. |
+
+Los campos vacíos significan ausencia de un valor almacenado o calculable, no cero. Para las columnas originales no se garantiza la fecha ni precio efectivos de ejecución, ni una escala homogénea de retornos históricos. No deduzca PnL absoluto restando precios sin considerar tamaño y costes.
+
+#### Estados, antigüedad y límites
+
+- RECONSTRUIDO_COMPLETO: ocho métricas disponibles; RECONSTRUIDO_PARCIAL: una a siete; SIN_DATOS: ninguna sin error de fuente identificado; ERROR_FUENTE: ninguna con error de fuente.
+- Antigüedad EPS: hasta 120 días sin aviso adicional; 121–180 poco reciente; 181–365 desactualizado; más de 365 muy desactualizado. No se eliminan automáticamente los EPS antiguos.
+- La descarga reconstruye desde fuentes locales incluso sin filtro fundamental; no cambia resultados ni consulta proveedores. Publicaciones y cierres operativos estrictamente anteriores al día registrado; el cierre trimestral puede coincidir con fecha fiscal. Continuidad fiscal aproximada 70–110 días; precio como máximo siete días naturales anterior a su referencia. Se elige una serie por proveedor sin mezclarlas. Cálculos intermedios redondeados a dos decimales; EPS y precio de origen no se redondean aquí.
+- No es una instantánea original acreditada: revisiones posteriores del EPS, ajustes retrospectivos de precios, moneda y base por acción pueden afectar resultados. reportedEPS de Alpha Vantage no tiene equivalencia diluida acreditada; Yahoo puede asociar fechas por heurística. El PER trimestral histórico usa EPS disponibles antes del día operativo, no necesariamente antes de cada cierre fiscal. No garantiza ausencia total de sesgo temporal. Las cifras pueden cambiar al actualizar fuentes. Esta reconstrucción es distinta del cálculo del filtro fundamental durante el backtest.
+
+Ejemplo integrado: cinco EPS consecutivos de 0,5; 1; 1; 1,5; 1,5 dan LTM anterior 4 y actual 5; crecimiento 25 %. Con precio 100 y PER M5Y 25, PER = 20, desviación = −20 %, MoS = 45 pp y Full Ratio = 2,25. Si LTM anterior es −4 y actual −2, la fórmula devuelve −50 % aunque las pérdidas disminuyan; si es cero, la variación queda vacía. Una reconstrucción completa no garantiza fiabilidad ni una decisión de compra.
+
+### 24.2 Diccionario del CSV global (solo administradores)
+
+Los 271 nombres corresponden a la muestra de 297 columnas del 03/12/2026, no a un esquema fijo. Se exportan valores almacenados por resultado, no mediciones por vela. Una clave puede estar presente aun desactivada; un vacío puede significar clave ausente, nulo o cadena vacía, no cero, False ni valor predeterminado. Las unidades y ejemplos describen el código revisado, no garantizan la escala de cada configuración antigua. No inferir efectos de claves no acreditadas ni de versiones distintas. Si aparece una clave nueva, consultar al administrador. No compartir datos personales ni configuraciones ajenas.
+
+En EMA v2 se exigen todas las condiciones activas de cada lado (AND); en v3 al menos una señal activa verdadera y todos los filtros activos verdaderos del mismo bloque. Los filtros internos no vetan por sí solos otras vías de compra. Separación con signo S = 100 × (rápida − lenta) / |lenta|; absoluta = |S|. Ejemplo: 105 y 100 dan +5 % y 5 %. Si lenta es cero o faltan datos no hay separación válida. Los extremos se confirman en la tercera vela; no se anticipan. La presencia de un rol no activa la condición. Para tendencia, cambio relativo = 100 × |actual − anterior| / |anterior|; para distancia, diferencia de separaciones absolutas en pp. El modo per_bar de tendencia compara cada par separado por lookback desplazado una vela; en distancia compara tramos separados por lookback. cumulative comprueba los tramos y el cambio total.
+
+#### Global y operativo (20)
+
+| Parámetro | Clasificación | Interpretación | Unidad / formato | Ejemplo |
+|---|---|---|---|---|
+| `END_DATE` | Interno / operativo | Clave alternativa de fecha final; end_date tiene prioridad cuando contiene valor. | Fecha | 2025-06-15 |
+| `_FULL_EQUITY` | No acreditado | Clave interna histórica; no se acredita su significado ni escala. | No acreditada | No interpretar automáticamente |
+| `cash` | Vigente | Capital inicial de simulación. | Moneda | 10000 |
+| `commission` | Vigente | Comisión proporcional aplicada por el simulador; 0.002 representa 0,2 %. | Fracción | 0.002 |
+| `destinatario_email` | Interno / operativo | Dirección de notificación; dato personal. | Texto | ana@example.invalid |
+| `end_date` | Interno / operativo | Fecha final solicitada; no garantiza inclusión de esa sesión. | Fecha | 2025-06-15 |
+| `enviar_mail` | Interno / operativo | Solicita notificación por correo. | Booleano | True / False |
+| `filtro_fundamental` | Vigente | Activa selección fundamental del universo; no condiciona enriquecimiento CSV. | Booleano | True / False |
+| `historial_retencion_autorizada` | Interno / operativo | Consentimiento para retención automática; no acredita borrado. | Booleano | True / False |
+| `intervalo` | Interno / operativo | Temporalidad de las velas. | Código | 1d |
+| `posicion_inicial_diagnostico` | Vigente | Compra inicial excepcional de diagnóstico por activo; no representa señal técnica normal. | Booleano | True / False |
+| `riesgo_max_drawdown` | No acreditado | Límite declarado de drawdown global. No se acredita aplicación efectiva ni escala histórica. | No acreditada | 0 (ilustrativo) |
+| `riesgo_max_trade` | No acreditado | Límite declarado de riesgo por operación. No se acredita aplicación efectiva ni escala histórica. | No acreditada | 0 (ilustrativo) |
+| `start_date` | Interno / operativo | Fecha inicial solicitada. | Fecha | 2020-01-01 |
+| `symbols_content` | Interno / operativo | Contenido textual asociado a selección de símbolos; no es una cotización. | Texto | SAN.MC |
+| `tanda_id` | Interno / operativo | Identificador de tanda en configuración; no sustituye ID Tanda. | Entero | 96 |
+| `tandas_historial_max` | Interno / operativo | Límite configurado de tandas conservadas, sujeto a consentimiento y reglas de retención. | Tandas | 5 |
+| `ticker` | Interno / operativo | Símbolo de contexto; no sustituye Activo. | Texto | AAPL |
+| `user_id` | Interno / operativo | Identificador interno de usuario. | Entero | 7 |
+| `user_mode` | Interno / operativo | Identidad o modo de usuario de contexto. | Texto | ana |
+
+#### ATR (4)
+
+| Parámetro | Clasificación | Interpretación | Unidad / formato | Ejemplo |
+|---|---|---|---|---|
+| `atr_enabled` | Vigente | Activa filtro de volatilidad de entrada. | Booleano | True / False |
+| `atr_max` | Vigente | Límite superior de ATR permitido. | Unidades de precio | 5 |
+| `atr_min` | Vigente | Límite inferior de ATR permitido. | Unidades de precio | 2 |
+| `atr_period` | Vigente | Ventana de cálculo del ATR. | Velas | 14 |
+
+#### Bollinger (10)
+
+| Parámetro | Clasificación | Interpretación | Unidad / formato | Ejemplo |
+|---|---|---|---|---|
+| `bb_active` | Vigente | Activa Bollinger. | Booleano | True / False |
+| `bb_ascendente` | Histórico / efecto no acreditado | Flag asociado a SMA ascendente; no acredita señal actual. | Booleano | True / False |
+| `bb_buy_crossover` | Vigente | Compra por cruce alcista del precio sobre banda inferior. | Booleano | True / False |
+| `bb_descendente` | Histórico / efecto no acreditado | Flag asociado a SMA descendente; no acredita señal actual. | Booleano | True / False |
+| `bb_maximo` | Histórico / efecto no acreditado | Flag asociado a precio sobre banda superior; no acredita señal actual. | Booleano | True / False |
+| `bb_minimo` | Histórico / efecto no acreditado | Flag asociado a precio bajo banda inferior; no acredita señal actual. | Booleano | True / False |
+| `bb_num_std` | Vigente | Ancho de bandas: SMA ± factor × desviación estándar. | Factor | 2 |
+| `bb_sell_crossover` | Vigente | Venta por cruce bajista de banda superior o SMA central. | Booleano | True / False |
+| `bb_window` | Vigente | Ventana de SMA central. | Velas | 20 |
+| `bb_window_state` | Histórico / efecto no acreditado | Ventana conservada por compatibilidad; no participa en señales actuales. | Velas | 20 |
+
+#### Protección y riesgo (8)
+
+| Parámetro | Clasificación | Interpretación | Unidad / formato | Ejemplo |
+|---|---|---|---|---|
+| `breakeven_enabled` | Vigente | Habilita suelo de protección respecto a entrada. | Booleano | True / False |
+| `breakeven_trigger_pct` | Vigente | Suelo = entrada × (1 − p); p se divide por 100 si valor > 1. No es disparador de beneficio. | Fracción o porcentaje según valor | 0.02 o 2 |
+| `stoploss_percentage_below_close` | Vigente | Stop base = máximo de precio seguido × (1 − p). | Fracción | 0.05 |
+| `stoploss_swing_buffer` | Vigente | Margen restado al mínimo swing. | Unidades de precio | 1 |
+| `stoploss_swing_enabled` | Vigente | Habilita protección por mínimo reciente. | Booleano | True / False |
+| `stoploss_swing_lookback` | Vigente | Ventana de mínimos Low para swing. | Velas | 10 |
+| `trailing_pct_above` | Vigente | Trailing dinámico cuando RSI superior al límite; p se divide por 100 si valor > 1. | Fracción o porcentaje según valor | 0.03 o 3 |
+| `trailing_pct_below` | Vigente | Trailing dinámico cuando RSI menor o igual al límite; p se divide por 100 si valor > 1. | Fracción o porcentaje según valor | 0.03 o 3 |
+
+#### EMA común y clásica (15)
+
+| Parámetro | Clasificación | Interpretación | Unidad / formato | Ejemplo |
+|---|---|---|---|---|
+| `ema_buy_logic` | Histórico / efecto no acreditado | Selector histórico de compra EMA; la lógica clásica actual lee flags. | Texto | None |
+| `ema_buy_logic_crossover` | Histórico / efecto no acreditado | Flag histórico de cruce de compra; no acredita señal efectiva. | Booleano | True / False |
+| `ema_config_version` | Vigente | 1 o ausente: clásica; 2: AND; 3: señales OR y filtros AND. No reinterpretar tandas antiguas. | Versión | 3 |
+| `ema_cruce_signal` | Histórico (modo clásico) | En clásica permite cruce alcista compra y bajista venta. | Booleano | True / False |
+| `ema_fast_above_slow_pct` | Vigente | Veto global si EMA rápida > EMA lenta × (1 + p/100); p positivo habilita el límite. En clásica depende también de flags y datos. | Porcentaje | 5 |
+| `ema_fast_period` | Vigente | Ventana de EMA rápida. | Velas | 25 |
+| `ema_price_above_fast_pct` | Vigente | Veto global si precio > EMA rápida × (1 + p/100); p positivo habilita el límite. En clásica depende también de flags y datos. | Porcentaje | 5 |
+| `ema_price_above_slow_pct` | Vigente | Veto global si precio > EMA lenta × (1 + p/100); p positivo habilita el límite. En clásica depende también de flags y datos. | Porcentaje | 5 |
+| `ema_sell_logic` | Histórico / efecto no acreditado | Selector histórico de venta EMA; la lógica clásica actual lee flags. | Texto | None |
+| `ema_sell_logic_crossover` | Histórico / efecto no acreditado | Flag histórico de cruce de venta; no acredita señal efectiva. | Booleano | True / False |
+| `ema_slow_ascendente` | Histórico (modo clásico) | EMA lenta ascendente: señal de compra; el modo clásico tiene además filtros globales propios. | Booleano | True / False |
+| `ema_slow_descendente` | Histórico (modo clásico) | EMA lenta descendente: salida y veto de compra; el modo clásico tiene además filtros globales propios. | Booleano | True / False |
+| `ema_slow_maximo` | Histórico (modo clásico) | máximo de EMA lenta: salida; el modo clásico tiene además filtros globales propios. | Booleano | True / False |
+| `ema_slow_minimo` | Histórico (modo clásico) | mínimo de EMA lenta: señal de compra; el modo clásico tiene además filtros globales propios. | Booleano | True / False |
+| `ema_slow_period` | Vigente | Ventana de EMA lenta. | Velas | 175 |
+
+#### EMA v2 (52)
+
+| Parámetro | Clasificación | Interpretación | Unidad / formato | Ejemplo |
+|---|---|---|---|---|
+| `ema_v2_buy_change_mode` | Histórico (modo v2) | Compra: cumulative aplica umbral al cambio total y exige dirección en cada tramo; per_bar exige umbral en cada comparación. | Texto | cumulative / per_bar |
+| `ema_v2_buy_confirmation_bars` | Histórico (modo v2) | Compra: Número de comparaciones exigidas; no retrasa cruces ni extremos. | Comparaciones | 3 |
+| `ema_v2_buy_cross_down` | Histórico (modo v2) | Compra: Cruce rápido bajo lento: anterior ≥ y actual <. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_cross_up` | Histórico (modo v2) | Compra: Cruce rápido sobre lento: anterior ≤ y actual >. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_distance_approaching` | Histórico (modo v2) | Compra: Disminución estricta de separación absoluta en comparaciones configuradas. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_distance_diverging` | Histórico (modo v2) | Compra: Aumento estricto de separación absoluta en comparaciones configuradas. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_fast_above_slow` | Histórico (modo v2) | Compra: Separación con signo > 0. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_fast_ascending` | Histórico (modo v2) | Compra: EMA rápida: sube estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_fast_below_slow` | Histórico (modo v2) | Compra: Separación con signo < 0. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_fast_descending` | Histórico (modo v2) | Compra: EMA rápida: baja estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_fast_maximum` | Histórico (modo v2) | Compra: EMA rápida: máximo local confirmado por tres velas: a < b > c. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_fast_minimum` | Histórico (modo v2) | Compra: EMA rápida: mínimo local confirmado por tres velas: a > b < c. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_lookback` | Histórico (modo v2) | Compra: Distancia entre comparaciones de tendencia/separación. | Velas | 2 |
+| `ema_v2_buy_minimum_change_pp` | Histórico (modo v2) | Compra: Umbral de cambio: puntos porcentuales para distancia; porcentaje relativo para tendencia EMA. | pp o % según condición | 0.5 |
+| `ema_v2_buy_slow_ascending` | Histórico (modo v2) | Compra: EMA lenta: sube estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_slow_descending` | Histórico (modo v2) | Compra: EMA lenta: baja estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_slow_maximum` | Histórico (modo v2) | Compra: EMA lenta: máximo local confirmado por tres velas: a < b > c. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_slow_minimum` | Histórico (modo v2) | Compra: EMA lenta: mínimo local confirmado por tres velas: a > b < c. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_spread_absolute_max` | Histórico (modo v2) | Compra: Separación absoluta ≤ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_spread_absolute_max_value` | Histórico (modo v2) | Compra: umbral de spread_absolute_max; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v2_buy_spread_absolute_min` | Histórico (modo v2) | Compra: Separación absoluta ≥ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_spread_absolute_min_value` | Histórico (modo v2) | Compra: umbral de spread_absolute_min; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v2_buy_spread_signed_max` | Histórico (modo v2) | Compra: Separación con signo ≤ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_spread_signed_max_value` | Histórico (modo v2) | Compra: umbral de spread_signed_max; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v2_buy_spread_signed_min` | Histórico (modo v2) | Compra: Separación con signo ≥ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v2_buy_spread_signed_min_value` | Histórico (modo v2) | Compra: umbral de spread_signed_min; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v2_sell_change_mode` | Histórico (modo v2) | Venta: cumulative aplica umbral al cambio total y exige dirección en cada tramo; per_bar exige umbral en cada comparación. | Texto | cumulative / per_bar |
+| `ema_v2_sell_confirmation_bars` | Histórico (modo v2) | Venta: Número de comparaciones exigidas; no retrasa cruces ni extremos. | Comparaciones | 3 |
+| `ema_v2_sell_cross_down` | Histórico (modo v2) | Venta: Cruce rápido bajo lento: anterior ≥ y actual <. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_cross_up` | Histórico (modo v2) | Venta: Cruce rápido sobre lento: anterior ≤ y actual >. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_distance_approaching` | Histórico (modo v2) | Venta: Disminución estricta de separación absoluta en comparaciones configuradas. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_distance_diverging` | Histórico (modo v2) | Venta: Aumento estricto de separación absoluta en comparaciones configuradas. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_fast_above_slow` | Histórico (modo v2) | Venta: Separación con signo > 0. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_fast_ascending` | Histórico (modo v2) | Venta: EMA rápida: sube estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_fast_below_slow` | Histórico (modo v2) | Venta: Separación con signo < 0. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_fast_descending` | Histórico (modo v2) | Venta: EMA rápida: baja estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_fast_maximum` | Histórico (modo v2) | Venta: EMA rápida: máximo local confirmado por tres velas: a < b > c. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_fast_minimum` | Histórico (modo v2) | Venta: EMA rápida: mínimo local confirmado por tres velas: a > b < c. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_lookback` | Histórico (modo v2) | Venta: Distancia entre comparaciones de tendencia/separación. | Velas | 2 |
+| `ema_v2_sell_minimum_change_pp` | Histórico (modo v2) | Venta: Umbral de cambio: puntos porcentuales para distancia; porcentaje relativo para tendencia EMA. | pp o % según condición | 0.5 |
+| `ema_v2_sell_slow_ascending` | Histórico (modo v2) | Venta: EMA lenta: sube estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_slow_descending` | Histórico (modo v2) | Venta: EMA lenta: baja estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_slow_maximum` | Histórico (modo v2) | Venta: EMA lenta: máximo local confirmado por tres velas: a < b > c. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_slow_minimum` | Histórico (modo v2) | Venta: EMA lenta: mínimo local confirmado por tres velas: a > b < c. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_spread_absolute_max` | Histórico (modo v2) | Venta: Separación absoluta ≤ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_spread_absolute_max_value` | Histórico (modo v2) | Venta: umbral de spread_absolute_max; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v2_sell_spread_absolute_min` | Histórico (modo v2) | Venta: Separación absoluta ≥ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_spread_absolute_min_value` | Histórico (modo v2) | Venta: umbral de spread_absolute_min; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v2_sell_spread_signed_max` | Histórico (modo v2) | Venta: Separación con signo ≤ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_spread_signed_max_value` | Histórico (modo v2) | Venta: umbral de spread_signed_max; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v2_sell_spread_signed_min` | Histórico (modo v2) | Venta: Separación con signo ≥ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v2_sell_spread_signed_min_value` | Histórico (modo v2) | Venta: umbral de spread_signed_min; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+
+#### EMA v3 (88)
+
+| Parámetro | Clasificación | Interpretación | Unidad / formato | Ejemplo |
+|---|---|---|---|---|
+| `ema_v3_buy_change_mode` | Vigente (modo v3) | Compra: cumulative aplica umbral al cambio total y exige dirección en cada tramo; per_bar exige umbral en cada comparación. | Texto | cumulative / per_bar |
+| `ema_v3_buy_confirmation_bars` | Vigente (modo v3) | Compra: Número de comparaciones exigidas; no retrasa cruces ni extremos. | Comparaciones | 3 |
+| `ema_v3_buy_cross_down` | Vigente (modo v3) | Compra: Cruce rápido bajo lento: anterior ≥ y actual <. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_cross_down_role` | Vigente (modo v3) | Compra: papel de cross_down; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_cross_up` | Vigente (modo v3) | Compra: Cruce rápido sobre lento: anterior ≤ y actual >. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_cross_up_role` | Vigente (modo v3) | Compra: papel de cross_up; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_distance_approaching` | Vigente (modo v3) | Compra: Disminución estricta de separación absoluta en comparaciones configuradas. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_distance_approaching_role` | Vigente (modo v3) | Compra: papel de distance_approaching; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_distance_diverging` | Vigente (modo v3) | Compra: Aumento estricto de separación absoluta en comparaciones configuradas. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_distance_diverging_role` | Vigente (modo v3) | Compra: papel de distance_diverging; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_fast_above_slow` | Vigente (modo v3) | Compra: Separación con signo > 0. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_fast_above_slow_role` | Vigente (modo v3) | Compra: papel de fast_above_slow; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_fast_ascending` | Vigente (modo v3) | Compra: EMA rápida: sube estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_fast_ascending_role` | Vigente (modo v3) | Compra: papel de fast_ascending; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_fast_below_slow` | Vigente (modo v3) | Compra: Separación con signo < 0. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_fast_below_slow_role` | Vigente (modo v3) | Compra: papel de fast_below_slow; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_fast_descending` | Vigente (modo v3) | Compra: EMA rápida: baja estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_fast_descending_role` | Vigente (modo v3) | Compra: papel de fast_descending; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_fast_maximum` | Vigente (modo v3) | Compra: EMA rápida: máximo local confirmado por tres velas: a < b > c. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_fast_maximum_role` | Vigente (modo v3) | Compra: papel de fast_maximum; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_fast_minimum` | Vigente (modo v3) | Compra: EMA rápida: mínimo local confirmado por tres velas: a > b < c. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_fast_minimum_role` | Vigente (modo v3) | Compra: papel de fast_minimum; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_lookback` | Vigente (modo v3) | Compra: Distancia entre comparaciones de tendencia/separación. | Velas | 2 |
+| `ema_v3_buy_minimum_change_pp` | Vigente (modo v3) | Compra: Umbral de cambio: puntos porcentuales para distancia; porcentaje relativo para tendencia EMA. | pp o % según condición | 0.5 |
+| `ema_v3_buy_slow_ascending` | Vigente (modo v3) | Compra: EMA lenta: sube estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_slow_ascending_role` | Vigente (modo v3) | Compra: papel de slow_ascending; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_slow_descending` | Vigente (modo v3) | Compra: EMA lenta: baja estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_slow_descending_role` | Vigente (modo v3) | Compra: papel de slow_descending; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_slow_maximum` | Vigente (modo v3) | Compra: EMA lenta: máximo local confirmado por tres velas: a < b > c. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_slow_maximum_role` | Vigente (modo v3) | Compra: papel de slow_maximum; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_slow_minimum` | Vigente (modo v3) | Compra: EMA lenta: mínimo local confirmado por tres velas: a > b < c. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_slow_minimum_role` | Vigente (modo v3) | Compra: papel de slow_minimum; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_spread_absolute_max` | Vigente (modo v3) | Compra: Separación absoluta ≤ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_spread_absolute_max_role` | Vigente (modo v3) | Compra: papel de spread_absolute_max; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_spread_absolute_max_value` | Vigente (modo v3) | Compra: umbral de spread_absolute_max; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v3_buy_spread_absolute_min` | Vigente (modo v3) | Compra: Separación absoluta ≥ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_spread_absolute_min_role` | Vigente (modo v3) | Compra: papel de spread_absolute_min; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_spread_absolute_min_value` | Vigente (modo v3) | Compra: umbral de spread_absolute_min; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v3_buy_spread_signed_max` | Vigente (modo v3) | Compra: Separación con signo ≤ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_spread_signed_max_role` | Vigente (modo v3) | Compra: papel de spread_signed_max; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_spread_signed_max_value` | Vigente (modo v3) | Compra: umbral de spread_signed_max; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v3_buy_spread_signed_min` | Vigente (modo v3) | Compra: Separación con signo ≥ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v3_buy_spread_signed_min_role` | Vigente (modo v3) | Compra: papel de spread_signed_min; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_buy_spread_signed_min_value` | Vigente (modo v3) | Compra: umbral de spread_signed_min; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v3_sell_change_mode` | Vigente (modo v3) | Venta: cumulative aplica umbral al cambio total y exige dirección en cada tramo; per_bar exige umbral en cada comparación. | Texto | cumulative / per_bar |
+| `ema_v3_sell_confirmation_bars` | Vigente (modo v3) | Venta: Número de comparaciones exigidas; no retrasa cruces ni extremos. | Comparaciones | 3 |
+| `ema_v3_sell_cross_down` | Vigente (modo v3) | Venta: Cruce rápido bajo lento: anterior ≥ y actual <. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_cross_down_role` | Vigente (modo v3) | Venta: papel de cross_down; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_cross_up` | Vigente (modo v3) | Venta: Cruce rápido sobre lento: anterior ≤ y actual >. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_cross_up_role` | Vigente (modo v3) | Venta: papel de cross_up; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_distance_approaching` | Vigente (modo v3) | Venta: Disminución estricta de separación absoluta en comparaciones configuradas. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_distance_approaching_role` | Vigente (modo v3) | Venta: papel de distance_approaching; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_distance_diverging` | Vigente (modo v3) | Venta: Aumento estricto de separación absoluta en comparaciones configuradas. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_distance_diverging_role` | Vigente (modo v3) | Venta: papel de distance_diverging; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_fast_above_slow` | Vigente (modo v3) | Venta: Separación con signo > 0. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_fast_above_slow_role` | Vigente (modo v3) | Venta: papel de fast_above_slow; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_fast_ascending` | Vigente (modo v3) | Venta: EMA rápida: sube estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_fast_ascending_role` | Vigente (modo v3) | Venta: papel de fast_ascending; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_fast_below_slow` | Vigente (modo v3) | Venta: Separación con signo < 0. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_fast_below_slow_role` | Vigente (modo v3) | Venta: papel de fast_below_slow; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_fast_descending` | Vigente (modo v3) | Venta: EMA rápida: baja estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_fast_descending_role` | Vigente (modo v3) | Venta: papel de fast_descending; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_fast_maximum` | Vigente (modo v3) | Venta: EMA rápida: máximo local confirmado por tres velas: a < b > c. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_fast_maximum_role` | Vigente (modo v3) | Venta: papel de fast_maximum; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_fast_minimum` | Vigente (modo v3) | Venta: EMA rápida: mínimo local confirmado por tres velas: a > b < c. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_fast_minimum_role` | Vigente (modo v3) | Venta: papel de fast_minimum; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_lookback` | Vigente (modo v3) | Venta: Distancia entre comparaciones de tendencia/separación. | Velas | 2 |
+| `ema_v3_sell_minimum_change_pp` | Vigente (modo v3) | Venta: Umbral de cambio: puntos porcentuales para distancia; porcentaje relativo para tendencia EMA. | pp o % según condición | 0.5 |
+| `ema_v3_sell_slow_ascending` | Vigente (modo v3) | Venta: EMA lenta: sube estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_slow_ascending_role` | Vigente (modo v3) | Venta: papel de slow_ascending; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_slow_descending` | Vigente (modo v3) | Venta: EMA lenta: baja estrictamente. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_slow_descending_role` | Vigente (modo v3) | Venta: papel de slow_descending; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_slow_maximum` | Vigente (modo v3) | Venta: EMA lenta: máximo local confirmado por tres velas: a < b > c. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_slow_maximum_role` | Vigente (modo v3) | Venta: papel de slow_maximum; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_slow_minimum` | Vigente (modo v3) | Venta: EMA lenta: mínimo local confirmado por tres velas: a > b < c. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_slow_minimum_role` | Vigente (modo v3) | Venta: papel de slow_minimum; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_spread_absolute_max` | Vigente (modo v3) | Venta: Separación absoluta ≤ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_spread_absolute_max_role` | Vigente (modo v3) | Venta: papel de spread_absolute_max; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_spread_absolute_max_value` | Vigente (modo v3) | Venta: umbral de spread_absolute_max; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v3_sell_spread_absolute_min` | Vigente (modo v3) | Venta: Separación absoluta ≥ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_spread_absolute_min_role` | Vigente (modo v3) | Venta: papel de spread_absolute_min; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_spread_absolute_min_value` | Vigente (modo v3) | Venta: umbral de spread_absolute_min; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v3_sell_spread_signed_max` | Vigente (modo v3) | Venta: Separación con signo ≤ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_spread_signed_max_role` | Vigente (modo v3) | Venta: papel de spread_signed_max; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_spread_signed_max_value` | Vigente (modo v3) | Venta: umbral de spread_signed_max; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+| `ema_v3_sell_spread_signed_min` | Vigente (modo v3) | Venta: Separación con signo ≥ umbral correspondiente. Activa la condición. | Booleano | True / False |
+| `ema_v3_sell_spread_signed_min_role` | Vigente (modo v3) | Venta: papel de spread_signed_min; signal aporta vía OR, filter exige AND dentro del bloque EMA. OFF no interviene. | Texto | signal / filter |
+| `ema_v3_sell_spread_signed_min_value` | Vigente (modo v3) | Venta: umbral de spread_signed_min; solo si condición activa; absoluto no negativo. | Porcentaje | 2 |
+
+#### MACD (12)
+
+| Parámetro | Clasificación | Interpretación | Unidad / formato | Ejemplo |
+|---|---|---|---|---|
+| `macd` | Vigente | Activa indicador MACD. | Booleano | True / False |
+| `macd_ascendente` | Histórico / efecto no acreditado | Flag histórico ascendente; selección actual por buy_logic/sell_logic. | Booleano | True / False |
+| `macd_buy_logic` | Vigente | Compra por cruce alcista MACD/Signal o histograma de ≤0 a >0; None no aporta señal. | Texto | macd_cruce_up / macd_histogram_buy / None |
+| `macd_buy_logic_crossover` | Histórico / efecto no acreditado | Flag histórico buy_logic_crossover; selección actual por buy_logic/sell_logic. | Booleano | True / False |
+| `macd_descendente` | Histórico / efecto no acreditado | Flag histórico descendente; selección actual por buy_logic/sell_logic. | Booleano | True / False |
+| `macd_fast` | Vigente | Ventana de EMA rápida. MACD = EMA rápida − EMA lenta; histograma = MACD − señal. | Velas | 12 |
+| `macd_maximo` | Histórico / efecto no acreditado | Flag histórico maximo; selección actual por buy_logic/sell_logic. | Booleano | True / False |
+| `macd_minimo` | Histórico / efecto no acreditado | Flag histórico minimo; selección actual por buy_logic/sell_logic. | Booleano | True / False |
+| `macd_sell_logic` | Vigente | Venta por cruce bajista MACD/Signal o histograma de ≥0 a <0; None no aporta salida. | Texto | macd_cruce_down / macd_histogram_sell / None |
+| `macd_sell_logic_crossover` | Histórico / efecto no acreditado | Flag histórico sell_logic_crossover; selección actual por buy_logic/sell_logic. | Booleano | True / False |
+| `macd_signal` | Vigente | Ventana de EMA de señal del MACD. MACD = EMA rápida − EMA lenta; histograma = MACD − señal. | Velas | 9 |
+| `macd_slow` | Vigente | Ventana de EMA lenta. MACD = EMA rápida − EMA lenta; histograma = MACD − señal. | Velas | 26 |
+
+#### RSI (12)
+
+| Parámetro | Clasificación | Interpretación | Unidad / formato | Ejemplo |
+|---|---|---|---|---|
+| `rsi` | Vigente | Activa RSI y su filtro de fuerza. | Booleano | True / False |
+| `rsi_ascendente` | Vigente | Activa señal de RSI ascendente. | Booleano | True / False |
+| `rsi_buy_logic` | Histórico / efecto no acreditado | Selector histórico; evaluación actual usa flags RSI. | Texto | None |
+| `rsi_descendente` | Vigente | Activa salida por descenso RSI según condiciones del indicador. | Booleano | True / False |
+| `rsi_high_level` | Vigente | Nivel alto de referencia para salida. | Escala RSI 0–100 | 70 |
+| `rsi_low_level` | Vigente | Nivel bajo de referencia para compra. | Escala RSI 0–100 | 30 |
+| `rsi_maximo` | Vigente | Activa salida por máximo RSI con nivel alto. | Booleano | True / False |
+| `rsi_minimo` | Vigente | Activa señal de mínimo RSI con cruce de umbral si disponible. | Booleano | True / False |
+| `rsi_period` | Vigente | Ventana de cálculo RSI. | Velas | 14 |
+| `rsi_sell_logic` | Histórico / efecto no acreditado | Selector histórico; evaluación actual usa flags RSI. | Texto | None |
+| `rsi_strength_threshold` | Vigente | Filtro global: bloquea compra si RSI inferior al umbral. | Escala RSI 0–100 | 50 |
+| `rsi_trailing_limit` | Vigente | Umbral para elegir trailing dinámico por RSI. | Escala RSI 0–100 | 50 |
+
+#### Estocástico (33)
+
+| Parámetro | Clasificación | Interpretación | Unidad / formato | Ejemplo |
+|---|---|---|---|---|
+| `stoch_fast` | Vigente | Activa variante fast. | Booleano | True / False |
+| `stoch_fast_ascendente` | Histórico / efecto no acreditado | Flag histórico ascendente; lógica actual seleccionada por buy_logic/sell_logic. | Booleano | True / False |
+| `stoch_fast_buy_logic` | Vigente | Cruce alcista %K/%D y estado seleccionado (mínimo o ascendente); None desactiva. | Texto | stoch_fast_minimo / stoch_fast_ascendente / None |
+| `stoch_fast_descendente` | Histórico / efecto no acreditado | Flag histórico descendente; lógica actual seleccionada por buy_logic/sell_logic. | Booleano | True / False |
+| `stoch_fast_high_level` | Declarado / efecto parcial | Nivel alto configurado; no se acredita como requisito de salida en evaluador actual. | Escala 0–100 | 80 |
+| `stoch_fast_low_level` | Vigente | Compra requiere %K inferior a este nivel además de cruce y estado. | Escala 0–100 | 20 |
+| `stoch_fast_maximo` | Histórico / efecto no acreditado | Flag histórico maximo; lógica actual seleccionada por buy_logic/sell_logic. | Booleano | True / False |
+| `stoch_fast_minimo` | Histórico / efecto no acreditado | Flag histórico minimo; lógica actual seleccionada por buy_logic/sell_logic. | Booleano | True / False |
+| `stoch_fast_period` | Vigente | Ventana del rango de precios de %K. | Velas | 14 |
+| `stoch_fast_sell_logic` | Vigente | Salida por máximo o descendente seleccionado; None desactiva. | Texto | stoch_fast_maximo / stoch_fast_descendente / None |
+| `stoch_fast_smooth` | Vigente | Ventana de suavizado del oscilador. | Velas | 3 |
+| `stoch_mid` | Vigente | Activa variante mid. | Booleano | True / False |
+| `stoch_mid_ascendente` | Histórico / efecto no acreditado | Flag histórico ascendente; lógica actual seleccionada por buy_logic/sell_logic. | Booleano | True / False |
+| `stoch_mid_buy_logic` | Vigente | Cruce alcista %K/%D y estado seleccionado (mínimo o ascendente); None desactiva. | Texto | stoch_mid_minimo / stoch_mid_ascendente / None |
+| `stoch_mid_descendente` | Histórico / efecto no acreditado | Flag histórico descendente; lógica actual seleccionada por buy_logic/sell_logic. | Booleano | True / False |
+| `stoch_mid_high_level` | Declarado / efecto parcial | Nivel alto configurado; no se acredita como requisito de salida en evaluador actual. | Escala 0–100 | 80 |
+| `stoch_mid_low_level` | Vigente | Compra requiere %K inferior a este nivel además de cruce y estado. | Escala 0–100 | 20 |
+| `stoch_mid_maximo` | Histórico / efecto no acreditado | Flag histórico maximo; lógica actual seleccionada por buy_logic/sell_logic. | Booleano | True / False |
+| `stoch_mid_minimo` | Histórico / efecto no acreditado | Flag histórico minimo; lógica actual seleccionada por buy_logic/sell_logic. | Booleano | True / False |
+| `stoch_mid_period` | Vigente | Ventana del rango de precios de %K. | Velas | 14 |
+| `stoch_mid_sell_logic` | Vigente | Salida por máximo o descendente seleccionado; None desactiva. | Texto | stoch_mid_maximo / stoch_mid_descendente / None |
+| `stoch_mid_smooth` | Vigente | Ventana de suavizado del oscilador. | Velas | 3 |
+| `stoch_slow` | Vigente | Activa variante slow. | Booleano | True / False |
+| `stoch_slow_ascendente` | Histórico / efecto no acreditado | Flag histórico ascendente; lógica actual seleccionada por buy_logic/sell_logic. | Booleano | True / False |
+| `stoch_slow_buy_logic` | Vigente | Cruce alcista %K/%D y estado seleccionado (mínimo o ascendente); None desactiva. | Texto | stoch_slow_minimo / stoch_slow_ascendente / None |
+| `stoch_slow_descendente` | Histórico / efecto no acreditado | Flag histórico descendente; lógica actual seleccionada por buy_logic/sell_logic. | Booleano | True / False |
+| `stoch_slow_high_level` | Declarado / efecto parcial | Nivel alto configurado; no se acredita como requisito de salida en evaluador actual. | Escala 0–100 | 80 |
+| `stoch_slow_low_level` | Vigente | Compra requiere %K inferior a este nivel además de cruce y estado. | Escala 0–100 | 20 |
+| `stoch_slow_maximo` | Histórico / efecto no acreditado | Flag histórico maximo; lógica actual seleccionada por buy_logic/sell_logic. | Booleano | True / False |
+| `stoch_slow_minimo` | Histórico / efecto no acreditado | Flag histórico minimo; lógica actual seleccionada por buy_logic/sell_logic. | Booleano | True / False |
+| `stoch_slow_period` | Vigente | Ventana del rango de precios de %K. | Velas | 14 |
+| `stoch_slow_sell_logic` | Vigente | Salida por máximo o descendente seleccionado; None desactiva. | Texto | stoch_slow_maximo / stoch_slow_descendente / None |
+| `stoch_slow_smooth` | Vigente | Ventana de suavizado del oscilador. | Velas | 3 |
+
+#### Margen de seguridad (6)
+
+| Parámetro | Clasificación | Interpretación | Unidad / formato | Ejemplo |
+|---|---|---|---|---|
+| `margen_seguridad_active` | Vigente | Activa filtro AND de entrada MoS. | Booleano | True / False |
+| `margen_seguridad_ascendente` | Vigente | Exige estado ascendente además de umbral; si ambos activos se exigen ambos. | Booleano | True / False |
+| `margen_seguridad_descendente` | Histórico / efecto no acreditado | Flag declarado; no se acredita como filtro actual. | Booleano | True / False |
+| `margen_seguridad_maximo` | Histórico / efecto no acreditado | Flag declarado; no se acredita como filtro actual. | Booleano | True / False |
+| `margen_seguridad_minimo` | Vigente | Exige estado mínimo además de umbral. | Booleano | True / False |
+| `margen_seguridad_threshold` | Vigente | Exige MoS superior al umbral; métrica propia en puntos porcentuales. | pp | 50 |
+
+#### Volumen (11)
+
+| Parámetro | Clasificación | Interpretación | Unidad / formato | Ejemplo |
+|---|---|---|---|---|
+| `volume_active` | Vigente | Activa filtro global de volumen. | Booleano | True / False |
+| `volume_ascendente` | Vigente | Exige estado V-SMA ascendente; estados activos se combinan OR además del umbral obligatorio. | Booleano | True / False |
+| `volume_avg_multiplier` | Vigente | Exige volumen actual > V-SMA × multiplicador. | Factor | 1.5 |
+| `volume_descendente` | Compatible en evaluador; no opción actual acreditada | Exige estado V-SMA descendente; estados activos se combinan OR además del umbral obligatorio. | Booleano | True / False |
+| `volume_maximo` | Compatible en evaluador; no opción actual acreditada | Exige estado V-SMA igual al máximo de ventana; estados activos se combinan OR además del umbral obligatorio. | Booleano | True / False |
+| `volume_minimo` | Vigente | Exige estado V-SMA igual al mínimo de ventana; estados activos se combinan OR además del umbral obligatorio. | Booleano | True / False |
+| `volume_overshoot_count` | Histórico / efecto no acreditado | Contador/umbral histórico de superaciones de media; no define tendencia actual. | Conteo | 3 |
+| `volume_overshoot_threshold` | Histórico / efecto no acreditado | Contador/umbral histórico de superaciones de media; no define tendencia actual. | Conteo | 3 |
+| `volume_period` | Vigente | Ventana de V-SMA y mínimo/máximo de referencia. | Velas | 20 |
+| `volumen_max_entrada` | No acreditado | Límite de volumen declarado; aplicación efectiva no acreditada. | No acreditada | 0 (ilustrativo) |
+| `volumen_min_entrada` | No acreditado | Límite de volumen declarado; aplicación efectiva no acreditada. | No acreditada | 0 (ilustrativo) |
+
 
 ---
 

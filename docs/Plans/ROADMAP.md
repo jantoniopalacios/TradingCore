@@ -1,5 +1,20 @@
 # Hoja de ruta de TradingCore
 
+## FUND-01A.4 - Ayudas y Manual de Usuario validados (03/12/2026)
+
+- ENVY: ayudas de ambas exportaciones, 26 columnas fijas y 271 claves
+  dinamicas de la muestra global, distribuidas en 12 familias desplegables.
+  Manual de Usuario actualizado (24.1 y 24.2); distingue parametros
+  vigentes, historicos, internos y de efecto no acreditado.
+- 6 pruebas especificas en 0,21 s; 506 generales en 11,68 s.
+  Seis comprobaciones visuales finales confirmadas por el usuario,
+  incluida la visibilidad por rol. Sin cambios en motor ni contrato CSV.
+- Estado: validado en ENVY, pendiente de commit autorizado; referencia
+  `a97a4ef`, rama `feature/deduplicacion-tandas`.
+- Siguiente: FUND-01A.5, validacion integral en ENVY. Mantener pendientes
+  la compatibilidad con consumidores externos y la concurrencia de caches.
+  Produccion sin modificar; despliegue solo con autorizacion expresa.
+
 ## FUND-01A.3 - Integracion consolidada (03/12/2026)
 
 - Contrato definitivo aprobado: ampliar ambas descargas existentes.

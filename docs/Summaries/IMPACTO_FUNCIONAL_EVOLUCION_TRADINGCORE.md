@@ -4,6 +4,14 @@
 **Estado:** documento vivo
 **Audiencia:** propietario del sistema, administrador y cualquier persona que necesite entender cómo los cambios del plan pueden afectar a los resultados sin entrar en detalles de programación.
 
+## FUND-01A.4 — Ayuda contextual y Manual de Usuario (03/12/2026)
+
+Se han incorporado ayudas para ambas descargas CSV y una guía en el Manual de Usuario. La ayuda global administrativa incluye las 271 claves dinámicas de la muestra real, agrupadas en 12 familias; el manual explica también las 26 columnas fijas, fórmulas, unidades, ejemplos, ausencias y límites históricos. La presencia de una clave no demuestra que estuviera activa ni que determinara una operación. Los parámetros históricos de efecto no acreditado se identifican como tales. Se mantienen los permisos de descarga y ayuda global; el manual es consultable por los usuarios normales.
+
+**Sin impacto funcional esperado sobre los resultados de las estrategias.** No cambian el motor, las decisiones de compra o venta, los cálculos, las operaciones almacenadas ni el contrato CSV. No es necesario repetir backtests históricos por este incremento documental y de presentación. La reconstrucción fundamental sigue sin equivaler a una instantánea histórica original verificada.
+
+Validado en ENVY: 6 pruebas específicas y 506 generales (11,68 s), seis comprobaciones visuales finales confirmadas por el usuario. Referencia `a97a4ef`; commit del incremento pendiente de autorización. FUND-01A.5 (validación integral) sigue pendiente. TradingCorePro no modificado; sin push ni despliegue.
+
 ## FUND-01 — diagnóstico y próxima entrega (03/12/2026)
 
 FUND-01 no cambia el funcionamiento de la aplicación ni los resultados de estrategias. Se ha acordado como próxima entrega FUND-01A: añadir información fundamental a cada compra y venta exportada, con una guía de todas las columnas accesible desde la aplicación y el manual. Servirá para estudiar manualmente relaciones entre fundamentales y resultados, incluso sin filtro fundamental. No se pretende cambiar operaciones, rentabilidad ni reglas de trading. Los datos reconstruidos no equivalen a los valores originales de una ejecución; su disponibilidad temporal y las limitaciones deberán explicarse. Diagnóstico inicial histórico; el estado actualizado de FUND-01A.3 se recoge a continuación.

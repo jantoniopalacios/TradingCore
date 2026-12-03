@@ -1,0 +1,52 @@
+{# FUND-01A.4 A: una instancia por modalidad, fuera del bucle de tandas. #}
+{% macro csv_help(csv_global) %}
+{% set modal_id = 'csvGlobalHelpModal' if csv_global else 'csvIndividualHelpModal' %}
+<div class="modal fade" id="{{ modal_id }}" tabindex="-1" aria-labelledby="{{ modal_id }}Label" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="{{ modal_id }}Label">Ayuda CSV {{ 'global administrativo' if csv_global else 'individual' }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-body">
+    <p><strong>{{ '26 columnas fijas más parámetros dinámicos' if csv_global else '26 columnas fijas' }}</strong></p>
+<p>CSV separado por punto y coma (;). Importe respetando las comillas del CSV y los nombres exactos de las columnas. Los campos vacíos significan ausencia de un valor almacenado o calculable, no cero. Los ejemplos son ilustrativos; no son recomendaciones.</p>
+<p>Las primeras 11 columnas conservan los registros originales. Las últimas 15 son reconstruidas al descargar, incluso con el filtro fundamental desactivado. No se modifican operaciones, estrategias ni resultados.</p>
+<div class="table-responsive"><table class="table table-sm table-bordered align-middle"><thead><tr><th>Columna</th><th>Definición, unidad, ejemplo e interpretación</th></tr></thead><tbody>
+<tr><th scope="row"><code>{% if csv_global %}Usuario Propietario{% else %}Usuario{% endif %}</code></th><td>Identidad textual. Ej.: ana. Individual: usuario de sesión, incluso si un administrador descarga una tanda ajena. Global: propietario. Vacío: identidad no disponible.</td></tr>
+<tr><th scope="row"><code>{% if csv_global %}ID Tanda{% else %}Tanda{% endif %}</code></th><td>Identificador entero de la tanda, por usuario. Ej.: 96. No es un identificador global ni garantiza orden cronológico.</td></tr>
+<tr><th scope="row"><code>Activo</code></th><td>Símbolo exacto del activo. Ej.: SAN.MC. No confundir símbolos de mercados distintos.</td></tr>
+<tr><th scope="row"><code>Tipo</code></th><td>Registro de COMPRA o VENTA. Cada fila es un registro operativo, no necesariamente una operación completa.</td></tr>
+<tr><th scope="row"><code>Fecha</code></th><td>Fecha operativa registrada. Ej.: 2025-06-15. No acredita la fecha/hora de ejecución efectiva.</td></tr>
+<tr><th scope="row"><code>Entrada</code></th><td>Precio de entrada registrado, en unidades monetarias por acción. Ej.: 100. No acredita precio efectivo de ejecución.</td></tr>
+<tr><th scope="row"><code>Salida</code></th><td>Precio de salida registrado, en unidades monetarias por acción. Ej.: 105. Puede faltar en una compra.</td></tr>
+<tr><th scope="row"><code>PnL_Abs</code></th><td>Beneficio o pérdida absoluta almacenada, en unidades monetarias. Ej.: 5. No recalcular solo con Entrada y Salida: cantidad y costes pueden influir.</td></tr>
+<tr><th scope="row"><code>Retorno_Pct</code></th><td>Retorno almacenado. Ej.: 5 para 5 % en la vía porcentual habitual. La escala de rutas históricas alternativas no está auditada; no aplicar conversiones automáticas.</td></tr>
+<tr><th scope="row"><code>Trigger</code></th><td>Desencadenante textual extraído de Signal_Context. Ej.: RSI. Vacío si no existe o no puede extraerse.</td></tr>
+<tr><th scope="row"><code>Signal_Context</code></th><td>Contexto técnico almacenado, normalmente JSON. Ej.: {&quot;trigger&quot;:&quot;RSI&quot;}. Puede faltar o contener texto no interpretable como JSON.</td></tr>
+<tr><th scope="row"><code>EPS_Diluido</code></th><td>EPS del último trimestre fiscal utilizable de la serie elegida, moneda por acción; ej.: 1,5. Puede ser negativo o cero. Vacío sin EPS válido.</td></tr>
+<tr><th scope="row"><code>LTM_EPS</code></th><td>Suma de cuatro EPS trimestrales consecutivos; moneda por acción. Ej.: 1 + 1 + 1,5 + 1,5 = 5. Vacío si faltan trimestres o la suma no es válida.</td></tr>
+<tr><th scope="row"><code>LTM_EPS_Pct</code></th><td>100 × (LTM actual / LTM anterior − 1); %. Ej.: 5 frente a 4 = 25 %. Dos ventanas consecutivas desplazadas un trimestre (cinco EPS); no es interanual. Vacío si falta una ventana o el anterior es cero. Con base negativa el signo puede ser engañoso.</td></tr>
+<tr><th scope="row"><code>PER</code></th><td>Precio de referencia / LTM EPS; veces. Ej.: 100 / 5 = 20. Vacío si LTM no positivo, precio ausente, inválido o demasiado antiguo, o ratio inválido.</td></tr>
+<tr><th scope="row"><code>PER_M5Y</code></th><td>Media de 20 PER trimestrales válidos; veces. Ej.: veinte valores de 25 dan 25. Requiere 23 EPS consecutivos y precios de cierre fiscal o sesión anterior. Vacío si falta alguno o la media no es válida.</td></tr>
+<tr><th scope="row"><code>PER_vs_M5Y_Pct</code></th><td>100 × (PER − PER_M5Y) / PER_M5Y; %. Ej.: 20 frente a 25 = −20 %. Negativo: inferior a su media. Vacío sin ambos PER válidos.</td></tr>
+<tr><th scope="row"><code>MoS</code></th><td>LTM_EPS_Pct − PER_vs_M5Y_Pct; puntos porcentuales. Ej.: 25 − (−20) = 45. Métrica propia, no descuento frente a valor intrínseco. Vacío si falta un componente.</td></tr>
+<tr><th scope="row"><code>Full_Ratio</code></th><td>MoS / PER; índice propio. Ej.: 45 / 20 = 2,25. Vacío sin ambos valores válidos. No es una orden de compra o venta.</td></tr>
+<tr><th scope="row"><code>Fund_Fecha_Publicacion</code></th><td>Fecha ISO de publicación del EPS elegido; ej.: 2025-04-30. Anterior al día operativo. Vacío sin EPS elegido.</td></tr>
+<tr><th scope="row"><code>Fund_Proveedor</code></th><td>Proveedor de la serie EPS; ej.: yahoo o alpha_vantage. Vacío sin serie elegida.</td></tr>
+<tr><th scope="row"><code>Fund_Antiguedad_Dias</code></th><td>Días naturales desde publicación hasta fecha operativa; ej.: 46. Vacío sin EPS elegido.</td></tr>
+<tr><th scope="row"><code>Fund_Estado</code></th><td>Estado textual de disponibilidad de métricas; ej.: RECONSTRUIDO_PARCIAL. No mide calidad del activo ni fiabilidad histórica.</td></tr>
+<tr><th scope="row"><code>Fund_Observaciones</code></th><td>Avisos y motivos de ausencia separados por |. Ej.: EPS_POCO_RECIENTE o LTM_EPS:MENOS_DE_4_TRIMESTRES_CONSECUTIVOS. Revisar incluso en reconstrucciones completas.</td></tr>
+<tr><th scope="row"><code>Fund_Precio_Referencia</code></th><td>Cierre diario local anterior al día operativo, moneda por acción; ej.: 100. No es Entrada ni Salida. Vacío si no se obtiene PER válido.</td></tr>
+<tr><th scope="row"><code>Fund_Fecha_Precio</code></th><td>Fecha ISO del cierre de referencia; ej.: 2025-06-13. Vacío si no se obtiene PER válido.</td></tr>
+</tbody></table></div>
+<h6>Estados y antigüedad</h6>
+<ul><li>RECONSTRUIDO_COMPLETO: ocho métricas disponibles.</li><li>RECONSTRUIDO_PARCIAL: de una a siete.</li><li>SIN_DATOS: ninguna, sin error de fuente identificado.</li><li>ERROR_FUENTE: ninguna, con error de fuente.</li></ul>
+<p>Hasta 120 días sin aviso adicional; 121–180 poco reciente; 181–365 desactualizado; más de 365 muy desactualizado. No se eliminan automáticamente los EPS antiguos.</p>
+<h6>Límites de la reconstrucción histórica</h6>
+<p>Se utilizan fuentes locales, sin consultas externas. Publicaciones y cierres operativos estrictamente anteriores al día registrado; el cierre trimestral puede coincidir con la fecha fiscal. Continuidad fiscal aproximada de 70–110 días y antigüedad máxima del precio de siete días naturales. Se elige una serie por proveedor sin mezclar proveedores. Los cálculos redondean los resultados intermedios a dos decimales; el EPS y precio de origen no se redondean aquí.</p>
+<p>No es una instantánea histórica acreditada: pueden existir revisiones posteriores del EPS, ajustes retrospectivos de precios, diferencias de moneda y base por acción; reportedEPS de Alpha Vantage no tiene equivalencia diluida acreditada y Yahoo puede asociar fechas de publicación por heurística. La fecha registrada no acredita ejecución. Los valores pueden variar entre descargas si cambian las fuentes. El PER trimestral histórico usa EPS disponibles antes del día operativo, no necesariamente antes de cada cierre fiscal. No usar como prueba de ausencia total de sesgo temporal.</p>
+{% if csv_global %}<h6>Parámetros dinámicos (solo administración)</h6><p>Entre las 11 columnas originales y las 15 fundamentales aparecen las claves históricas almacenadas en cada resultado, ordenadas por nombre. El número varía (271 en la muestra de referencia). Una clave presente no prueba que estuviera activa. Vacío no equivale a falso o cero. No compartir sin revisar datos personales, como destinatario_email. </p>{% include "_help_csv_dynamic.html" %}{% endif %}
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+  </div></div>
+</div>
+{% endmacro %}
+{{ csv_help(false) }}
+{% if session.get('user_mode') == 'admin' %}{{ csv_help(true) }}{% endif %}
