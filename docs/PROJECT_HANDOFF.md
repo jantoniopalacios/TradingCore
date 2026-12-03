@@ -1,5 +1,89 @@
 # TradingCore - Handoff de continuidad
 
+## FUND-01A - Contrato aprobado (03/12/2026)
+
+- Estado: en desarrollo. Diagnostico completado y contrato
+  tecnico aprobado por el responsable.
+- ENVY-JUANTXU: rama feature/deduplicacion-tandas,
+  HEAD 44e5a76, arbol limpio, dos stashes preservados,
+  Python 3.13.7 y 425 pruebas superadas en 13,34 s.
+- Diagnostico: 164 activos con EPS, 12.708 registros
+  (12.650 Alpha Vantage y 58 Yahoo).
+  Once periodos multiproveedor, siete con distinto EPS.
+  Todos los registros tienen fechas de publicacion y actualizacion.
+  Las actualizaciones son posteriores a la publicacion.
+- Anomalias: dos publicaciones anteriores al cierre fiscal
+  en COST y 122 coincidentes con el cierre fiscal.
+  No corregir automaticamente los datos originales.
+- Cobertura consecutiva aproximada: 118 activos con cuatro
+  y cinco trimestres; 117 con al menos 23.
+- Precios: 471 historicos diarios, 470 con estructura
+  estandar y FLT con columnas duplicadas.
+  ANSS dispone de EPS pero no de precios diarios.
+  163 activos tienen ambas fuentes.
+- Valoracion global: 1.056.970 filas, 117 activos,
+  datos hasta 10/11/2026. Usar como referencia comparativa,
+  no como fuente principal de reconstruccion.
+- Cinco archivos Q0/Q3 fuera de la carpeta legacy:
+  excluir del enriquecimiento y conservar intactos.
+
+### Contrato aprobado
+
+- Nueva descarga independiente de CSV enriquecido por tanda.
+  Conservar exactamente la descarga original y la global admin.
+- Una fila por registro operativo, con 34 columnas:
+  las 11 originales y 23 nuevas.
+- Metricas: EPS_Diluido, LTM_EPS, LTM_EPS_Pct, PER,
+  PER_M5Y, PER_vs_M5Y_Pct, MoS y Full_Ratio.
+- Trazabilidad: Fund_Fecha_Referencia, Fund_Periodo_Fiscal,
+  Fund_Fecha_Publicacion, Fund_Proveedor, Fund_Origen,
+  Fund_Actualizado_UTC, Fund_Antiguedad_Dias, Fund_Estado,
+  Fund_Observaciones, Fund_Reconstruido_UTC,
+  Fund_Proveedores_Calculo, Fund_Contexto,
+  Fund_Precio_Referencia, Fund_Fecha_Precio,
+  Fund_Fuente_Precio.
+- Reconstruccion desde EPS normalizado y precios diarios locales.
+  Sin consultas externas, escrituras en cache ni cambios SQL.
+  Independiente de la activacion del filtro fundamental.
+- Corte temporal: publicaciones y precios diarios anteriores
+  al dia operativo registrado. Excluir publicaciones del mismo
+  dia si no existe disponibilidad horaria acreditada.
+- LTM EPS: cuatro trimestres consecutivos.
+  LTM EPS Pct: variacion entre dos LTM consecutivos.
+  PER M5Y: veinte PER trimestrales consecutivos validos,
+  con precios del cierre fiscal o sesion anterior.
+  Comprobar la disponibilidad de todos los EPS dependientes.
+- Conservar formulas y redondeos vigentes con controles
+  adicionales exclusivos de la exportacion.
+  No mezclar proveedores sin equivalencia justificada.
+- Estados: RECONSTRUIDO_COMPLETO, RECONSTRUIDO_PARCIAL,
+  SIN_DATOS y ERROR_FUENTE.
+  Los datos ausentes se exportan vacios con motivo.
+- Identificar las reconstrucciones y sus limitaciones:
+  revisiones de EPS, ajustes retrospectivos de precios,
+  moneda, base por accion y fecha operativa registrada.
+  No afirmar disponibilidad historica de versiones no acreditadas.
+- Ayuda contextual y Manual de Usuario para las 34 columnas:
+  definicion, unidad, formula, ejemplo, interpretacion,
+  ausencia y limitaciones.
+- Sin cambios en estrategias, motor ni resultados.
+  Preservar permisos y aislamiento entre usuarios.
+
+### Plan de implementacion
+
+1. FUND-01A.1: registrar diagnostico y contrato.
+2. FUND-01A.2: modulo auxiliar y pruebas unitarias offline.
+3. FUND-01A.3: integracion de descarga y pruebas web.
+4. FUND-01A.4: ayuda contextual y Manual de Usuario.
+5. FUND-01A.5: validacion integral en ENVY y documentacion.
+
+Siguiente paso: implementar FUND-01A.2.
+Pendiente: pruebas especificas, regresion completa y
+validacion funcional. Produccion no verificada ni modificada.
+Despliegue posterior exclusivamente con autorizacion expresa,
+revision de divergencias y procedimiento de reversion.
+
+
 ## FUND-01 — cierre de diagnóstico y alcance (03/12/2026)
 
 - ENVY-JUANTXU: rama `feature/deduplicacion-tandas`, HEAD `90f46a25d7cc7d630b75790b7e7fad92d6b812a3`, árbol limpio y dos stashes preservados en la comprobación inicial. Python 3.13.7; `python -m pytest -q`: 425 passed en 17,47 s.

@@ -1,5 +1,26 @@
 # Hoja de ruta de TradingCore
 
+## Seguimiento FUND-01A - 03/12/2026
+
+- Estado: en desarrollo; diagnostico completado y contrato aprobado.
+- Referencia ENVY: 44e5a76, rama feature/deduplicacion-tandas,
+  arbol limpio, dos stashes conservados y 425 pruebas en 13,34 s.
+- Entrega acordada: nueva exportacion individual enriquecida
+  de 34 columnas (11 originales y 23 nuevas), independiente
+  del filtro fundamental y sin alterar las exportaciones actuales.
+- Reconstruccion temporal conservadora desde caches locales,
+  con trazabilidad y tratamiento explicito de datos ausentes.
+  No equivale a una instantanea historica verificada.
+- Sin cambios de motor, estrategias, resultados o esquema SQL.
+- Ayuda contextual y Manual de Usuario obligatorios.
+- Contrato detallado y diagnostico en PROJECT_HANDOFF.md.
+- Secuencia: registro documental, modulo auxiliar, integracion
+  web, ayudas/manual y validacion integral en ENVY.
+- Siguiente incremento: FUND-01A.2.
+- Produccion: no desplegado en esta sesion.
+  Requiere autorizacion expresa y validacion independiente.
+
+
 Actualización: 03/12/2026. Audiencia: administración y desarrollo.
 
 ## 1. Propósito y punto de partida
