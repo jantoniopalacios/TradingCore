@@ -1,5 +1,19 @@
 # Hoja de ruta de TradingCore
 
+## Rectificacion FUND-01A.3 - 03/12/2026
+
+- Decision aprobada: ampliar los dos CSV existentes,
+  individual por tanda y global del administrador.
+- Ambos CSV pasan de 11 a 34 columnas.
+- Se descarta crear una descarga enriquecida independiente.
+- Conservar rutas, botones, nombres, operaciones y permisos.
+- Reutilizar el modulo TradeEnricher consolidado en 55b86ae.
+- Validar rendimiento de la exportacion global.
+- Actualizar ayuda contextual y Manual de Usuario.
+- Esta decision prevalece sobre el alcance de exportacion
+  descrito en las secciones anteriores de FUND-01A.
+
+
 ## Seguimiento FUND-01A.2 - 03/12/2026
 
 - Modulo auxiliar de reconstruccion implementado y validado.

@@ -1,5 +1,40 @@
 # TradingCore - Handoff de continuidad
 
+## FUND-01A.3 - Rectificacion del contrato (03/12/2026)
+
+- Referencia ENVY: rama feature/deduplicacion-tandas,
+  HEAD 55b86ae, modulo TradeEnricher consolidado.
+- El responsable aclara y aprueba ampliar las dos
+  exportaciones CSV existentes, individual y global admin.
+- Esta decision sustituye la descarga enriquecida
+  independiente prevista en el contrato FUND-01A inicial.
+- No crear nuevas rutas ni botones de descarga.
+- Ampliar export_tanda() y export_todo_admin().
+- Ambos CSV tendran 34 columnas: las 11 originales
+  en su orden actual y las 23 adicionales al final.
+- Conservar nombres de fichero, separadores, codificacion,
+  operaciones, valores originales y permisos existentes.
+- Mantener las filas aunque no existan fundamentales.
+- Reutilizar TradeEnricher con una instancia por exportacion.
+- Enriquecimiento independiente del filtro fundamental.
+- Mantener las reglas temporales, formulas, advertencias
+  y trazabilidad aprobadas anteriormente.
+- Validar especialmente el rendimiento y consumo de memoria
+  de la exportacion global del administrador.
+- Advertir del cambio de esquema a consumidores externos
+  que esperen exactamente 11 columnas.
+- Incorporar ayuda contextual a ambas exportaciones
+  y actualizar el Manual de Usuario.
+- FUND-01A.2 consolidado en 55b86ae:
+  57 pruebas especificas, 482 generales y 13/13
+  comprobaciones reales finales superadas.
+- No se requiere modificar ni revertir FUND-01A.2.
+
+Siguiente paso: implementar FUND-01A.3 conforme
+al contrato rectificado.
+TradingCorePro permanece sin modificaciones.
+
+
 ## FUND-01A.2 - Modulo auxiliar validado (03/12/2026)
 
 - Referencia ENVY: rama feature/deduplicacion-tandas,
