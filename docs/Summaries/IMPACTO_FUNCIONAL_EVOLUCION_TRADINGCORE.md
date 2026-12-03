@@ -1,8 +1,12 @@
 # Impacto funcional de la evolución de TradingCore
 
-**Última actualización:** 29/09/2026
+**Última actualización:** 03/12/2026
 **Estado:** documento vivo
 **Audiencia:** propietario del sistema, administrador y cualquier persona que necesite entender cómo los cambios del plan pueden afectar a los resultados sin entrar en detalles de programación.
+
+## FUND-01 — diagnóstico y próxima entrega (03/12/2026)
+
+FUND-01 no cambia el funcionamiento de la aplicación ni los resultados de estrategias. Se ha acordado como próxima entrega FUND-01A: añadir información fundamental a cada compra y venta exportada, con una guía de todas las columnas accesible desde la aplicación y el manual. Servirá para estudiar manualmente relaciones entre fundamentales y resultados, incluso sin filtro fundamental. No se pretende cambiar operaciones, rentabilidad ni reglas de trading. Los datos reconstruidos no equivalen a los valores originales de una ejecución; su disponibilidad temporal y las limitaciones deberán explicarse. Funcionalidad pendiente de implementación, validación en ENVY y despliegue autorizado y validado en producción.
 
 ## 1. Objetivo
 

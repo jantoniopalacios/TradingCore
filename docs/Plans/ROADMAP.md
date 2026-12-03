@@ -6,13 +6,13 @@ Actualización: 03/12/2026. Audiencia: administración y desarrollo.
 
 Plan vivo de prioridades, entregas incrementales y continuidad. El [handoff](../PROJECT_HANDOFF.md) registra el estado técnico; la [arquitectura](../ARCHITECTURE.md) define los contratos; el [impacto funcional](../Summaries/IMPACTO_FUNCIONAL_EVOLUCION_TRADINGCORE.md) registra efectos sobre usuarios y estrategias. No duplicar el historial de commits.
 
-Último cierre verificado: ENVY, rama `feature/deduplicacion-tandas`, HEAD `a9db478`, árbol limpio, dos stashes conservados, 425 pruebas en 16,42 s. Reconfirmar al iniciar cada sesión. Producción no modificada en ese cierre; no inferir que sus funcionalidades coinciden con ENVY.
+Último cierre verificado: ENVY, rama `feature/deduplicacion-tandas`, HEAD `90f46a2`, árbol limpio, dos stashes conservados, 425 pruebas en 17,47 s. Reconfirmar al iniciar cada sesión. Producción no modificada en ese cierre; no inferir que sus funcionalidades coinciden con ENVY.
 
 ## 2. Prioridades vigentes acordadas
 
 | Orden | ID | Línea | Situación inicial | Próximo incremento |
 |---|---|---|---|---|
-| 1 | FUND | Datos fundamentales | EPS normalizado existente; evolución pendiente | FUND-01 |
+| 1 | FUND | Datos fundamentales | EPS normalizado existente; diagnóstico realizado | FUND-01A |
 | 2 | MOTOR | Motor y backtesting | Validación parcial; auditoría pendiente | MOTOR-01 |
 | 3 | SQL | Respaldo y recuperación | Copia lógica existente, restauración no probada | SQL-01 |
 | 4 | SCHED | Scheduler y correo | Monitorización validada parcialmente; ejecución no auditada | SCHED-01 |
@@ -28,6 +28,7 @@ Los identificadores son estables; el orden interno y el alcance se acuerdan al i
 | ID | Entrega mínima / valor | Dependencia y aceptación |
 |---|---|---|
 | FUND-01 | Auditoría de datos, código, cobertura y necesidades; elegir primera mejora útil | Inventario real sin cambios ni llamadas externas innecesarias; diagnóstico y alcance consensuados |
+| FUND-01A | CSV de compras y ventas enriquecido con fundamentales existentes y guía de todas las columnas | FUND-01; exportación de tanda, sin cambiar estrategias ni consultar proveedores; validar causalidad, datos ausentes, permisos, compatibilidad y despliegue |
 | FUND-02 | Cobertura EPS comprensible: suficiencia, continuidad y vigencia | FUND-01; distinguir periodos ausentes, discontinuos y fechas no verificadas; no alterar fórmulas |
 | FUND-03 | Evaluación de proveedores y contrato mínimo de datos para una nueva métrica | FUND-01; identidad emisor/activo, moneda, unidad, periodicidad, origen, publicación y revisiones; evaluar cuotas y cobertura |
 | FUND-04 | Primera métrica adicional consultable en el dashboard, sin modificar estrategias | FUND-03; elegir métrica por utilidad y cobertura; trazabilidad, pruebas offline y compatibilidad |
@@ -65,7 +66,11 @@ El plan original registró manual de usuario, acceso por rol, MACD, contratos UI
 
 ## 6. Próxima conversación
 
-**FUND-01 — revisión de fundamentales y definición del primer incremento útil.** Primero diagnóstico y acuerdo de alcance; no modificar código ni producción todavía. Consultar los documentos canónicos y solicitar un paquete actualizado de los archivos relevantes.
+**FUND-01 — diagnóstico y alcance consensuados (03/12/2026).** Siguiente conversación: FUND-01A, CSV de operaciones enriquecido con fundamentales.
+
+Cada incremento funcional requiere validación en ENVY, revisión de diferencias con producción, respaldo y procedimiento de reversión cuando proceda, autorización explícita, despliegue controlado en TradingCorePro y validación allí. No trasladar datos, secretos ni cambios ajenos. El cierre de un diagnóstico sin cambios funcionales no exige despliegue.
+
+FUND-01A: conservar columnas existentes; una fila por compra/venta; añadir EPS, LTM EPS, variación LTM EPS, PER, PER M5Y, desviación PER, MoS, Full Ratio y trazabilidad (periodo fiscal, publicación, proveedor, antigüedad y estado). Ayuda contextual junto a la descarga y Manual de Usuario con definición, unidad, fórmula cuando proceda, ejemplo, interpretación, valores vacíos y límites de todas las columnas. La exportación individual de tanda y reconstrucción al descargar son el diseño inicial propuesto, sujeto a verificación. Identificar reconstrucciones; no presentar datos revisados como instantáneas originales; omitir métricas sin disponibilidad temporal justificable. No modificar decisiones de trading ni requerir activar el filtro fundamental. Sin migración SQL prevista; no introducir nuevas métricas en esta entrega.
 
 ## 7. Referencia histórica del plan original
 

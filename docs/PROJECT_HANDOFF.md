@@ -1,11 +1,20 @@
 # TradingCore - Handoff de continuidad
 
+## FUND-01 — cierre de diagnóstico y alcance (03/12/2026)
+
+- ENVY-JUANTXU: rama `feature/deduplicacion-tandas`, HEAD `90f46a25d7cc7d630b75790b7e7fad92d6b812a3`, árbol limpio y dos stashes preservados en la comprobación inicial. Python 3.13.7; `python -m pytest -q`: 425 passed en 17,47 s.
+- Evidencia: `TradingCore_FUND01_diagnostico.zip` del mismo commit, 140 archivos seleccionados y diagnóstico agregado local; 169 CSV en carpeta normalizada, 164 con EPS, 12.708 registros EPS, 47 activos con último cierre fiscal de más de 180 días, 55 CSV legacy, 1.056.970 filas de valoración. Bootstrap: 117 completed, 13 no_data, 3 quota_blocked, 1 partial. Sin errores de lectura comunicados. No se verificaron valores originales, calendarios fiscales, revisiones de proveedores ni causalidad exhaustiva.
+- Alcance aprobado: FUND-01A, enriquecer CSV de operaciones de compra/venta con fundamentales existentes para análisis manual; conservar columnas y resultados, independencia del filtro fundamental. Ayuda contextual y Manual de Usuario para todas las columnas (definición, unidad, fórmula aplicable, ejemplo, interpretación, ausencia y límites).
+- Diseño inicial a validar: exportación individual de tanda, módulo auxiliar de solo lectura y reconstrucción histórica al descargar; sin consultas externas, sin cambios SQL ni nuevas métricas previstos. Identificar reconstrucciones y dejar vacíos los valores cuya disponibilidad temporal no pueda justificarse. Revisar fechas, revisiones, discontinuidades, equivalencia de proveedores y permisos antes de implementar.
+- Cada incremento funcional debe desplegarse y validarse en TradingCorePro tras validación en ENVY y autorización explícita; verificar divergencias entre entornos, respaldos/reversión y preservar datos/configuración. FUND-01 no modifica funcionalidad y no requiere despliegue.
+- Siguiente acción: nueva conversación FUND-01A; comprobar Git y pruebas, revisar exportación y acordar contrato técnico/temporal antes de editar código. Producción no verificada en esta sesión; sin despliegue ni push.
+
 ## Planificación vigente — 03/12/2026
 
 - Prioridades acordadas: FUND (fundamentales), MOTOR (motor), SQL (recuperación), SCHED (scheduler), RET (retención). MANT conserva rendimiento, observabilidad y mantenimiento como línea revisable.
 - Fuente canónica de planificación: [Plans/ROADMAP.md](Plans/ROADMAP.md). Prevalece sobre las recomendaciones históricas de este handoff. Desarrollo incremental: primera entrega útil, validación, documentación y posibilidad de pausar y retomar por ID. No esperar al cierre de toda una línea para considerar despliegues autorizados.
 - Último cierre Git comunicado y verificado: `a9db478`, rama `feature/deduplicacion-tandas`, cero cambios pendientes, dos stashes conservados, 425 pruebas en 16,42 s. No asumir que sigue vigente. Commits finales: `52182bc` y `a9db478`; sin push ni cambios de producción.
-- Próxima conversación: FUND-01, diagnóstico de fundamentales y definición de la primera mejora útil. Consultar también [convenciones](Index/CONVENCIONES_DOCUMENTACION.md) e [impacto funcional](Summaries/IMPACTO_FUNCIONAL_EVOLUCION_TRADINGCORE.md). Actualizar ambos registros de seguimiento (plan y handoff) tras cada incremento; sincronizar las copias compartidas de ChatGPT manualmente.
+- Próxima conversación: FUND-01A, CSV de operaciones enriquecido con fundamentales. Consultar también [convenciones](Index/CONVENCIONES_DOCUMENTACION.md) e [impacto funcional](Summaries/IMPACTO_FUNCIONAL_EVOLUCION_TRADINGCORE.md). Actualizar ambos registros de seguimiento (plan y handoff) tras cada incremento; sincronizar las copias compartidas de ChatGPT manualmente.
 
 ## Punto de continuidad vigente — 02/12/2026 (ENVY-JUANTXU)
 
