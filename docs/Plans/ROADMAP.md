@@ -1,5 +1,21 @@
 # Hoja de ruta de TradingCore
 
+## Seguimiento FUND-01A.2 - 03/12/2026
+
+- Modulo auxiliar de reconstruccion implementado y validado.
+- 57 nuevas pruebas especificas superadas.
+- Regresion completa: 482 pruebas superadas en 13,62 s.
+- Validacion real inicial: 32 reconstrucciones.
+- Validacion real de mejoras: 13/13 comprobaciones correctas.
+- Incorporados avisos de antiguedad EPS, motivos precisos
+  de ausencia del PER y clasificacion de errores de fuente.
+- Contrato de 34 columnas y formulas sin modificaciones.
+- Pendiente commit autorizado del incremento.
+- Siguiente: FUND-01A.3, integracion web y pruebas.
+- Pendientes ayuda contextual, manual, validacion integral
+  y autorizacion de despliegue en TradingCorePro.
+
+
 ## Seguimiento FUND-01A - 03/12/2026
 
 - Estado: en desarrollo; diagnostico completado y contrato aprobado.

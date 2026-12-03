@@ -1,5 +1,55 @@
 # TradingCore - Handoff de continuidad
 
+## FUND-01A.2 - Modulo auxiliar validado (03/12/2026)
+
+- Referencia ENVY: rama feature/deduplicacion-tandas,
+  HEAD 491b8f8 (contrato FUND-01A aprobado).
+- Nuevos archivos:
+  trading_engine/fundamentals/trade_enrichment.py
+  tests/unit/test_trade_enrichment.py
+- Clase TradeEnricher, independiente de Flask y PostgreSQL.
+  Reconstruccion fundamental de solo lectura y reutilizacion
+  de fuentes y resultados durante una exportacion.
+- Implementadas las 23 columnas adicionales del contrato,
+  incluyendo ocho metricas y quince campos de trazabilidad.
+- Conservadas las formulas y redondeos vigentes.
+- Continuidad trimestral aproximada: 70-110 dias.
+- Antiguedad maxima del precio: siete dias naturales.
+- Seleccion de proveedor: ultimo periodo disponible,
+  mayor continuidad y prioridad Yahoo en caso de empate.
+  Sin mezclar series de proveedores.
+- Advertencias EPS: hasta 120 dias sin aviso adicional;
+  121-180 poco reciente; 181-365 desactualizado;
+  mas de 365 muy desactualizado. No eliminar valores antiguos.
+- Motivos diferenciados de ausencia del PER y clasificacion
+  ERROR_FUENTE cuando no hay metricas y existe error de fuente.
+- Pruebas iniciales: 44 especificas y 469 generales.
+- Validacion real inicial: 32 reconstrucciones,
+  ocho completas, diez parciales y catorce sin datos.
+  Tiempo inicial: 0,364 segundos.
+- Tras las mejoras: 57 pruebas especificas en 1,49 s
+  y 482 pruebas generales en 13,62 s, todas superadas.
+- Validacion real final: 13/13 comprobaciones correctas.
+  SAN.MC: antiguedad y LTM ausente.
+  ANSS: ausencia de precios.
+  FLT: ERROR_FUENTE.
+  SAN: SIN_DATOS.
+  NVDA: ocho metricas conservadas.
+- Sin cambios en estrategias, motor, esquema SQL ni caches.
+- Persisten las limitaciones de versiones historicas EPS,
+  equivalencia de reportedEPS, moneda, base por accion,
+  ajustes retrospectivos y fechas de ejecucion no acreditadas.
+- Pendiente validar rendimiento y tamano del CSV en tandas
+  grandes, asi como actualizaciones concurrentes de caches.
+
+Estado: FUND-01A.2 validado funcionalmente en ENVY.
+Pendiente consolidacion mediante commit autorizado.
+Siguiente paso: FUND-01A.3, integracion de la descarga
+en BacktestWeb, preservando exportaciones y permisos.
+Ayuda contextual y Manual de Usuario siguen pendientes.
+TradingCorePro no modificado.
+
+
 ## FUND-01A - Contrato aprobado (03/12/2026)
 
 - Estado: en desarrollo. Diagnostico completado y contrato

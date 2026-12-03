@@ -1,5 +1,61 @@
 # Arquitectura de TradingCore
 
+## Reconstruccion fundamental de operaciones (FUND-01A.2)
+
+Modulo:
+`trading_engine/fundamentals/trade_enrichment.py`.
+
+La clase `TradeEnricher` constituye un componente auxiliar
+de reconstruccion fundamental para exportaciones.
+
+### Responsabilidades y dependencias
+
+- Lectura de fundamentales normalizados en
+  `Data_Files/Fundamentals`.
+- Lectura de historicos diarios en `Data_Files`.
+- Validacion de simbolos, estructuras, valores y fechas.
+- Seleccion temporal conservadora de EPS y precios.
+- Calculo de las ocho metricas fundamentales del contrato.
+- Generacion de quince campos de trazabilidad adicionales.
+- Gestion de datos ausentes, conflictos y errores de fuente.
+- Reutilizacion de fuentes y resultados en la instancia.
+
+### Aislamiento
+
+- Sin dependencia de Flask ni PostgreSQL.
+- Sin consultas a proveedores externos.
+- Sin escrituras en las fuentes de datos.
+- Sin alteracion de estrategias, motor o resultados.
+- Sin dependencia de la activacion del filtro fundamental.
+- La futura integracion web debera usar una instancia
+  por exportacion, evitando compartir resultados entre
+  peticiones o usuarios.
+
+### Contrato temporal
+
+Las publicaciones y precios de referencia deben ser
+anteriores al dia operativo registrado.
+
+Los precios trimestrales utilizados para PER M5Y corresponden
+al cierre fiscal o a una sesion anterior. Todos los EPS
+dependientes deben superar el corte temporal operativo.
+
+Se aplican controles de continuidad trimestral de 70-110 dias
+y antiguedad maxima de precios de siete dias naturales.
+
+Los valores reconstruidos no representan necesariamente
+las versiones historicas originales conocidas por el mercado.
+Las limitaciones se conservan en observaciones y contexto JSON.
+
+### Estado de integracion
+
+Modulo validado en ENVY: 57 pruebas especificas,
+482 pruebas generales y validaciones con datos reales.
+
+La integracion en BacktestWeb pertenece a FUND-01A.3.
+En este incremento no se modifica ninguna ruta web.
+
+
 Documento canónico de arquitectura funcional y técnica de la aplicación.
 
 Última actualización: 02/12/2026 (EMA unificada, separación de entornos y consolidación del repositorio; se conservan las secciones históricas)
