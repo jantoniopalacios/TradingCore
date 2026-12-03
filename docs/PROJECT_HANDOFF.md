@@ -1,5 +1,144 @@
 # TradingCore - Handoff de continuidad
 
+## FUND-01A.5 - Validacion integral en curso (04/12/2026)
+
+Este punto de continuidad prevalece sobre los estados y siguientes pasos
+historicos de las secciones inferiores. FUND-01A.4 quedo consolidado en
+`43f7f13`; FUND-01A.5 sigue en validacion, no cerrado.
+
+- ENVY-JUANTXU, rama `feature/deduplicacion-tandas`, HEAD `43f7f13`
+  (feat: add CSV export contextual help and user documentation).
+  Arbol limpio antes y despues de la regresion general.
+  Dos stashes preservados: WIP cambios locales inesperados tras handoff
+  y WIP cambios inesperados rutas scheduler.
+- Bloque A completado: Python 3.13.7 en `.venv` de TradingCore;
+  `python -m pytest -q`: 506 passed in 13.86s, segun salida del usuario.
+- Entorno operativo verificado: HTTP 200 en 127.0.0.1:5001/login;
+  PostgreSQL 5433 PID 77628 coincide con pg_ctl sobre data_pg local.
+  PostgreSQL 5432 PID 22928; puerto 5000 libre en la comprobacion.
+  BacktestWeb PID 30576, padre 62512 en .venv, modulo y puerto correctos,
+  sin reloader. Arranque 03/12/2026 23:37:40; las tres plantillas de
+  FUND-01A.4 tienen fechas de modificacion anteriores al arranque;
+  commit 43f7f13 a las 23:50:33. Evidencia suficiente para continuar
+  sin reinicio, no certificacion de modulos en memoria ni de la
+  conexion efectiva del proceso web.
+- Bloque B completado para las muestras examinadas: seis CSV anteriores
+  y tres nuevas descargas. UTF-8 sin BOM, separador punto y coma,
+  sin filas de ancho incorrecto ni cabeceras duplicadas comunicadas.
+  Individual: 26 columnas (11 originales + 15 fundamentales);
+  global: 297 en la muestra (271 dinamicas ordenadas, sin colisiones
+  exactas ni nombres vacios). No garantiza ausencia de colisiones futuras.
+- Tanda 61: 24 registros; comparacion anterior al enriquecimiento
+  (11 columnas) y posterior (26) confirma los 264 valores originales
+  identicos y en el mismo orden. Nueva descarga: unica diferencia
+  respecto a la anterior enriquecida en Usuario, 24 registros,
+  longitud UTF-8 de cuatro a cinco bytes; las otras 25 columnas
+  identicas, incluidas las fundamentales. Compatible con usuario de
+  sesion; identidad concreta y permisos pendientes de prueba.
+- Tanda 96: 4.840 registros, 3.158.923 bytes; comparacion de referencias
+  confirma 121.000 valores identicos y 4.840 diferencias solo en Usuario.
+  Global: 83.647 registros, 154.361.924 bytes; las dos referencias
+  anteriores tienen SHA-256 identico. En la revision comunicada de
+  nuevas descargas se informo coincidencia de huellas con las referencias
+  correspondientes; reconfirmar localmente si se requiere evidencia
+  reproducible de esas huellas nuevas.
+- Distribucion comprobada en referencias (completo/parcial/sin datos):
+  tanda 61: 0/18/6; tanda 96: 3.085/1.287/468;
+  global: 47.984/19.812/15.851. Cero ERROR_FUENTE observados.
+- Bloque C completado (C.1 y C.2.1-C.2.6): conexion directa local
+  mediante postgresql+pg8000, trading_db, puerto real 5433, PostgreSQL
+  16.11, directorio data_pg verificado, transacciones READ ONLY y
+  REPEATABLE READ. Inventario: 14 usuarios, 656 simbolos, 5.668
+  resultados, 46 tandas por propietario y 83.647 trades.
+  Comparacion por multiconjunto, preservando multiplicidad:
+  global 83.647/83.647 filas, cero diferencias en las 11 columnas
+  originales y las 271 dinamicas (23.588.454 celdas comparadas);
+  claves dinamicas SQL/CSV identicas y orden exacto.
+  Tandas 61 y 96: 24 y 4.840 registros respectivamente, coincidencia
+  exacta de las diez columnas originales distintas de Usuario,
+  con un unico propietario candidato y coincidente en cada tanda.
+  Tanda 61: cinco resultados y cinco activos; tanda 96: 88 y 88.
+  No se acredita aun el control de acceso ni la identidad de sesion.
+- Integridad relacional: cero trades huerfanos, trades sin propietario,
+  resultados sin usuario, sin tanda o sin activo. 2.377 resultados
+  sin registros operativos; ninguno de ellos con total_trades positivo.
+  42.580 compras y 41.067 ventas; la diferencia no permite inferir
+  por si sola posiciones abiertas. No se auditan aqui las formulas
+  del motor ni la equivalencia de todas las metricas agregadas.
+- Hallazgo historico no bloqueante para FUND-01A: 539 grupos repetidos
+  propietario-tanda-activo, 3.485 resultados incluidos, 2.946 por
+  encima de uno por grupo, cuatro propietarios. Los 539 presentan
+  valores distintos de params_tecnicos y fechas de ejecucion distintas;
+  391 tienen intervalos distintos. Multiplicidad: 135 grupos de dos,
+  uno de cuatro, uno de seis, 11 de siete y 391 de ocho.
+  Fechas extremas: 27/07/2026 a 16/11/2026; ultima ejecucion por mes:
+  agosto 47, octubre uno, noviembre 491. Ninguno desde 24/11/2026.
+  No demuestra duplicados eliminables ni la causa de la agrupacion;
+  la ausencia de casos recientes se limita a los datos conservados.
+  Preservar todos los resultados y trades; proponer investigacion
+  independiente en la linea SQL y registrar en roadmap al cierre.
+  El CSV reproduce fielmente el contenido existente.
+- Bloque D en curso, sin discrepancias en las pruebas ejecutadas.
+  D.1: git diff --name-status 43f7f13 solo muestra el handoff.
+  D.2: comprobacion local reproducible de 88.511 filas sumadas
+  (24 + 4.840 + 83.647; no necesariamente operaciones distintas).
+  219.839 calculos disponibles: PER 66.632, desviacion PER 51.069,
+  MoS 51.069 y Full_Ratio 51.069; cero diferencias. Cero valores
+  numericos invalidos, PER no positivos o estados incoherentes.
+  D.3.1-D.3.2: revisado trade_enrichment.py completo y llamada
+  _new_trade_enricher en main_bp.py. Fuentes locales examinadas:
+  Data_Files/Fundamentals/SYMBOL.csv (EPS, punto y coma) y
+  Data_Files/SYMBOL_1d_MAX.csv (precios, coma). Falta confirmar
+  definicion efectiva de DATA_FILES_BASE_PATH.
+  D.3.3: verificador separado, sin importar TradeEnricher, ejecutado
+  sobre Mi_Tanda_61 (2).csv y Mi_Tanda_96 (2).csv: 4.864 filas,
+  91 activos, 4.864 reconstrucciones unicas; cero discrepancias
+  en 14 campos por fila (ocho metricas y seis de trazabilidad,
+  incluido estado), incluidos valores ausentes.
+  Disponibles por metrica, tanda 61/96: EPS 18/4372, LTM 0/4329,
+  crecimiento 0/4295, PER 0/4095, PER M5Y, desviacion, MoS y
+  Full_Ratio 0/3085 cada uno. No se comparo Fund_Observaciones.
+  El verificador reproduce las reglas revisadas; no acredita por
+  si solo la validez economica ni versiones historicas point-in-time.
+  D.4-D.6 parciales: ampliar validacion temporal y casos limite.
+  Las comprobaciones preliminares de fechas exportadas deben
+  reproducirse localmente si se requiere evidencia adicional.
+- Bloque E parcial: NVDA y SAN.MC con ambas fuentes; SAN sin EPS,
+  ANSS sin precios y FLT sin EPS y con cinco nombres de columna
+  duplicados en precios (Close, High, Low, Open, Volume).
+  No corregir fuentes reales; verificar estados, observaciones y
+  errores inducidos con fuentes aisladas. Sin ERROR_FUENTE en
+  las tres exportaciones examinadas; caso FLT aun por reproducir.
+- Bloque H: tiempos manuales aproximados de nuevas descargas:
+  tanda 61 casi inmediata, tanda 96 20 s, global 60 s.
+  Referencia individual anterior 8 s; no atribuir diferencia a regresion
+  sin medicion controlada. Pico de memoria y concurrencia pendientes.
+- Bloques F (permisos/aislamiento) y G (consumidores externos) pendientes
+  de validacion integral, aunque existe cobertura automatizada previa.
+- Punto de reanudacion: D.3.3, extender el verificador separado
+  de la conversacion al HISTORIAL_GLOBAL_SISTEMA (3).csv (83.647
+  filas), conservando el algoritmo y comprobaciones de las tandas.
+  Revisar antes sus limitaciones (rutas, casos extremos y cambios
+  de fuentes); conservar el bloque Python de la conversacion.
+  Completar D.4-D.7 y E, despues F, G y H. Usar copias o fuentes
+  sinteticas para concurrencia y errores, sin alterar caches reales.
+  No iniciar nuevos backtests. Reconfirmar Git y stashes al retomar.
+  No se requiere repetir esta noche las pruebas ya superadas.
+- Intercambios por Descargas; preferir informes agregados locales sin
+  datos personales, secretos ni configuraciones ajenas. Conservar
+  formulas, motor, estrategias, resultados y contrato CSV sin cambios
+  salvo aprobacion expresa. Sin impacto funcional esperado sobre los
+  resultados de las estrategias por esta fase de validacion.
+- No se han realizado cambios de codigo, commits, push, merge ni
+  despliegues en esta fase. TradingCorePro no intervenido.
+  Segunda actualizacion instalada y revisada: 110 lineas acumuladas
+  anadidas respecto a 43f7f13, ninguna eliminada, git diff --check
+  sin errores (aviso LF/CRLF). Unico archivo modificado segun ultima
+  revision: docs/PROJECT_HANDOFF.md. Tercera revision preparada
+  para cierre de sesion; instalar y verificar localmente antes de
+  cualquier commit documental expresamente autorizado.
+  No cerrar FUND-01A.5 ni desplegar a produccion.
+
 ## FUND-01A.4 - Ayudas y Manual de Usuario validados en ENVY (03/12/2026)
 
 - Rama `feature/deduplicacion-tandas`; HEAD comprobado `a97a4ef`.
