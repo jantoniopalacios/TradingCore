@@ -32,6 +32,11 @@ TRACE_COLUMNS = (
     "Fund_Precio_Referencia", "Fund_Fecha_Precio", "Fund_Fuente_Precio",
 )
 ENRICHMENT_COLUMNS = METRIC_COLUMNS + TRACE_COLUMNS
+EXPORT_COLUMNS = METRIC_COLUMNS + (
+    "Fund_Fecha_Publicacion", "Fund_Proveedor", "Fund_Antiguedad_Dias",
+    "Fund_Estado", "Fund_Observaciones", "Fund_Precio_Referencia",
+    "Fund_Fecha_Precio",
+)
 
 # Aproximaciones conservadoras mientras no exista calendario fiscal por emisor.
 QUARTER_GAP_MIN_DAYS = 70
@@ -287,7 +292,7 @@ def _continuous_suffix(rows: list[_EPS]) -> list[_EPS]:
     return rows[start:]
 
 
-def _select_eps(data: _EPSData, cutoff: date) -> tuple[list[_EPS], Counter, dict]:
+def _select_eps(data: _EPSData, cutoff: date, *, detailed: bool = True) -> tuple[list[_EPS], Counter, dict]:
     issues = Counter(code for reported, code in data.issues
                      if reported is None or reported < cutoff)
     by_period: dict[tuple[str, str, date], set[_EPS]] = defaultdict(set)
@@ -318,19 +323,24 @@ def _select_eps(data: _EPSData, cutoff: date) -> tuple[list[_EPS], Counter, dict
     chosen = options[0]
     relevant = chosen[-23:]
     conflicts = []
+    conflict_count = 0
     for row in relevant:
         alternatives = by_fiscal[row.fiscal]
         if len({item.value for item in alternatives}) > 1:
-            conflicts.append({
-                "periodo_fiscal": row.fiscal.isoformat(),
-                "alternativas": [item.as_context() for item in sorted(
-                    alternatives, key=lambda item: (item.provider, item.origin))],
-            })
-    if conflicts:
-        issues["CONFLICTO_EPS_ENTRE_PROVEEDORES"] = len(conflicts)
+            conflict_count += 1
+            if detailed:
+                conflicts.append({
+                    "periodo_fiscal": row.fiscal.isoformat(),
+                    "alternativas": [item.as_context() for item in sorted(
+                        alternatives, key=lambda item: (item.provider, item.origin))],
+                })
+    if conflict_count:
+        issues["CONFLICTO_EPS_ENTRE_PROVEEDORES"] = conflict_count
     equal_dates = sum(row.fiscal == row.reported for row in relevant)
     if equal_dates:
         issues["PUBLICACION_IGUAL_AL_CIERRE"] = equal_dates
+    if not detailed:
+        return chosen, issues, {}
     selection = {
         "regla": "ultimo_periodo_mayor_continuidad_desempate_yahoo_sin_mezcla",
         "candidatos": [{"proveedor": rows[-1].provider, "origen": rows[-1].origin,
@@ -344,12 +354,13 @@ def _select_eps(data: _EPSData, cutoff: date) -> tuple[list[_EPS], Counter, dict
 class TradeEnricher:
     """Instancia por exportacion: carga cada simbolo una vez, sin escrituras.
 
-    enrich(symbol, operation_date) devuelve exactamente las 23 columnas nuevas,
-    en su orden contractual. Los valores ausentes son cadenas vacias.
+    enrich(symbol, operation_date) devuelve 23 campos por defecto, o los 15
+    campos de exportacion con detailed=False. Los ausentes son cadenas vacias.
     """
 
     def __init__(self, fundamentals_path: Path | str, prices_path: Path | str,
-                 *, reconstructed_at: datetime | None = None):
+                 *, reconstructed_at: datetime | None = None, detailed: bool = True):
+        self._detailed = detailed
         self.fundamentals_path = Path(fundamentals_path)
         self.prices_path = Path(prices_path)
         timestamp = reconstructed_at if reconstructed_at is not None else datetime.now(timezone.utc)
@@ -398,29 +409,32 @@ class TradeEnricher:
             warnings["REPORTED_EPS_NO_EQUIVALENCIA_DILUIDO_ACREDITADA"] += 1
         elif result["Fund_Proveedor"] == "yahoo":
             warnings["PUBLICACION_YAHOO_ASOCIADA_POR_HEURISTICA"] += 1
-        context.update({
-            "version_contrato": 1,
-            "fecha_referencia": result["Fund_Fecha_Referencia"],
-            "reconstruido_utc": self.reconstructed_at,
-            "reconstruccion_no_point_in_time": True,
-            "politica_publicacion": "estrictamente_anterior_al_dia_operativo",
-            "politica_precio_operativo": "cierre_estrictamente_anterior_al_dia_operativo",
-            "politica_precio_trimestral": "cierre_en_fecha_fiscal_o_anterior",
-            "max_antiguedad_precio_dias": MAX_PRICE_AGE_DAYS,
-            "continuidad_fiscal_aproximada_dias": [QUARTER_GAP_MIN_DAYS, QUARTER_GAP_MAX_DAYS],
-            "advertencias": dict(sorted(warnings.items())),
-            "metricas_ausentes": missing,
-        })
+        if self._detailed:
+            context.update({
+                "version_contrato": 1,
+                "fecha_referencia": result["Fund_Fecha_Referencia"],
+                "reconstruido_utc": self.reconstructed_at,
+                "reconstruccion_no_point_in_time": True,
+                "politica_publicacion": "estrictamente_anterior_al_dia_operativo",
+                "politica_precio_operativo": "cierre_estrictamente_anterior_al_dia_operativo",
+                "politica_precio_trimestral": "cierre_en_fecha_fiscal_o_anterior",
+                "max_antiguedad_precio_dias": MAX_PRICE_AGE_DAYS,
+                "continuidad_fiscal_aproximada_dias": [QUARTER_GAP_MIN_DAYS, QUARTER_GAP_MAX_DAYS],
+                "advertencias": dict(sorted(warnings.items())),
+                "metricas_ausentes": missing,
+            })
         result["Fund_Observaciones"] = " | ".join(
             [*sorted(warnings), *(f"{metric}:{reason}" for metric, reason in missing.items())]
         )
-        result["Fund_Contexto"] = json.dumps(context, ensure_ascii=False,
-                                             sort_keys=True, allow_nan=False, separators=(",", ":"))
-        return result
+        if self._detailed:
+            result["Fund_Contexto"] = json.dumps(context, ensure_ascii=False,
+                                                 sort_keys=True, allow_nan=False, separators=(",", ":"))
+            return result
+        return {column: result[column] for column in EXPORT_COLUMNS}
 
     def _calculate(self, symbol: str, cutoff: date, eps: _EPSData, prices: _Prices) -> dict:
         result = self._empty(cutoff)
-        series, warnings, selection = _select_eps(eps, cutoff)
+        series, warnings, selection = _select_eps(eps, cutoff, detailed=self._detailed)
         if eps.status != "OK":
             warnings[eps.status] += 1
         if prices.status != "OK":
@@ -436,7 +450,7 @@ class TradeEnricher:
             "seleccion_eps": selection,
             "registros_eps": [], "per_trimestrales": [],
             "dependencias_eps": {},
-        }
+        } if self._detailed else {}
         if not series:
             reason = eps.status if eps.status != "OK" else "SIN_EPS_PUBLICADO_UTILIZABLE"
             return self._finish(result, context, warnings,
@@ -462,8 +476,9 @@ class TradeEnricher:
         elif age > 120:
             warnings["EPS_POCO_RECIENTE"] += 1
         series = series[-23:]
-        context["registros_eps"] = [row.as_context() for row in series]
-        dependencies = context["dependencias_eps"]
+        if self._detailed:
+            context["registros_eps"] = [row.as_context() for row in series]
+        dependencies = context.get("dependencias_eps", {})
         missing = {}
 
         def put(metric, value, periods, reason):
@@ -471,9 +486,11 @@ class TradeEnricher:
                 missing[metric] = reason
             else:
                 result[metric] = value
-                dependencies[metric] = [row.fiscal.isoformat() for row in periods]
+                if self._detailed:
+                    dependencies[metric] = [row.fiscal.isoformat() for row in periods]
 
-        dependencies["EPS_Diluido"] = [latest.fiscal.isoformat()]
+        if self._detailed:
+            dependencies["EPS_Diluido"] = [latest.fiscal.isoformat()]
         ltm = _sum_eps([row.value for row in series[-4:]]) if len(series) >= 4 else None
         put("LTM_EPS", ltm, series[-4:], "LTM_INVALIDO" if len(series) >= 4 else "MENOS_DE_4_TRIMESTRES_CONSECUTIVOS")
         previous = _sum_eps([row.value for row in series[-5:-1]]) if len(series) >= 5 else None
@@ -488,7 +505,8 @@ class TradeEnricher:
             result.update({"Fund_Precio_Referencia": reference_price.close,
                            "Fund_Fecha_Precio": reference_price.day.isoformat(),
                            "Fund_Fuente_Precio": f"{symbol}_1d_MAX.csv:Close"})
-            context["precio_referencia"] = reference_price.as_context()
+            if self._detailed:
+                context["precio_referencia"] = reference_price.as_context()
 
         quarterly_pers = []
         per_mean = None
@@ -501,11 +519,12 @@ class TradeEnricher:
                 price, reason = prices.find(period, inclusive=True)
                 quarterly_per = _positive_per(price.close, quarterly_ltm) if price else None
                 quarterly_pers.append(quarterly_per)
-                context["per_trimestrales"].append({
-                    "periodo_fiscal": period.isoformat(), "ltm_eps": quarterly_ltm,
-                    "precio": price.as_context() if price else None, "per": quarterly_per,
-                    "motivo_ausencia": _per_missing_reason(quarterly_ltm, reason) if quarterly_per is None else "",
-                })
+                if self._detailed:
+                    context["per_trimestrales"].append({
+                        "periodo_fiscal": period.isoformat(), "ltm_eps": quarterly_ltm,
+                        "precio": price.as_context() if price else None, "per": quarterly_per,
+                        "motivo_ausencia": _per_missing_reason(quarterly_ltm, reason) if quarterly_per is None else "",
+                    })
             if all(value is not None for value in quarterly_pers):
                 try:
                     per_mean = _rounded(math.fsum(quarterly_pers) / 20)

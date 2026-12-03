@@ -1,41 +1,76 @@
 # TradingCore - Handoff de continuidad
 
-## FUND-01A.3 - Rectificacion del contrato (03/12/2026)
+## FUND-01A.3 - Integracion validada en ENVY (03/12/2026)
 
-- Referencia ENVY: rama feature/deduplicacion-tandas,
-  HEAD 55b86ae, modulo TradeEnricher consolidado.
-- El responsable aclara y aprueba ampliar las dos
-  exportaciones CSV existentes, individual y global admin.
-- Esta decision sustituye la descarga enriquecida
-  independiente prevista en el contrato FUND-01A inicial.
-- No crear nuevas rutas ni botones de descarga.
-- Ampliar export_tanda() y export_todo_admin().
-- Ambos CSV tendran 34 columnas: las 11 originales
-  en su orden actual y las 23 adicionales al final.
-- Conservar nombres de fichero, separadores, codificacion,
-  operaciones, valores originales y permisos existentes.
-- Mantener las filas aunque no existan fundamentales.
-- Reutilizar TradeEnricher con una instancia por exportacion.
-- Enriquecimiento independiente del filtro fundamental.
-- Mantener las reglas temporales, formulas, advertencias
-  y trazabilidad aprobadas anteriormente.
-- Validar especialmente el rendimiento y consumo de memoria
-  de la exportacion global del administrador.
-- Advertir del cambio de esquema a consumidores externos
-  que esperen exactamente 11 columnas.
-- Incorporar ayuda contextual a ambas exportaciones
-  y actualizar el Manual de Usuario.
-- FUND-01A.2 consolidado en 55b86ae:
-  57 pruebas especificas, 482 generales y 13/13
-  comprobaciones reales finales superadas.
-- No se requiere modificar ni revertir FUND-01A.2.
+- Rama `feature/deduplicacion-tandas`; HEAD de referencia `84f8052`
+  (rectificacion del contrato). Modulo previo consolidado en `55b86ae`.
+  Cambios funcionales pendientes de commit autorizado. Reconfirmar Git
+  antes de aplicar esta documentacion; no se han autorizado push ni
+  operaciones sobre stashes.
+- Contrato definitivo aprobado: ampliar las dos exportaciones existentes,
+  sin nuevas rutas, botones ni nombres. Sustituye tanto la descarga
+  independiente inicial como la posterior propuesta de 34 columnas fijas.
+- Individual: 26 columnas (11 originales + 15 fundamentales).
+  Global admin: 26 columnas fijas + todos los parametros tecnicos
+  dinamicos preexistentes, ordenados antes de las 15 fundamentales.
+  En la muestra real: 271 parametros dinamicos y 297 columnas totales.
+- Ocho metricas: EPS_Diluido, LTM_EPS, LTM_EPS_Pct, PER, PER_M5Y,
+  PER_vs_M5Y_Pct, MoS, Full_Ratio.
+- Siete campos de trazabilidad: Fund_Fecha_Publicacion, Fund_Proveedor,
+  Fund_Antiguedad_Dias, Fund_Estado, Fund_Observaciones,
+  Fund_Precio_Referencia, Fund_Fecha_Precio.
+- Los ocho campos de trazabilidad restantes siguen disponibles en el
+  modo detallado interno, no en los CSV. TradeEnricher conserva el modo
+  completo por defecto (23 campos); ambas rutas usan `detailed=False`
+  (15 campos, sin construir el contexto JSON detallado). Una instancia
+  por descarga, sin compartir caches entre peticiones.
+- Se preservan las formulas, controles temporales, advertencias, filas,
+  permisos y columnas originales. Los datos ausentes quedan vacios.
+  Sin cambios en estrategias, motor, esquema SQL ni fuentes locales;
+  sin consultas externas ni dependencia del filtro fundamental.
+- Archivos del incremento: `trading_engine/fundamentals/trade_enrichment.py`,
+  `scenarios/BacktestWeb/routes/main_bp.py`,
+  `tests/unit/test_trade_enrichment.py` y
+  `tests/web/test_trade_enrichment_export.py` (nuevo).
+- Pruebas ENVY: 75 especificas en 4,17 s; 500 generales en 13,68 s.
+  `git diff --check` sin errores comunicados; avisos LF/CRLF informativos.
+- Reinicio controlado mediante stop_web.bat y start_web.bat: web 5001
+  y PostgreSQL propio 5433 operativos; sin intervenir en AutoPromjet 5432.
+- Validacion individual (tanda 96): 4.840 filas, 26 columnas, 3.158.923
+  bytes; 3.085 reconstrucciones completas, 1.287 parciales y 468 sin datos.
+  Comparacion de las dos versiones de 26 columnas: 121.000 valores
+  identicos y 4.840 diferencias exclusivamente en Usuario. El codigo
+  preexistente identifica ahi al usuario de sesion, no necesariamente
+  al propietario cuando descarga un administrador; el global identifica
+  al propietario. No se cambia esta semantica en FUND-01A.3.
+- Validacion global: 83.647 filas, 297 columnas, 154.361.924 bytes;
+  sin cabeceras exactamente duplicadas ni filas de ancho incorrecto.
+  47.984 completas, 19.812 parciales, 15.851 sin datos; cero ERROR_FUENTE.
+  Los dos CSV globales de 15 campos fundamentales tienen SHA-256 identico.
+  La validacion estructural no implica ausencia de colisiones futuras
+  de nombres dinamicos; END_DATE y end_date ya coexisten en la muestra.
+- Rendimiento observado, aproximado: individual 11 s / 47,37 MB
+  inicialmente; 8 s / 3,16 MB con 26 columnas (reduccion de tamano 93,33 %).
+  Tras omitir el contexto detallado, tiempo individual similar (8 s)
+  y global similar (algo mas de un minuto). No se acredita mejora
+  adicional de latencia ni ahorro de memoria medido. No continuar
+  optimizando sin perfilar los cuellos de botella.
+- Mantener las limitaciones de reconstruccion historica: no son
+  instantaneas originales verificadas. Pendiente validacion integral,
+  incluida concurrencia de actualizaciones de caches. Revisar en otra
+  linea la privacidad de parametros preexistentes como destinatario_email.
 
-Siguiente paso: implementar FUND-01A.3 conforme
-al contrato rectificado.
-TradingCorePro permanece sin modificaciones.
+Estado: integracion y pruebas funcionales de FUND-01A.3 completadas
+segun las comprobaciones realizadas; consolidacion documental y commit
+pendientes de revision y autorizacion. Siguiente: FUND-01A.4, ayuda
+contextual para ambas descargas y Manual de Usuario (columnas fijas,
+parametros dinamicos, definiciones, unidades, formulas, ejemplos,
+interpretacion, ausencia y limites; compatibilidad con consumidores
+externos). Despues FUND-01A.5, validacion integral en ENVY.
+TradingCorePro permanece sin modificaciones; despliegue solo autorizado.
 
 
-## FUND-01A.2 - Modulo auxiliar validado (03/12/2026)
+## FUND-01A.2 - Modulo auxiliar validado (03/12/2026; registro historico)
 
 - Referencia ENVY: rama feature/deduplicacion-tandas,
   HEAD 491b8f8 (contrato FUND-01A aprobado).
@@ -78,8 +113,8 @@ TradingCorePro permanece sin modificaciones.
   grandes, asi como actualizaciones concurrentes de caches.
 
 Estado: FUND-01A.2 validado funcionalmente en ENVY.
-Pendiente consolidacion mediante commit autorizado.
-Siguiente paso: FUND-01A.3, integracion de la descarga
+Consolidado posteriormente en 55b86ae.
+Siguiente paso en aquel momento: FUND-01A.3, integracion de la descarga
 en BacktestWeb, preservando exportaciones y permisos.
 Ayuda contextual y Manual de Usuario siguen pendientes.
 TradingCorePro no modificado.
@@ -112,7 +147,11 @@ TradingCorePro no modificado.
 - Cinco archivos Q0/Q3 fuera de la carpeta legacy:
   excluir del enriquecimiento y conservar intactos.
 
-### Contrato aprobado
+### Contrato inicial aprobado (historico)
+
+La modalidad de descarga y el numero de columnas exportadas quedan
+sustituidos por el contrato definitivo FUND-01A.3 al inicio del documento.
+Las reglas de calculo y disponibilidad temporal se mantienen.
 
 - Nueva descarga independiente de CSV enriquecido por tanda.
   Conservar exactamente la descarga original y la global admin.
@@ -162,7 +201,7 @@ TradingCorePro no modificado.
 4. FUND-01A.4: ayuda contextual y Manual de Usuario.
 5. FUND-01A.5: validacion integral en ENVY y documentacion.
 
-Siguiente paso: implementar FUND-01A.2.
+Siguiente paso en aquel momento: implementar FUND-01A.2.
 Pendiente: pruebas especificas, regresion completa y
 validacion funcional. Produccion no verificada ni modificada.
 Despliegue posterior exclusivamente con autorizacion expresa,

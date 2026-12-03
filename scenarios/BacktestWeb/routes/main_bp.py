@@ -21,9 +21,13 @@ import traceback
 from ..file_handler import read_symbols_raw, write_symbols_raw, get_directory_tree, is_docs_path_allowed
 from ..configuracion import (
     inicializar_configuracion_usuario,
-    cargar_y_asignar_configuracion, System, BACKTESTING_BASE_DIR, PROJECT_ROOT
+    cargar_y_asignar_configuracion, System, BACKTESTING_BASE_DIR, PROJECT_ROOT,
+    DATA_FILES_BASE_PATH
 ) 
 from trading_engine.core.constants import VARIABLE_COMMENTS
+from trading_engine.fundamentals.trade_enrichment import (
+    EXPORT_COLUMNS, TradeEnricher,
+)
 from ..Backtest import ejecutar_backtest, format_position_state
 from .helpers import (
     _is_enabled,
@@ -1243,6 +1247,24 @@ def get_trades(backtest_id):
         print(f"Error al obtener trades: {e}")
         return jsonify([]), 500
 
+# Proyeccion de usuario: el modulo conserva toda la trazabilidad interna.
+CSV_FUNDAMENTAL_COLUMNS = EXPORT_COLUMNS
+
+
+def _new_trade_enricher():
+    """Una instancia local por descarga; no compartir caches entre peticiones."""
+    return TradeEnricher(
+        fundamentals_path=DATA_FILES_BASE_PATH / "Fundamentals",
+        prices_path=DATA_FILES_BASE_PATH,
+        detailed=False,
+    )
+
+
+def _trade_enrichment_values(enricher, symbol, operation_date):
+    result = enricher.enrich(symbol, operation_date)
+    return [result[column] for column in CSV_FUNDAMENTAL_COLUMNS]
+
+
 # -- EXPORTAR TANDA A CSV --
 @main_bp.route('/export_tanda/<int:tanda_id>')
 def export_tanda(tanda_id):
@@ -1275,6 +1297,7 @@ def export_tanda(tanda_id):
 
         output = io.StringIO()
         writer = csv.writer(output, delimiter=';')
+        enricher = _new_trade_enricher()
         writer.writerow([
             'Usuario',
             'Tanda',
@@ -1287,6 +1310,7 @@ def export_tanda(tanda_id):
             'Retorno_Pct',
             'Trigger',
             'Signal_Context',
+            *CSV_FUNDAMENTAL_COLUMNS,
         ])
 
         for t in trades:
@@ -1311,6 +1335,7 @@ def export_tanda(tanda_id):
                 t.retorno_pct,
                 signal_context.get('trigger', ''),
                 t.signal_context or '',
+                *_trade_enrichment_values(enricher, t.backtest.symbol, t.fecha),
             ])
 
         output.seek(0)
@@ -1371,6 +1396,7 @@ def export_todo_admin():
 
         output = io.StringIO()
         writer = csv.writer(output, delimiter=';')
+        enricher = _new_trade_enricher()
         writer.writerow([
             'Usuario Propietario',
             'ID Tanda',
@@ -1384,6 +1410,7 @@ def export_todo_admin():
             'Trigger',
             'Signal_Context',
             *ordered_param_keys,
+            *CSV_FUNDAMENTAL_COLUMNS,
         ])
 
         for t in trades:
@@ -1406,6 +1433,7 @@ def export_todo_admin():
                 signal_context.get('trigger', ''),
                 t.signal_context or '',
                 *[params_row.get(k, '') for k in ordered_param_keys],
+                *_trade_enrichment_values(enricher, bt.symbol if bt else '', t.fecha),
             ])
 
         output.seek(0)

@@ -1,20 +1,29 @@
 # Hoja de ruta de TradingCore
 
-## Rectificacion FUND-01A.3 - 03/12/2026
+## FUND-01A.3 - Integracion validada (03/12/2026)
 
-- Decision aprobada: ampliar los dos CSV existentes,
-  individual por tanda y global del administrador.
-- Ambos CSV pasan de 11 a 34 columnas.
-- Se descarta crear una descarga enriquecida independiente.
-- Conservar rutas, botones, nombres, operaciones y permisos.
-- Reutilizar el modulo TradeEnricher consolidado en 55b86ae.
-- Validar rendimiento de la exportacion global.
-- Actualizar ayuda contextual y Manual de Usuario.
-- Esta decision prevalece sobre el alcance de exportacion
-  descrito en las secciones anteriores de FUND-01A.
+- Contrato definitivo aprobado: ampliar ambas descargas existentes.
+  Individual: 26 columnas. Global: 26 fijas mas los parametros
+  dinamicos originales (297 en la muestra). Ocho metricas y siete
+  campos de trazabilidad al final; sin nuevas rutas ni botones.
+- Sustituye la propuesta de descarga independiente y de 34 columnas.
+  Los 23 campos del modulo siguen disponibles en modo detallado;
+  las rutas usan el modo de exportacion de 15 campos.
+- ENVY: 75 pruebas especificas y 500 generales superadas.
+  Validacion real: 4.840 operaciones individuales y 83.647 globales.
+  CSV global identico por SHA-256 antes y despues de la ultima
+  optimizacion; individual identico salvo Usuario (usuario de sesion).
+- Individual: 47,37 a 3,16 MB, aproximadamente 11 a 8 segundos.
+  Global: 154,36 MB, algo mas de un minuto. La optimizacion interna
+  no ha demostrado mejora adicional de tiempo; memoria no medida.
+- Estado: integracion funcional validada, commit pendiente de
+  autorizacion. Referencia 84f8052, rama feature/deduplicacion-tandas.
+- Siguiente: FUND-01A.4, ayuda contextual de ambas descargas y Manual
+  de Usuario; despues FUND-01A.5, validacion integral en ENVY.
+- Produccion sin modificar; despliegue solo con autorizacion expresa.
 
 
-## Seguimiento FUND-01A.2 - 03/12/2026
+## Seguimiento FUND-01A.2 - 03/12/2026 (historico)
 
 - Modulo auxiliar de reconstruccion implementado y validado.
 - 57 nuevas pruebas especificas superadas.
@@ -23,19 +32,20 @@
 - Validacion real de mejoras: 13/13 comprobaciones correctas.
 - Incorporados avisos de antiguedad EPS, motivos precisos
   de ausencia del PER y clasificacion de errores de fuente.
-- Contrato de 34 columnas y formulas sin modificaciones.
-- Pendiente commit autorizado del incremento.
-- Siguiente: FUND-01A.3, integracion web y pruebas.
+- Contrato inicial de 34 columnas (esquema exportado sustituido por
+  FUND-01A.3); formulas conservadas.
+- Consolidado posteriormente en 55b86ae.
+- Siguiente en aquel momento: FUND-01A.3, integracion web y pruebas.
 - Pendientes ayuda contextual, manual, validacion integral
   y autorizacion de despliegue en TradingCorePro.
 
 
-## Seguimiento FUND-01A - 03/12/2026
+## Seguimiento FUND-01A - 03/12/2026 (historico)
 
 - Estado: en desarrollo; diagnostico completado y contrato aprobado.
 - Referencia ENVY: 44e5a76, rama feature/deduplicacion-tandas,
   arbol limpio, dos stashes conservados y 425 pruebas en 13,34 s.
-- Entrega acordada: nueva exportacion individual enriquecida
+- Entrega inicialmente acordada (sustituida por FUND-01A.3): nueva exportacion individual enriquecida
   de 34 columnas (11 originales y 23 nuevas), independiente
   del filtro fundamental y sin alterar las exportaciones actuales.
 - Reconstruccion temporal conservadora desde caches locales,
@@ -46,7 +56,7 @@
 - Contrato detallado y diagnostico en PROJECT_HANDOFF.md.
 - Secuencia: registro documental, modulo auxiliar, integracion
   web, ayudas/manual y validacion integral en ENVY.
-- Siguiente incremento: FUND-01A.2.
+- Siguiente incremento en aquel momento: FUND-01A.2.
 - Produccion: no desplegado en esta sesion.
   Requiere autorizacion expresa y validacion independiente.
 
@@ -57,7 +67,7 @@ Actualización: 03/12/2026. Audiencia: administración y desarrollo.
 
 Plan vivo de prioridades, entregas incrementales y continuidad. El [handoff](../PROJECT_HANDOFF.md) registra el estado técnico; la [arquitectura](../ARCHITECTURE.md) define los contratos; el [impacto funcional](../Summaries/IMPACTO_FUNCIONAL_EVOLUCION_TRADINGCORE.md) registra efectos sobre usuarios y estrategias. No duplicar el historial de commits.
 
-Último cierre verificado: ENVY, rama `feature/deduplicacion-tandas`, HEAD `90f46a2`, árbol limpio, dos stashes conservados, 425 pruebas en 17,47 s. Reconfirmar al iniciar cada sesión. Producción no modificada en ese cierre; no inferir que sus funcionalidades coinciden con ENVY.
+Estado de referencia: ENVY, rama `feature/deduplicacion-tandas`, HEAD `84f8052`, cambios de FUND-01A.3 pendientes de commit, 500 pruebas superadas en 13,68 s. Reconfirmar Git y stashes al iniciar cada sesión. Producción no modificada; no inferir que sus funcionalidades coinciden con ENVY.
 
 ## 2. Prioridades vigentes acordadas
 
@@ -79,7 +89,7 @@ Los identificadores son estables; el orden interno y el alcance se acuerdan al i
 | ID | Entrega mínima / valor | Dependencia y aceptación |
 |---|---|---|
 | FUND-01 | Auditoría de datos, código, cobertura y necesidades; elegir primera mejora útil | Inventario real sin cambios ni llamadas externas innecesarias; diagnóstico y alcance consensuados |
-| FUND-01A | CSV de compras y ventas enriquecido con fundamentales existentes y guía de todas las columnas | FUND-01; exportación de tanda, sin cambiar estrategias ni consultar proveedores; validar causalidad, datos ausentes, permisos, compatibilidad y despliegue |
+| FUND-01A | CSV de compras y ventas enriquecido con fundamentales existentes y guía de todas las columnas | FUND-01; ambas exportaciones existentes, sin cambiar estrategias ni consultar proveedores; validar causalidad, datos ausentes, permisos, compatibilidad y despliegue |
 | FUND-02 | Cobertura EPS comprensible: suficiencia, continuidad y vigencia | FUND-01; distinguir periodos ausentes, discontinuos y fechas no verificadas; no alterar fórmulas |
 | FUND-03 | Evaluación de proveedores y contrato mínimo de datos para una nueva métrica | FUND-01; identidad emisor/activo, moneda, unidad, periodicidad, origen, publicación y revisiones; evaluar cuotas y cobertura |
 | FUND-04 | Primera métrica adicional consultable en el dashboard, sin modificar estrategias | FUND-03; elegir métrica por utilidad y cobertura; trazabilidad, pruebas offline y compatibilidad |

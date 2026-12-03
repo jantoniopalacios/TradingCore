@@ -1,6 +1,6 @@
 # Arquitectura de TradingCore
 
-## Reconstruccion fundamental de operaciones (FUND-01A.2)
+## Reconstruccion fundamental de operaciones (FUND-01A.2 y FUND-01A.3)
 
 Modulo:
 `trading_engine/fundamentals/trade_enrichment.py`.
@@ -16,7 +16,8 @@ de reconstruccion fundamental para exportaciones.
 - Validacion de simbolos, estructuras, valores y fechas.
 - Seleccion temporal conservadora de EPS y precios.
 - Calculo de las ocho metricas fundamentales del contrato.
-- Generacion de quince campos de trazabilidad adicionales.
+- Modo completo: ocho metricas y quince campos de trazabilidad.
+- Modo exportacion: ocho metricas y siete campos de trazabilidad.
 - Gestion de datos ausentes, conflictos y errores de fuente.
 - Reutilizacion de fuentes y resultados en la instancia.
 
@@ -27,9 +28,8 @@ de reconstruccion fundamental para exportaciones.
 - Sin escrituras en las fuentes de datos.
 - Sin alteracion de estrategias, motor o resultados.
 - Sin dependencia de la activacion del filtro fundamental.
-- La futura integracion web debera usar una instancia
-  por exportacion, evitando compartir resultados entre
-  peticiones o usuarios.
+- La integracion web usa una instancia por exportacion,
+  evitando compartir resultados entre peticiones o usuarios.
 
 ### Contrato temporal
 
@@ -45,20 +45,53 @@ y antiguedad maxima de precios de siete dias naturales.
 
 Los valores reconstruidos no representan necesariamente
 las versiones historicas originales conocidas por el mercado.
-Las limitaciones se conservan en observaciones y contexto JSON.
+Las limitaciones se conservan en observaciones y, en modo detallado,
+en el contexto JSON.
 
 ### Estado de integracion
 
-Modulo validado en ENVY: 57 pruebas especificas,
-482 pruebas generales y validaciones con datos reales.
+Modulo e integracion validados en ENVY: 75 pruebas especificas y
+500 generales (03/12/2026), con validaciones reales de ambos CSV.
 
-La integracion en BacktestWeb pertenece a FUND-01A.3.
-En este incremento no se modifica ninguna ruta web.
+### Integracion web y contrato de exportacion (FUND-01A.3)
+
+`scenarios/BacktestWeb/routes/main_bp.py` integra `TradeEnricher`
+en `export_tanda()` y `export_todo_admin()`, con las rutas existentes
+`/export_tanda/<int:tanda_id>` y `/export_todo_admin`.
+`_new_trade_enricher()` crea una instancia por descarga con las rutas
+configuradas mediante `DATA_FILES_BASE_PATH` y `detailed=False`.
+`_trade_enrichment_values()` respeta el orden de `EXPORT_COLUMNS`.
+
+- Modo detallado por defecto: 23 campos; contexto JSON y trazabilidad
+  completa disponibles para diagnostico interno.
+- Modo exportacion: 15 campos; evita construir el contexto JSON
+  detallado, conserva las mismas metricas, advertencias y controles.
+- Individual: 11 columnas originales + 15 fundamentales = 26.
+  Global: 11 originales + parametros dinamicos ordenados + 15
+  fundamentales (297 columnas con 271 parametros en la muestra ENVY).
+- Metricas en orden: `EPS_Diluido`, `LTM_EPS`, `LTM_EPS_Pct`, `PER`,
+  `PER_M5Y`, `PER_vs_M5Y_Pct`, `MoS`, `Full_Ratio`.
+- Trazabilidad exportada en orden: `Fund_Fecha_Publicacion`,
+  `Fund_Proveedor`, `Fund_Antiguedad_Dias`, `Fund_Estado`,
+  `Fund_Observaciones`, `Fund_Precio_Referencia`, `Fund_Fecha_Precio`.
+- Solo en modo detallado: `Fund_Fecha_Referencia`, `Fund_Periodo_Fiscal`,
+  `Fund_Origen`, `Fund_Actualizado_UTC`, `Fund_Reconstruido_UTC`,
+  `Fund_Proveedores_Calculo`, `Fund_Contexto`, `Fund_Fuente_Precio`.
+- Conserva autenticacion, permisos, nombres de descarga, separador
+  punto y coma y resultados originales. Individual: `Usuario` es el
+  usuario de sesion; el global usa `Usuario Propietario`. La consulta
+  individual filtra por propietario y tanda, con acceso ajeno solo admin.
+- No se persisten fundamentales reconstruidos ni se modifica el motor.
+  Las rutas mantienen la materializacion de resultados y CSV en memoria;
+  no se ha introducido streaming ni medido el pico de memoria.
+
+La ayuda contextual y el Manual de Usuario pertenecen a FUND-01A.4.
+La validacion integral y el eventual despliegue autorizado siguen pendientes.
 
 
 Documento canónico de arquitectura funcional y técnica de la aplicación.
 
-Última actualización: 02/12/2026 (EMA unificada, separación de entornos y consolidación del repositorio; se conservan las secciones históricas)
+Última actualización: 03/12/2026 (integración de exportaciones FUND-01A.3; se conservan las secciones históricas)
 
 ## 1. Visión General
 

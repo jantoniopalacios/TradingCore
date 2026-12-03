@@ -395,3 +395,37 @@ def test_price_source_error_state_priority(caches, has_eps):
     result = enrich(caches)
     assert result["Fund_Estado"] == ("RECONSTRUIDO_PARCIAL" if has_eps else "ERROR_FUENTE")
     assert "ERROR_PRECIOS_COLUMNAS_DUPLICADAS" in result["Fund_Observaciones"]
+
+
+@pytest.mark.parametrize("case", ["complete", "partial", "missing", "error", "conflict", "invalid_symbol", "invalid_date"])
+def test_export_mode_matches_full_projection_without_building_context(caches, monkeypatch, case):
+    from trading_engine.fundamentals import trade_enrichment as module
+    symbol, day = "ABC", CUTOFF
+    if case in ("complete", "partial", "conflict"):
+        rows, _ = full_fixture(caches)
+        if case == "partial":
+            (caches[1] / "ABC_1d_MAX.csv").unlink()
+        if case == "conflict":
+            rows.append(eps_row(QUARTERS[-1], value=99, provider="yahoo"))
+            write_eps(caches, rows)
+    elif case == "error":
+        (caches[1] / "ABC_1d_MAX.csv").write_text("Date,Close,Close,Symbol\n", encoding="utf-8")
+    elif case == "invalid_symbol":
+        symbol = "../ABC"
+    elif case == "invalid_date":
+        day = "bad-date"
+    reference = TradeEnricher(*caches, reconstructed_at=STAMP).enrich(symbol, day)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Detailed context constructed in export mode")
+
+    monkeypatch.setattr(module._EPS, "as_context", forbidden)
+    monkeypatch.setattr(module._Price, "as_context", forbidden)
+    monkeypatch.setattr(module.json, "dumps", forbidden)
+    exporter = TradeEnricher(*caches, reconstructed_at=STAMP, detailed=False)
+    actual = exporter.enrich(symbol, day)
+    assert tuple(actual) == module.EXPORT_COLUMNS
+    assert len(actual) == 15
+    assert actual == {key: reference[key] for key in module.EXPORT_COLUMNS}
+    assert exporter.enrich(symbol, day) == actual
+    assert all("Fund_Contexto" not in value for value in exporter._results.values())
