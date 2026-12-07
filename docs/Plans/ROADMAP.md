@@ -1,5 +1,62 @@
 # Hoja de ruta de TradingCore
 
+## MOTOR-01 - modelo objetivo aprobado (07/12/2026)
+
+Esta sección actualiza las decisiones históricas inferiores sin eliminar
+prioridades ni checkpoints. Estado: diseño aprobado, implementación pendiente.
+ENVY `1b79b42`, rama `feature/deduplicacion-tandas`, árbol limpio confirmado;
+506 pruebas de referencia. Diez pruebas nativas adicionales (22 escenarios
+acumulados); evidencia y límites en [handoff](../PROJECT_HANDOFF.md).
+
+Contrato: Close/Open principal, Close/Close comparativo identificado;
+stop nativo intravela causal; sin cierre artificial en modelo operativo;
+valoración a mercado de abiertas; historial económico único enriquecido
+con contexto y ACT_SL. Identificar versión/modelo sin alterar históricos.
+
+| Incremento | Alcance y aceptación |
+|---|---|
+| MOTOR-01.1 | Historial único; órdenes rechazadas no son compras; conservar contexto y ACT_SL. |
+| MOTOR-01.2 | Stops nativos, igualdad, recuperación, gaps, causalidad y casos límite. |
+| MOTOR-01.3 | Close/Open y referencia Close/Close; abiertas y pendientes sin liquidación ficticia. |
+| MOTOR-01.4 | PnL, comisiones, retornos y valoración a mercado coherentes. |
+| MOTOR-01.5 | Integración SQL, gráficos y exportaciones verificadas. |
+| MOTOR-01.6 | Modelo/versionado trazable; diseñarlo desde .1. |
+| MOTOR-01.7 | Estrategias reales comparadas, pruebas específicas y regresión completa. |
+
+Coordinar MOTOR-02/03 sin duplicar alcance. No iniciar CARTERA durante
+MOTOR-01. Preservar INC-GRAF-01 y retorno FUND-01A.5 D.3.3; DATOS-01
+pendiente de priorización. Mantener prioridades originales.
+
+## CARTERA - evolución futura aprobada (sin implementación)
+
+Objetivo: seleccionar activos, evaluar estrategias con capital compartido
+y gestionar las inversiones reales del usuario sin confundirlas con la
+simulación. IDs de planificación siguientes sujetos a revisión de alcance
+antes de cada bloque. No constituyen compromiso de calendario.
+
+| ID | Alcance y criterio de cierre futuro |
+|---|---|
+| CARTERA-01 | Universos configurables; criterios y composición reproducibles por fecha. |
+| CARTERA-02 | Ranking fundamental/técnico y radar; margen de seguridad, Full Ratio y fortaleza trazables. |
+| CARTERA-03 | Backtesting multiactivo; capital compartido y prioridad de señales simultáneas verificables. |
+| CARTERA-04 | Dimensionamiento y riesgo; límites de exposición, liquidez y concentración comprobados. |
+| CARTERA-05 | Cartera real; movimientos manualmente confirmados y posiciones reconciliables. |
+| CARTERA-06 | Diario; motivos de compra/venta, notas, stops y vínculo opcional a señales. |
+| CARTERA-07 | Contabilidad real; compras sucesivas, ventas parciales, costes, flujos y PnL verificables. |
+| CARTERA-08 | Comparación real/simulada/benchmark con ajuste de flujos y periodos. |
+| CARTERA-09 | Scheduler de oportunidades y protección; alertas a vela cerrada sin asumir ejecución real. |
+| CARTERA-10 | Importación/conciliación opcional con bróker, sin duplicar movimientos. |
+
+Dependencias: MOTOR-01, calidad OHLCV (DATOS-01) y validación fundamental
+(FUND-01A.5 y bloques aplicables) antes de validar simulaciones de cartera.
+Evitar sesgo de supervivencia y uso retrospectivo de fundamentales.
+Cartera real puede diseñarse independientemente de CARTERA-03; no requiere
+esperar a un motor multiactivo completo. Integración posterior con SCHED.
+Mantener el orden de retorno vigente; revisar prioridad concreta al cerrar
+los bloques actuales. Arquitectura objetivo en [arquitectura](../ARCHITECTURE.md).
+Revisar manual, ayudas e impacto funcional en cada bloque; no desplegar ni
+activar Scheduler por esta aprobación de diseño.
+
 ## MOTOR-01 - avance de auditoría y contrato operativo (07/12/2026)
 
 - Estado: diagnóstico experimental avanzado, no cerrado. ENVY
@@ -146,7 +203,7 @@ consentimiento, scheduler y despliegue autorizado.
   Requiere autorizacion expresa y validacion independiente.
 
 
-Actualización: 03/12/2026. Audiencia: administración y desarrollo.
+Actualización: 07/12/2026. Audiencia: administración y desarrollo.
 
 ## 1. Propósito y punto de partida
 

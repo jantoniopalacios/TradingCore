@@ -1,5 +1,55 @@
 # Arquitectura de TradingCore
 
+## Principios transversales y arquitectura objetivo (07/12/2026)
+
+Diseño aprobado como dirección futura, no descripción del código instalado.
+Los contratos existentes inferiores siguen vigentes hasta su modificación
+validada. Consultar el handoff para el estado y la evidencia experimental.
+
+- Modularidad, simplicidad, fuente única de verdad por dominio,
+  reutilización, trazabilidad, reproducibilidad y causalidad temporal.
+  Diseñar interfaces que permitan evolución sin implementar componentes
+  especulativos. No duplicar cálculos ni acoplar dominio a Flask, SQL o
+  detalles privados de la biblioteca de ejecución sin necesidad justificada.
+- Datos de mercado y fundamentales compartidos; lógica de valoración,
+  indicadores, señales y cálculo de protección reutilizable por selección,
+  simulación y seguimiento de cartera real. Separar información disponible
+  en la fecha de decisión de datos revisados o publicados posteriormente.
+- Contrato de simulación objetivo: señal, solicitud de orden, ejecución
+  confirmada y evento de gestión son conceptos distintos. Identificadores
+  y contexto técnico asociables; fecha/precio de decisión distintos de
+  fecha/precio de ejecución. El motor nativo es fuente económica de la
+  simulación; el historial consolidado no constituye una segunda contabilidad.
+- Close/Open principal y Close/Close comparativo, identificados por modelo
+  y versión. Stop nativo vigente intravela; cálculo de nuevos niveles a
+  vela cerrada. Registrar el motivo y nivel de protección aun si el SL
+  nativo resulta None tras un gap. No utilizar información futura.
+- Posiciones abiertas valoradas a mercado sin liquidación artificial en
+  modelo operativo. Diferenciar posiciones, órdenes pendientes, PnL
+  realizado/no realizado y métricas calculadas sobre operaciones cerradas.
+- Cartera simulada y cartera real son dominios distintos. En la primera,
+  ejecuciones nativas; en la segunda, movimientos reales confirmados por
+  el usuario (o futura importación conciliada). Una señal no acredita una
+  ejecución real. Reutilizar contexto sin mezclar contabilidades.
+- Evolución a cartera multiactivo: selección/ranking causal del universo,
+  señales por activo, asignación de capital compartido, límites de riesgo
+  y priorización. No presuponer soporte de cartera de backtesting.py;
+  evaluar motor/orquestación cuando se aborde esa línea.
+- Scheduler y consumidores web/SQL/CSV/informes deben utilizar contratos
+  coherentes y distinguir simulación, señales pendientes y hechos reales.
+  Correo tras vela cerrada; no confundir stop alcanzado según OHLC con
+  confirmación de ejecución del bróker real. No activar automatización ahora.
+
+Flujo objetivo: datos -> lógica fundamental/técnica -> universo y señales
+-> simulación o seguimiento real -> evaluación y alertas. La cartera real
+recibe movimientos confirmados independientemente de las señales.
+
+Criterios de aceptación transversales: requisitos actuales, regresión,
+funcionalidades existentes, ausencia de duplicación injustificada,
+causalidad, trazabilidad, reutilización y compatibilidad razonable con
+CARTERA. Registrar decisiones y límites en documentación; no introducir
+esquemas, servicios ni interfaces futuras sin una necesidad demostrada.
+
 ## Reconstruccion fundamental de operaciones (FUND-01A.2 y FUND-01A.3)
 
 Modulo:

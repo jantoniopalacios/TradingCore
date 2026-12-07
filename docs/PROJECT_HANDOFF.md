@@ -1,5 +1,113 @@
 # TradingCore - Handoff de continuidad
 
+## MOTOR-01 - contrato aprobado y evolución hacia carteras (07/12/2026)
+
+Este apartado prevalece sobre las decisiones y próximos pasos históricos
+inferiores cuando exista discrepancia. No implica implementación ni cierre.
+
+### Estado y evidencia adicional
+
+- ENVY: rama `feature/deduplicacion-tandas`, HEAD `1b79b42`, árbol limpio
+  confirmado tras el commit documental (143 líneas añadidas). El diff
+  43f7f13..HEAD limitado a trading_engine, scenarios y tests no mostró
+  diferencias. ZIP documental 1b79b42 verificado; código de referencia
+  43f7f13. Regresión de referencia: 506 passed en 16,13 s, no repetida.
+- Inspección local de backtesting.py 0.6.5: `buy(sl=..., tag=...)`,
+  `Trade.sl`, `Trade.tag`, `Strategy.trades`, `closed_trades` y `orders`.
+  El bróker procesa órdenes antes de strategy.next(); el tag se hereda
+  de la entrada, no identifica por sí mismo el motivo de salida.
+- Diez escenarios adicionales con Probe (22 escenarios comunicados en
+  total, incluidos los doce anteriores). No son pruebas de integración
+  del motor modificado ni sustituyen la regresión general.
+
+| Escenario Probe | Resultado observado |
+|---|---|
+| Stop intravela e igualdad | Venta 04/01 a 95; PnL -533,61; comisión 38,61 |
+| Gap bajo stop 95 | Venta 04/01 a 88; PnL -1225,224; comisión 37,224; SL nativo None |
+| Stop dinámico 98, ambos modelos | Venta 04/01 a 98; PnL -237,204; comisión 39,204 |
+| Compra rechazada | Capital 50; ninguna operación ni orden pendiente |
+| Posición abierta | Sin cierre final: una abierta, stop 95, equity 10178,2 |
+| Cierre artificial | Una cerrada a 101 el 05/01 pese a último cierre 102; equity 10059,202 |
+| Stop primera vela protegida, Close/Close | Entrada 02/01, salida 03/01 a 95 |
+| Stop vela de entrada, Close/Open | Entrada y salida 03/01, salida a 95 |
+
+Capital 10.000 salvo rechazo; comisión 0,002 por lado; 99 unidades en
+las operaciones ejecutadas y tag COMPRA-001 conservado. Las pruebas
+confirman capacidades nativas, no todos los casos límite. El campo SL
+puede perder el nivel tras un gap: conservar stop vigente y motivo con
+contexto independiente de los importes económicos.
+
+### Contrato funcional aprobado
+
+- Close/Open como modelo operativo principal: señal a vela cerrada,
+  orden técnica con ejecución de referencia en la apertura siguiente.
+  Close/Close como referencia comparativa identificada, no como precio
+  real garantizado. No confundir precio de señal y precio ejecutado.
+- Stop a mercado nativo intravela, incluido contacto exacto y gaps.
+  Preservar reglas de cálculo de stop base, swing, break-even y RSI;
+  aplicar nuevos niveles solo tras estar disponibles. El stop inicial
+  debe proteger desde la entrada simulada conforme al contrato temporal.
+  Priorizar detección y motivo frente a precisión del precio real.
+- Desactivar liquidación artificial en el modelo operativo. Valorar
+  posiciones abiertas a mercado; separar PnL realizado/no realizado,
+  patrimonio, exposición y órdenes pendientes. Revisar métricas nativas
+  de operaciones cerradas y costes de liquidación estimados.
+- Una fuente económica para la simulación: operaciones nativas, abiertas
+  y cerradas, no solo _trades. Conservar señal, contexto, identificador
+  y eventos ACT_SL sin duplicar contabilidad. No registrar solicitudes
+  rechazadas como compras. Identificar salida por stop incluso con SL
+  nativo ausente. Mantener compatibilidad de consumidores cuando sea viable.
+- Identificar versión/modelo y configuración de cada resultado. No
+  reescribir históricos ni presentar modelos distintos como equivalentes.
+  Diseño de persistencia y migración aún pendiente de aprobación.
+
+### Secuencia de implementación prevista
+
+1. MOTOR-01.1: historial consolidado y asociación señal/orden/ejecución.
+2. MOTOR-01.2: stop nativo y causalidad; prueba de gaps, igualdad,
+   actualización no retroactiva, entrada/salida en misma vela y reentrada.
+3. MOTOR-01.3: Close/Open principal, referencia Close/Close y posiciones
+   abiertas sin cierre artificial; comprobar última vela y órdenes pendientes.
+4. MOTOR-01.4: coherencia económica y valoración a mercado.
+5. MOTOR-01.5: SQL, gráficos y exportaciones; verificar unidades y contrato.
+6. MOTOR-01.6: identificación/versionado del modelo (diseñar desde .1).
+7. MOTOR-01.7: comparación con estrategias reales y regresión completa.
+
+Incrementos coordinados con MOTOR-02/03, sin duplicar responsabilidades.
+Primer paso: diseño localizado en Logica_Trading, System y runner, tests
+reproducibles A-F y casos límite. Agrupar comprobaciones independientes
+sin decisiones intermedias; una acción manual por turno. No modificar
+código ni efectuar commits/push sin autorización correspondiente.
+
+### Visión futura aprobada: CARTERA
+
+- Universos de activos configurables por fundamentales, margen de seguridad,
+  Full Ratio y fortaleza técnica; ranking y radar de oportunidades.
+- Backtesting de cartera multiactivo con capital compartido, prioridad
+  entre señales simultáneas, liquidez, exposición y dimensionamiento por
+  riesgo. No equivale a sumar backtests individuales. Universos históricos
+  causales: fechas de publicación, composición y sesgo de supervivencia.
+- Cartera real y diario: compras/ventas manualmente confirmadas, cantidades,
+  precios, fechas, comisiones, motivo y notas, stops reales, ventas parciales,
+  aportaciones/retiradas y dividendos. Calcular PnL realizado/no realizado;
+  conciliar con datos del bróker, sin asumir ejecución por señal simulada.
+- Comparar cartera real, simulada y benchmark ajustando flujos y periodos.
+  Scheduler de oportunidades y protección: correo a vela cerrada, señales,
+  cambios de stop, posibles ejecuciones pendientes de confirmación.
+- Principio transversal: diseñar lo presente para facilitar lo futuro,
+  sin construir infraestructura prematura. Reutilizar lógica técnica y
+  fundamental, separar ejecución, contabilidad, persistencia e interfaz;
+  no ligar el contrato de dominio a internals de backtesting.py. No asumir
+  que esa biblioteca resuelve capital compartido multiactivo.
+
+CARTERA queda fuera del alcance de MOTOR-01; IDs y criterios en roadmap.
+Conservar orden acordado MOTOR-01 -> INC-GRAF-01 -> FUND-01A.5 D.3.3
+(CSV global 83.647 filas; después D.4-D.7, E, F, G, H) -> plan original.
+DATOS-01 sigue pendiente de priorización; calidad OHLCV y validación
+fundamental son dependencias de la simulación multiactivo. Stashes y
+producción preservados según último estado conocido. No activar Scheduler.
+Revisar manual, ayudas e impacto funcional al implementar/cerrar bloques.
+
 ## MOTOR-01 - diagnóstico experimental en ENVY (07/12/2026)
 
 Esta actualización complementa la continuidad prioritaria inferior; no cierra
