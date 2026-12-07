@@ -1,5 +1,172 @@
 # TradingCore - Handoff de continuidad
 
+## Continuidad prioritaria - interrupción técnica INC-GRAF-01 / MOTOR-01 (07/12/2026)
+
+Este apartado complementa, no sustituye, el checkpoint FUND-01A.5 del
+04/12/2026 que figura inmediatamente debajo. El desarrollo principal queda
+pausado, no cerrado. La planificación canónica sigue en `Plans/ROADMAP.md`.
+
+### Estado verificado y alcance
+
+- ENVY: rama `feature/deduplicacion-tandas`, HEAD `ff6258c`, árbol limpio
+  antes de esta actualización documental. Stashes preservados:
+  `stash@{0}` WIP cambios locales inesperados tras handoff y
+  `stash@{1}` WIP cambios inesperados rutas scheduler (ambos On main).
+  Entorno virtual activo; `python -m pytest -q`: 506 passed in 16.13s,
+  según salida del responsable el 07/12/2026.
+- TradingCorePro: repositorio `C:\TradingCore\app`, rama `main`,
+  HEAD `ff6258c`, etiqueta `deploy/envy-ff6258c`, 23 commits por delante
+  de origin/main en la comprobación. Sin cambios rastreados; dos scripts
+  sin seguimiento `start_scheduler_unattended.ps1` y
+  `start_web_unattended.ps1`, preservar. Stash `stash@{0}`:
+  TradingCorePro: respaldo local previo al despliegue ff6258c.
+  Despliegue del 04/12/2026 comunicado por el responsable. Scheduler
+  deshabilitado según último estado comunicado, no reconfirmado aquí.
+- ZIP de código `TradingCore_revision_ff6258c.zip` y ZIP documental
+  `TradingCore_docs_ff6258c.zip`: integridad comprobada, comentario Git
+  `ff6258c87a52616d46c28ef512f6d8670110b8b9`. Son instantáneas,
+  no sincronización automática. No compartir datos ni secretos.
+- Diagnóstico estático, consultas de lectura y prueba sintética aislada
+  del motor en producción; sin cambios funcionales, escrituras SQL
+  intencionadas, regeneración de gráficos afectados, activación del
+  scheduler, commits, push ni nuevos despliegues en esta investigación.
+  Documentar y desarrollar en ENVY; traslado posterior solo autorizado.
+
+### FUND-01A.5 - punto de retorno obligatorio
+
+- Retomar D.3.3: extender el verificador independiente al
+  `HISTORIAL_GLOBAL_SISTEMA (3).csv` (83.647 filas), conservar algoritmo
+  y bloque Python de la conversación original; revisar rutas, casos
+  extremos y posibles cambios de fuentes antes de ejecutar.
+- A, B y C completados para las muestras examinadas; D en curso,
+  D.3.3 ya validó 4.864 filas de tandas 61 y 96, sin discrepancias
+  en 14 campos por fila. D.4-D.6 parciales, completar D.4-D.7 y E;
+  F (permisos), G (consumidores externos) y H (rendimiento/concurrencia)
+  pendientes de cierre. Ver detalle, limitaciones y resultados originales
+  en el checkpoint inmediatamente inferior.
+- No perder CSV de referencia ni verificador; su disponibilidad local
+  deberá reconfirmarse al retomar. No repetir validaciones sin motivo,
+  pero evaluar el impacto de correcciones del motor sobre su vigencia.
+  Mantener pendientes de FUND, SQL, SCHED, RET y MANT del roadmap.
+
+### INC-GRAF-01 - regeneración gráfica (diagnóstico avanzado, en pausa)
+
+- Casos comunicados en TradingCorePro: SLR.MC, 26/11/2026 11:06,
+  EMA|BE 1h, EMA lenta 175, seis compras y seis ventas, retorno
+  -28,70 %, DD 31,72 %, sin paneles Equity, Profit/Loss y Trades;
+  SLR.MC, 20/11/2026 20:14, EMA|BE 1h, EMA lenta 75, mismo síntoma.
+  SAB.MC, 25/09/2026 13:35, RSI+STOCH|BE/SWING/TSL-RSI 1d:
+  retorno SQL +92,20 %, Equity gráfica final comunicada 97 %
+  (escala no verificada), DD SQL 32,88 % frente a gráfico 5,3 %.
+  No reproducidos todavía en ENVY; no se ha probado una causa común.
+- `routes/main_bp.py`: `ver_grafico_completo(reg_id)` recupera resultado
+  individual y comprueba acceso; prioriza `_regenerate_graph_html_on_demand`,
+  luego snapshot/HTML legacy. El encabezado usa datos históricos incluso
+  cuando el contenido es recalculado. La regeneración ejecuta el motor,
+  sobrescribe `grafico_html` con JSON y hace commit sin comparar métricas
+  ni trades históricos. `routes/config_helpers.py` mezcla base actual
+  del propietario y parámetros guardados (`{**base_config, **params}`):
+  claves históricas prevalecen, las ausentes pueden heredarse del presente.
+- `Backtest.py` entrega `config_final` tanto al motor como a DBStore;
+  `DBStore.py` guarda únicamente int/float/str/bool en `params_tecnicos`.
+  Pérdida efectiva de parámetros funcionales aún no demostrada.
+  Fechas SQL se derivan de configuración, no prueban cobertura real.
+- `routes/graph_data.py` recupera un activo vía `descargar_datos_YF`,
+  llama a `run_multi_symbol_backtest` y descarta estadísticas/trades
+  devueltos; no comprueba explícitamente cobertura completa. La
+  regeneración no reproduce las fases fundamentales del orquestador
+  ordinario; impacto concreto pendiente. Revisar aislamiento de System,
+  procedencia de precios y configuración efectiva.
+- `routes/graph_render.py` reconstruye precio, Equity y Drawdown desde
+  snapshot; no ofrece Profit/Loss como panel independiente. El constructor
+  de snapshot en `Backtest.py` busca `_equity_curve` y `_trades` en
+  `bt_results`, mientras el runner devuelve objeto Backtest: posible
+  confusión con stats de `bt.run()`, pendiente de prueba. Nuevas ejecuciones
+  también intentan persistir snapshots. No se ha medido tamaño SQL.
+- Decisión del responsable: conservar reejecución bajo demanda de la
+  estrategia guardada, sin guardar HTML completo en SQL; no exigir
+  compatibilidad gráfica retroactiva ni recuperación de gráficos antiguos.
+  La versión antigua con HTML en BD crecía y se ralentizaba, según
+  experiencia comunicada. No autoriza eliminar datos existentes.
+- Objetivo para nuevas ejecuciones: parámetros guardados fieles, gráfico
+  nativo completo cuando corresponda, historial SQL intacto al visualizar,
+  sin nuevas tandas ni correo. Distinguir resultados recalculados de los
+  históricos si difieren; forma de aviso pendiente de acuerdo. Evaluar
+  prescindir de nuevos snapshots solo tras revisar dependencias y aprobar
+  alcance. No prometer igualdad histórica si datos/motor han cambiado.
+  No hay corrección implementada.
+
+### MOTOR-01 - próxima conversación: ejecución de órdenes y gaps
+
+- MOTOR-01 ya existe en el roadmap: no crear un ID duplicado.
+  Coordinar con MOTOR-02 (rentabilidad, costes, stops, posición inicial)
+  y MOTOR-03 (causalidad/regresiones). No mezclar correcciones independientes.
+- Producción: `backtesting.py 0.6.5`, firma del constructor comprobada
+  mediante inspect. `Backtest_Runner.py` pasa cash y commission,
+  `trade_on_close=True`, `finalize_trades=True`; otros valores por defecto
+  de esta versión: spread=0, margin=1, hedging=False, exclusive_orders=False.
+  No hay parámetro específico de gaps. Confirmar versión en ENVY.
+- Prueba sintética aislada realizada en TradingCorePro, sin aplicación,
+  SQL ni proveedores: seis velas diarias, compra a 100, comisión cero,
+  una unidad; señal compra 02/01/2026, cierre manual 04/01/2026, stop
+  nativo opcional a 95. OHLC: Open [100,100,100,88,82,85],
+  High [101,101,102,90,86,87], Low [99,99,99,80,81,84],
+  Close [100,100,98,84,85,86], Volume 1000 por vela.
+  La tercera vela contiene Close inferior a Low; corregir esa inconsistencia
+  al repetir la prueba en ENVY y comprobar que las conclusiones se mantienen.
+  Resultados comunicados:
+  - Close/Close, sin stop nativo: entrada 02/01 a 100, salida 04/01
+    a 84, PnL -16, ReturnPct -0,16.
+  - Close/Open, sin stop nativo: entrada 03/01 a 100, salida 05/01
+    a 82, PnL -18, ReturnPct -0,18.
+  - Close/Close, stop nativo: entrada 02/01 a 100, salida 04/01
+    a 88, PnL -12, ReturnPct -0,12.
+  El stop nativo activo no garantiza ejecución a 95 ante gap. Prueba
+  de motor aislado, no prueba de las estrategias TradingCore.
+- `Logica_Trading.py`: stop dinámico evalúa Close inferior a
+  `my_stop_loss`, llama a `position.close()`; el registro manual utiliza
+  precio efectivo si disponible o Close de señal como fallback. Investigar
+  discrepancias de precios/fechas/PnL con `_trades`, comisiones, cierres
+  finales (`finalize_trades=True`) y relación compras/ventas frente a
+  operaciones completas. Proteger causalidad; no modificar Close/Close
+  sin autorización. Selector Close/Open o protecciones intravela son
+  propuestas no aprobadas; no confundir stop de cierre con orden nativa.
+- Próximo paso: en nueva conversación MOTOR-01, reconfirmar Git y
+  entorno si han cambiado, verificar versión de backtesting en ENVY,
+  preparar tests sintéticos offline de TradingCore con OHLC válidos y
+  comparar señales, órdenes ejecutadas, trades manuales, estadísticas
+  y persistencia sin tocar datos reales. Verificar gaps, igualdad al
+  stop, recuperaciones intravela, última vela, posición inicial y
+  causalidad; separar alcance MOTOR-02/03 cuando proceda.
+
+### DATOS-01 - calidad OHLCV (pendiente de priorización)
+
+- Distinguir gap real de apertura, vela ausente dentro de sesión y
+  vela inválida/incompleta. `Backtest_Runner.py` usa dropna sobre
+  columnas seleccionadas; no rellena velas en ese paso.
+  `Data_download.py` emplea 730d para intervalos intradiarios y max
+  para otros; revisar restricciones por intervalo, caché y cobertura.
+  Posible exclusión de la última jornada intradiaria por fecha final
+  a medianoche y slicing inclusivo; verificar en pruebas sintéticas,
+  incluyendo calendario, zona horaria, festivos y sesiones.
+- No interpolar ni inventar precios; definir diagnóstico y política
+  de datos antes de modificar descarga o motor. Preservar cachés reales.
+
+### Secuencia de retorno
+
+1. Consolidar esta documentación en ENVY, revisar diff y commit solo
+   autorizado; no actualizar arquitectura sin cambio de contrato.
+2. Abrir MOTOR-01; investigar primero integridad del motor, decidir
+   correcciones y validar en ENVY antes de cualquier despliegue.
+3. Volver a INC-GRAF-01 y resolver representación de nuevas estrategias
+   con los requisitos acordados; DATOS-01 se priorizará según hallazgos.
+4. Retomar FUND-01A.5 exactamente en D.3.3, completar validación y
+   continuar roadmap original. No cerrar FUND-01A.5 por este paréntesis.
+5. Cada modificación funcional requiere pruebas pertinentes, regresión,
+   validación funcional, documentación de impacto y despliegue autorizado
+   según procedimiento existente. La investigación documental por sí sola
+   no exige desplegar ni reiniciar producción.
+
 ## FUND-01A.5 - Validacion integral en curso (04/12/2026)
 
 Este punto de continuidad prevalece sobre los estados y siguientes pasos

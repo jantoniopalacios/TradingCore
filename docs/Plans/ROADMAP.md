@@ -1,5 +1,48 @@
 # Hoja de ruta de TradingCore
 
+## Actualización vigente - 07/12/2026: pausa técnica y retorno al plan principal
+
+Esta actualización prevalece sobre los estados y próximos pasos históricos
+inferiores sin eliminar ni sustituir las prioridades acordadas.
+
+- Referencia verificada: ENVY `feature/deduplicacion-tandas`, HEAD
+  `ff6258c`, árbol limpio antes de editar documentación, dos stashes
+  conservados; 506 pruebas en 16,13 s. TradingCorePro `main` en
+  `ff6258c`, sin cambios rastreados; un stash y dos scripts locales
+  sin seguimiento preservados. Despliegue del 04/12 comunicado.
+  Diagnóstico posterior sin cambios funcionales ni nuevo despliegue.
+- FUND-01A.4 consolidado en `43f7f13`; FUND-01A.5 sigue abierto.
+  A/B/C completados para las muestras; D en curso, E y H parciales,
+  F y G pendientes. Retorno exacto: D.3.3, extender verificador
+  independiente a `HISTORIAL_GLOBAL_SISTEMA (3).csv` (83.647 filas);
+  luego D.4-D.7, E, F, G y H. Conservar evidencia previa y revisar
+  su vigencia si cambia el motor. Detalle en [handoff](../PROJECT_HANDOFF.md).
+- Interrupción temporal acordada: investigar MOTOR-01, volver a
+  INC-GRAF-01, retomar FUND-01A.5 y continuar prioridades originales.
+  DATOS-01 pendiente de priorización, no implica alterar el orden
+  restante. MOTOR-01/02/03 ya existen; se mantienen sus IDs y alcance
+  diferenciado. No dar por cerradas las tareas por superar la suite.
+
+| ID | Estado actual | Próximo paso y aceptación |
+|---|---|---|
+| FUND-01A.5 | Pausado, no cerrado | D.3.3 y bloques pendientes; validar contrato CSV sin alterar fórmulas ni filas. |
+| MOTOR-01 | Próxima conversación | Tests offline con OHLC válidos: señal, vela, precio ejecutado, trades y métricas coherentes; gaps y causalidad. |
+| MOTOR-02 / MOTOR-03 | Pendientes | Coordinar costes, stops, posición inicial, cierres finales y regresiones con MOTOR-01; no cambiar modelo de ejecución sin aprobación. |
+| INC-GRAF-01 | Diagnóstico avanzado, en pausa | Reejecutar estrategia guardada con parámetros fieles, gráfico nativo completo, sin HTML en SQL ni modificación del historial al visualizar. No exigir compatibilidad gráfica retroactiva; no borrar datos existentes. Distinguir recalculado de histórico; aviso y retirada de nuevos snapshots pendientes de diseño. |
+| DATOS-01 | Pendiente de priorización | Distinguir gaps reales, velas ausentes e inválidas; verificar cobertura, calendario, intervalo, zona horaria y fecha final; no inventar precios. |
+
+La prueba aislada de backtesting.py 0.6.5 confirmó diferencias de precio
+de salida entre Close/Close, Close/Open y stop nativo ante gap; repetir
+con OHLC consistentes y con la estrategia real antes de concluir.
+No se ha demostrado aún la causa concreta de las anomalías gráficas
+ni la existencia de divergencias de ejecución en TradingCore.
+No hay cambios de arquitectura ni nuevo modelo de ejecución aprobado.
+
+Actualizar documentación de impacto y usuario al cerrar las correcciones,
+si procede. Mantener todos los incrementos FUND, MOTOR, SQL, SCHED, RET
+y MANT previstos más abajo; conservar restricciones de recuperación,
+consentimiento, scheduler y despliegue autorizado.
+
 ## FUND-01A.4 - Ayudas y Manual de Usuario validados (03/12/2026)
 
 - ENVY: ayudas de ambas exportaciones, 26 columnas fijas y 271 claves
