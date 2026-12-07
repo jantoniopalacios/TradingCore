@@ -1,5 +1,121 @@
 # TradingCore - Handoff de continuidad
 
+## MOTOR-01 - diagnóstico experimental en ENVY (07/12/2026)
+
+Esta actualización complementa la continuidad prioritaria inferior; no cierra
+MOTOR-01, INC-GRAF-01 ni FUND-01A.5.
+
+### Base verificada
+
+- ENVY: rama `feature/deduplicacion-tandas`, HEAD `7866c14`, árbol limpio;
+  dos stashes en main preservados (WIP tras handoff y WIP rutas scheduler).
+  Diff 43f7f13..7866c14: solo handoff y roadmap, 349 líneas añadidas.
+  El ZIP de código 43f7f13 es la referencia funcional equivalente.
+- Python 3.13.7; backtesting.py 0.6.5, misma versión que la comunicada
+  en producción. Runner con `trade_on_close=True`, `finalize_trades=True`.
+  Regresión de referencia: 506 passed en 16,13 s; no repetida en esta sesión.
+- Pruebas sintéticas offline comunicadas por el responsable en ENVY:
+  seis escenarios aislados de backtesting.py y seis con System/runner real.
+  OHLC válidos, sin proveedores ni persistencia SQL de los escenarios.
+  No se ha modificado código ni producción, ni realizado commits/push.
+
+### Contrato operativo acordado con el responsable
+
+- TradingCore analiza velas cerradas y genera información para operativa
+  manual. El usuario compra/vende y fija o modifica el stop en su bróker.
+  Scheduler y correo son el mecanismo previsto de seguimiento al finalizar
+  cada periodo; verificar disponibilidad de la vela cerrada y latencia real
+  cuando se retome SCHED. No asumir ejecución automática ni identidad entre
+  cartera simulada y cartera real.
+- Prioridad: detectar que se ha alcanzado/traspasado un stop a mercado
+  previamente establecido, incluso si el cierre recupera el nivel. Para
+  largos, Low <= stop vigente implica activación en el modelo idealizado.
+  Si Open <= stop, usar como referencia Open; en otro caso, Stop, sin
+  garantizar precio real ni ausencia de deslizamiento. La detección y el
+  motivo de venta priman sobre la precisión del precio estimado; mantener
+  coherencia económica y registrar la vela de ejecución y el stop vigente.
+- Calcular/actualizar stop con vela cerrada; el nuevo nivel solo puede
+  actuar después de estar disponible y establecido, no retroactivamente
+  sobre Low de la misma vela. Distinguir stop vigente y nuevo candidato.
+  Aplicar esta regla a stop base, break-even, swing y trailing por RSI.
+  Una posición liquidada no debe seguir gestionándose como abierta.
+  Política de reentrada en la misma vela, stop inicial y prioridad entre
+  órdenes pendientes requieren diseño y pruebas.
+- Las señales técnicas también se conocen al cierre. Close/Close es el
+  modelo vigente, no garantía de ejecución real a ese precio. Close/Open
+  y uso de órdenes stop nativas son alternativas de diseño; no se ha
+  aprobado cambiar el modelo de ejecución técnica ni finalize_trades.
+  Los cierres artificiales de fin de muestra no son instrucciones de venta.
+
+### Evidencia y hallazgos
+
+H01: inspección local de Position.close/Trade.close confirma que solicitan
+una orden pendiente, no liquidación inmediata. H02: Trade.pl y pl_pct
+antes de liquidar no incluyen las comisiones definitivas. H03: prueba
+independiente con seis velas OHLC válidas (Low de tercera vela corregido a
+97), 10 unidades a 100, comisión 0/0,002 por lado:
+
+| Modelo | Salida | PnL sin comisión | PnL con comisión | Retorno neto con comisión |
+|---|---:|---:|---:|---:|
+| Close/Close | 84 | -160 | -163,68 | -16,368 % |
+| Close/Open | 82 | -180 | -183,64 | -18,364 % |
+| Close/Close, stop nativo 95 | 88 | -120 | -123,76 | -12,376 % |
+
+Entrada 02/01/2026 para Close/Close y 03/01 para Close/Open; salida 04/01
+para Close/Close y stop nativo, 05/01 para Close/Open. En las ventas
+manuales, tras position.close(), Exit=None, PnL=-160 y comisión=0.
+
+Prueba System/runner real: posición inicial de diagnóstico, EMA v3 sin
+señales, stop base 5 %, 6 velas diarias desde 01/01/2026, 99 unidades
+cuando capital 10.000; capital 50 en F. Comisión 0,002 salvo A.
+
+| Caso | Registro manual | Operación nativa | Equity final |
+|---|---|---|---:|
+| A gap, sin comisión | Compra 02/01 a 100; venta 04/01 a 84, PnL -1584, -16 % | Coincide; comisión 0 | 8416 |
+| B gap, con comisión | Igual a A, comisión 0 | PnL -1620,432; -16,368 %; comisión 36,432 | 8379,568 |
+| C Low 90, Close 100 (04/01) | Solo compra; stop 95 no activado | Cierre final 05/01 a 100; PnL -39,6 | 9960,4 |
+| D Low y Close 95 (04/01) | Solo compra; stop 95 no activado | Cierre final 05/01 a 96; PnL -434,808 | 9565,192 |
+| E precios ascendentes hasta 104 | Solo compra; stop final 98,8 | Cierre final 05/01 a 103; PnL 256,806 | 10256,806 |
+| F capital insuficiente | Compra registrada a 100, stop 95 | Orden cancelada; cero trades | 50 |
+
+H04: discrepancia de PnL/retorno/comisión reproducida en el registro manual
+(B). No se ha ejecutado DBStore ni comprobado SQL real para estos casos.
+H05: cierres finales nativos sin venta manual (C/D/E); E usa penúltimo
+cierre, investigar semántica de la biblioteca y distinguir liquidación
+estadística de señal operativa. H06: compra ficticia por orden cancelada
+(F), con estado de stop residual. H07/H10: incumplimiento del contrato
+stop intravela e igualdad (C/D). H08/H09/H11-H14: causalidad, realismo
+operativo, vigencia de stop, gaps, cartera real y scheduler pendientes de
+validación adicional; gaps ya caracterizados en la prueba aislada.
+
+Runner extrae estadísticas nativas de bt.run() y registros manuales de
+strategy.trades_list; DBStore consume los valores del registro manual.
+Revisar el mapeo efectivo y unidades de retorno hasta SQL/CSV, sin inferir
+que todos los registros históricos son erróneos. No se ha cuantificado
+el impacto histórico ni auditado aún todas las vías de compra/venta.
+
+### Próximo incremento
+
+1. Diseñar la separación señal/orden/ejecución confirmada y el contrato de
+   stop vigente frente al nuevo stop. Evaluar el uso de stops nativos y
+   cómo registrar sus ejecuciones (incluidos motivos y contexto).
+2. Convertir A-F en pruebas offline reproducibles; añadir gaps de entrada,
+   venta técnica con costes, última vela, actualización de stop sin
+   retroactividad, protección inicial, prioridad y reentrada. Aislar el
+   cierre final estadístico de la posición operativa.
+3. Aprobar alcance antes de editar; priorizar detección de stop y
+   conciliación de operaciones ejecutadas. Coordinar MOTOR-02/03 sin
+   duplicar IDs. No cambiar Close/Close ni esquema SQL por defecto.
+4. Validar persistencia con datos aislados, regresión general, efecto
+   sobre estrategias y documentación de usuario/impacto antes del cierre.
+   No reescribir históricos ni desplegar sin autorización.
+
+INC-GRAF-01 sigue en pausa; DATOS-01 pendiente de priorización.
+Tras MOTOR-01, retomar INC-GRAF-01 y después FUND-01A.5 exactamente en
+D.3.3: verificador independiente de HISTORIAL_GLOBAL_SISTEMA (3).csv,
+83.647 filas; después D.4-D.7, E, F, G, H. Conservar evidencia y revisar
+su vigencia si cambia el motor.
+
 ## Continuidad prioritaria - interrupción técnica INC-GRAF-01 / MOTOR-01 (07/12/2026)
 
 Este apartado complementa, no sustituye, el checkpoint FUND-01A.5 del

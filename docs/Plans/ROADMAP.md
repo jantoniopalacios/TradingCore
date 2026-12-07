@@ -1,5 +1,32 @@
 # Hoja de ruta de TradingCore
 
+## MOTOR-01 - avance de auditoría y contrato operativo (07/12/2026)
+
+- Estado: diagnóstico experimental avanzado, no cerrado. ENVY
+  `feature/deduplicacion-tandas`, HEAD `7866c14`, árbol limpio verificado
+  al inicio, dos stashes preservados; 506 pruebas en 16,13 s como referencia.
+  Código equivalente a 43f7f13; Python 3.13.7, backtesting.py 0.6.5.
+- Seis pruebas aisladas y seis con System/runner real: divergencia de
+  comisiones/PnL manual frente al motor, stop intravela e igualdad no
+  detectados, compra registrada pese a cancelación y cierres artificiales
+  sin venta manual. Evidencia y límites en [handoff](../PROJECT_HANDOFF.md).
+  Persistencia SQL efectiva y alcance histórico aún no verificados.
+- Requisito acordado: señales y cálculo de stop a vela cerrada, ejecución
+  manual por el usuario; stop a mercado previamente activo puede ejecutarse
+  intravela (Low <= stop en largos), incluso con recuperación al cierre.
+  Priorizar detección de venta y motivo sobre precisión de precio, con
+  estimación coherente de gaps y costes. No aplicar stops retroactivamente.
+  Distinguir cartera real y simulada, y cierre estadístico de señal de venta.
+- Próximo paso: diseño y aprobación del contrato señal/orden/ejecución,
+  stop vigente y trazabilidad; pruebas reproducibles A-F y casos límite;
+  conciliación motor/SQL/CSV. Coordinar MOTOR-02/03; sin cambio aprobado
+  de Close/Close, finalize_trades ni arquitectura. Revisar requisitos de
+  Scheduler/correo en SCHED, sin activarlo ahora.
+- Sin cambios funcionales, escrituras SQL de prueba ni despliegue. Mantener
+  INC-GRAF-01 en pausa y DATOS-01 pendiente. Retorno obligatorio tras la
+  interrupción: FUND-01A.5 D.3.3, CSV global de 83.647 filas y bloques
+  pendientes, sin perder las validaciones anteriores.
+
 ## Actualización vigente - 07/12/2026: pausa técnica y retorno al plan principal
 
 Esta actualización prevalece sobre los estados y próximos pasos históricos
