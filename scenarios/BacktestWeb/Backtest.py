@@ -5,7 +5,6 @@ Optimizado con imports estructurados y gestión de rutas mediante Pathlib.
 
 # 1. Standard Library
 import logging
-import os
 import sys
 import threading
 import time
@@ -60,7 +59,6 @@ from .estrategia_system import System
 # Configuración de Logger
 logger = logging.getLogger("Ejecucion")
 
-STORE_GRAPH_HTML_IN_DB = str(os.getenv('BACKTEST_STORE_GRAPH_HTML_IN_DB', '1')).strip().lower() in {'1', 'true', 'yes', 'on'}
 PREWARM_GRAPH_CACHE = False
 
 
@@ -445,29 +443,12 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
                 batch_notes = ' | '.join(part for part in batch_note_parts if part) or None
                 for _, row in resultados_df.iterrows():
                     ticker = row.get('Symbol', 'UNKNOWN')
-                    graph_html = diccionario_graficos_html.get(ticker) if PREWARM_GRAPH_CACHE else None
-                    bt_result_for_symbol = backtest_objects.get(ticker)
-                    market_df_for_symbol = stocks_data_dict.get(ticker, pd.DataFrame())
-                    snapshot_payload = None
-                    if bt_result_for_symbol is not None:
-                        try:
-                            snapshot_payload = _build_graph_snapshot_payload(
-                                symbol=ticker,
-                                intervalo=intervalo,
-                                market_df=market_df_for_symbol,
-                                bt_results=bt_result_for_symbol,
-                            )
-                        except Exception as snapshot_err:
-                            logger.warning(f"⚠️  No se pudo construir snapshot de gráfico para {ticker}: {snapshot_err}")
-
                     batch_entries.append({
                         "user_id": current_user_id,
                         "stats": row.to_dict(),
                         "config_dict": config_final,
                         "execution_state": resultados_df.attrs.get('execution_states', {}).get(ticker),
                         "trades_df": trades_df[trades_df['Symbol'] == ticker] if not trades_df.empty else None,
-                        "grafico_html": graph_html if STORE_GRAPH_HTML_IN_DB else None,
-                        "graph_snapshot_payload": snapshot_payload,
                         "notes": batch_notes,
                     })
                 saved_ids = save_backtest_batch(batch_entries, asignar_tanda_segura=True)

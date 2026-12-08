@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import html
+import re
 import time
 import sys
 import signal
@@ -64,12 +65,11 @@ from .graph_cache import (
     _prune_expired_graph_cache,
 )
 from .graph_render import (
-    GRAPH_SNAPSHOT_PREFIX,
     _render_native_backtest_html,
     _render_bokeh_html_from_snapshot,
     _read_graph_html_with_cache,
 )
-from .graph_data import _load_graph_market_data, _run_graph_backtest
+from .graph_data import _load_graph_market_data, _run_graph_backtest, _graph_comparison
 
 from ..database import db, ResultadoBacktest, Trade, Usuario, Simbolo # Importa tus modelos
 from ..system_param_snapshot import extract_system_parameters
@@ -162,43 +162,40 @@ def _regenerate_graph_html_on_demand(resultado, requester_user_mode):
     if not symbol:
         return None
 
-    owner_username = requester_user_mode
-    try:
-        if resultado.propietario and resultado.propietario.username:
-            owner_username = resultado.propietario.username
-    except Exception:
-        pass
-
     try:
         from pandas import DataFrame
         from trading_engine.core.Backtest_Runner import run_multi_symbol_backtest
         from trading_engine.utils.Data_download import descargar_datos_YF
         from ..estrategia_system import System
-        from ..configuracion import cargar_y_asignar_configuracion, asignar_parametros_a_system
-        from ..Backtest import _build_graph_snapshot_payload
+        from ..configuracion import DATA_FILES_BASE_PATH, configurar_clase_estrategia
+        from trading_engine.core.execution_model import EXECUTION_MODEL_VERSION, validate_execution_model
     except Exception as import_err:
         logging.getLogger(__name__).warning("No se pudo importar motor de regeneracion de grafico: %s", import_err)
         return None
 
-    try:
-        base_config = cargar_y_asignar_configuracion(owner_username)
-    except Exception as cfg_err:
-        logging.getLogger(__name__).warning("No se pudo cargar configuracion para regenerar grafico (%s): %s", owner_username, cfg_err)
-        return None
-
-    effective_config = _build_effective_graph_config(resultado, base_config)
+    effective_config = _build_effective_graph_config(resultado)
     if effective_config is None:
         logging.getLogger(__name__).warning("No hay rango de fechas para regenerar grafico de %s (resultado %s)", symbol, resultado.id)
         return None
     config_final, start_date, end_date, intervalo = effective_config
 
     try:
-        asignar_parametros_a_system(config_final, config_final)
+        if config_final.get('execution_model_version') != EXECUTION_MODEL_VERSION:
+            raise ValueError('Modelo historico no acreditado o incompatible')
+        validate_execution_model(config_final.get('execution_model'))
+        # The runner activates native stops for System at bt.run(), independently
+        # of the class default saved in historical parameters.
+        for key in ('cash', 'commission', 'stoploss_percentage_below_close'):
+            if key not in config_final or config_final[key] is None:
+                raise ValueError(f'Parametro historico ausente: {key}')
+        # Cada consulta posee su propia clase; el runner modifica ticker y trades_list.
+        graph_system = type('HistoricalGraphSystem', (System,), {})
+        configurar_clase_estrategia(config_final, graph_system)
     except Exception as sys_err:
         logging.getLogger(__name__).warning("No se pudo sincronizar System para regenerar grafico: %s", sys_err)
         return None
 
-    data_files_path = Path(config_final.get('data_files_path') or (PROJECT_ROOT / 'Data_files'))
+    data_files_path = DATA_FILES_BASE_PATH
 
     try:
         stocks_data_dict = _load_graph_market_data(
@@ -217,10 +214,30 @@ def _regenerate_graph_html_on_demand(resultado, requester_user_mode):
     if stocks_data_dict is None:
         return None
 
+    # El simbolo ya fue seleccionado en la ejecucion original. No repetir
+    # el ranking del universo actual ni actualizar fundamentales al visualizar.
+    if _is_enabled(config_final.get('filtro_fundamental')):
+        try:
+            from trading_engine.fundamentals.legacy_adapter import build_legacy_eps_dataframe
+            from trading_engine.utils.Calculos_Financieros import calcular_fullratio_OHLCV
+            fundamentals = Path(data_files_path) / 'Fundamentals'
+            if not fundamentals.is_dir():
+                return None
+            eps = build_legacy_eps_dataframe([symbol], fundamentals)
+            if eps.empty:
+                return None
+            enriched = calcular_fullratio_OHLCV(stocks_data_dict[symbol], eps, output_path=None)
+            if enriched.empty:
+                return None
+            stocks_data_dict = {symbol: enriched}
+        except Exception as exc:
+            logging.getLogger(__name__).warning('Fundamentales no reconstruibles: %s', exc)
+            return None
+
     try:
-        bt_result = _run_graph_backtest(
+        graph_run = _run_graph_backtest(
             stocks_data_dict,
-            System,
+            graph_system,
             config_final,
             symbol,
             run_multi_symbol_backtest,
@@ -230,25 +247,27 @@ def _regenerate_graph_html_on_demand(resultado, requester_user_mode):
         logging.getLogger(__name__).warning("Error en backtest on-demand para grafico %s: %s", symbol, bt_err)
         return None
 
-    if bt_result is None:
+    if graph_run is None:
         return None
+    bt_result, metrics, trades, state = graph_run
+    differences = _graph_comparison(resultado, metrics, trades, state,
+                                    stored_execution_state(stored_params(resultado.params_tecnicos)))
+    notice = ('Grafico recalculado con los datos disponibles actualmente. '
+              'No constituye una instantanea original. ')
+    if differences:
+        notice += 'Discrepancias o verificaciones incompletas: ' + ' | '.join(differences)
+    else:
+        notice += 'Coinciden las metricas, el diario y el estado final contrastados.'
+    if _is_enabled(config_final.get('filtro_fundamental')):
+        notice += ' Fundamentales reconstruidos desde EPS normalizado local, sin fallback remoto.'
 
     try:
-        # 1) Generar el HTML nativo del motor (mismo look & feel que antes)
         html = _render_native_backtest_html(bt_result, resultado.id)
-
-        # 2) Persistir snapshot estructurado como respaldo (sin guardar HTML pesado)
-        payload = _build_graph_snapshot_payload(symbol, intervalo, stocks_data_dict[symbol], bt_result)
-        resultado.grafico_html = GRAPH_SNAPSHOT_PREFIX + json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
-        db.session.commit()
-
-        # 3) Devolver HTML del motor; si no se pudo, fallback al render desde snapshot
         if html:
-            return html
-        return _render_bokeh_html_from_snapshot(payload, resultado)
+            return html, notice
+        return None
     except Exception as regen_err:
-        db.session.rollback()
-        logging.getLogger(__name__).warning("No se pudo persistir grafico regenerado para %s (id=%s): %s", symbol, resultado.id, regen_err)
+        logging.getLogger(__name__).warning("No se pudo renderizar grafico para %s (id=%s): %s", symbol, resultado.id, regen_err)
         return None
 
 
@@ -1729,16 +1748,19 @@ def ver_grafico_completo(reg_id):
         
         # 2. Regenerar on-demand para mantener el look original de gráficos.
         #    Si falla, usar respaldo desde snapshot/legacy DB.
-        graph_html = _regenerate_graph_html_on_demand(resultado, user_mode)
-        if not graph_html:
+        regenerated = _regenerate_graph_html_on_demand(resultado, user_mode)
+        if regenerated:
+            graph_html, graph_notice = regenerated
+        else:
             graph_html = _read_graph_html_with_cache(resultado)
+            graph_notice = 'Grafico almacenado anteriormente; no se ha verificado su correspondencia con el resultado SQL.'
 
         if not graph_html:
             return (
                 "<html><body style='font-family:Segoe UI,Arial,sans-serif;padding:24px;'>"
                 "<h3>Grafico no disponible para este backtest</h3>"
                 "<p>No se pudo regenerar el grafico para este activo en este momento.</p>"
-                "<p>Revisa que haya datos de mercado para el rango configurado y vuelve a intentarlo.</p>"
+                "<p>Comprueba el modelo historico, los parametros y la disponibilidad de datos de mercado y fundamentales.</p>"
                 "</body></html>",
                 200,
             )
@@ -1761,6 +1783,12 @@ def ver_grafico_completo(reg_id):
         ema_slow_period_txt = str(_p('ema_slow_period'))
 
         active_indicators = []
+        if _p('ema_slow_period', default=0):
+            active_indicators.append(f"EMA Lenta({_p('ema_slow_period')})")
+        if _p('ema_fast_period', default=0) and (
+                _is_enabled(_p('ema_cruce_signal', default=False))
+                or str(_p('ema_config_version', default=1)) in ('2', '3')):
+            active_indicators.append(f"EMA Rapida({_p('ema_fast_period')})")
         if _is_enabled(_p('rsi', default=False)):
             active_indicators.append(f"RSI({_p('rsi_period')})")
         if _is_enabled(_p('macd', default=False)):
@@ -1792,7 +1820,9 @@ def ver_grafico_completo(reg_id):
     .chart-info-box strong {{ color: #0f3ea3; }}
 </style>
 <div class=\"chart-info-box\">
-    <strong>Info estrategia:</strong>
+    <strong>Origen del grafico:</strong> {html.escape(graph_notice)}
+    <br>
+    <strong>Info estrategia (historial SQL):</strong>
     {html.escape(strategy_title)}
     <br>
     <strong>Símbolo:</strong> {html.escape(str(resultado.symbol or 'N/A'))}
@@ -1805,7 +1835,29 @@ def ver_grafico_completo(reg_id):
 </div>
 """
 
-        page_html = graph_html
+        # Set the browser title on the response only, including legacy graphs.
+        interval_label = str(resultado.intervalo or 'N/A')
+        suffix = f' ({interval_label})'
+        strategy_label = strategy_title.removesuffix(suffix)
+        tab_title = html.escape(
+            f'{resultado.symbol or "N/A"} | {interval_label} | '
+            f'{strategy_label} | Tanda {resultado.id_estrategia}'
+        )
+        title_tag = f'<title>{tab_title}</title>'
+        page_html, replaced = re.subn(
+            r'<title\b[^>]*>.*?</title\s*>', lambda _: title_tag,
+            graph_html, count=1, flags=re.IGNORECASE | re.DOTALL,
+        )
+        if not replaced:
+            page_html, inserted = re.subn(
+                r'<head\b[^>]*>', lambda m: m.group(0) + title_tag,
+                page_html, count=1, flags=re.IGNORECASE,
+            )
+            if not inserted:
+                page_html = re.sub(
+                    r'<html\b[^>]*>', lambda m: m.group(0) + '<head>' + title_tag + '</head>',
+                    page_html, count=1, flags=re.IGNORECASE,
+                )
         if '<body>' in page_html:
             page_html = page_html.replace('<body>', f'<body>{info_block}', 1)
         elif '<body ' in page_html:

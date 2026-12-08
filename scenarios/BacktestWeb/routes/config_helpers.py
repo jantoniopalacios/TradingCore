@@ -100,23 +100,25 @@ def _build_default_snapshot_filename(username, config_params):
     return f"{stamp}-{strategy_title}-{username_part}.json"
 
 
-def _build_effective_graph_config(resultado, base_config):
+def _build_effective_graph_config(resultado):
     try:
         params = json.loads(resultado.params_tecnicos) if resultado.params_tecnicos else {}
         if not isinstance(params, dict):
-            params = {}
-    except Exception:
-        params = {}
+            return None
+    except (TypeError, ValueError):
+        return None
 
-    config_final = {**base_config, **params}
+    if not params:
+        return None
+    config_final = dict(params)
     # Los metadatos de un resultado nunca son parametros ejecutables.
     config_final.pop(EXECUTION_STATE_KEY, None)
 
     start_date = resultado.fecha_inicio_datos or config_final.get('start_date') or config_final.get('START_DATE')
     end_date = resultado.fecha_fin_datos or config_final.get('end_date') or config_final.get('END_DATE')
-    intervalo = resultado.intervalo or config_final.get('intervalo') or config_final.get('INTERVAL') or '1d'
+    intervalo = resultado.intervalo or config_final.get('intervalo') or config_final.get('INTERVAL')
 
-    if not start_date or not end_date:
+    if not start_date or not end_date or not intervalo:
         return None
 
     config_final['start_date'] = start_date

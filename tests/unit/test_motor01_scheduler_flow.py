@@ -53,6 +53,8 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     scheduler._ejecutar_para_usuario('test-user')
     assert statuses[-1]['status'] == 'ok', statuses
     entry, = saved
+    assert not entry.get("grafico_html")
+    assert not entry.get("graph_snapshot_payload")
     state = entry['execution_state']
     assert state['execution_model'] == model
     assert state['native_stop_enabled'] is True

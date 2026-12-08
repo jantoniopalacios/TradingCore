@@ -169,7 +169,8 @@ def test_view_graph_missing_result_returns_404(client):
     assert response.status_code == 404
 
 
-def test_view_graph_uses_legacy_html_fallback(client, monkeypatch):
+@pytest.mark.parametrize('existing_title', [True, False])
+def test_view_graph_uses_legacy_html_fallback(client, monkeypatch, existing_title):
     from scenarios.BacktestWeb.database import db, ResultadoBacktest, Usuario
     import scenarios.BacktestWeb.routes.main_bp as main_bp
 
@@ -180,7 +181,9 @@ def test_view_graph_uses_legacy_html_fallback(client, monkeypatch):
         usuario_id=user.id,
         id_estrategia=1,
         symbol='AAPL',
-        grafico_html='<html><body><div>LEGACY_GRAPH</div></body></html>',
+        intervalo='1d',
+        grafico_html=('<html>' + ('<head><title>Old title</title></head>' if existing_title else '')
+                      + '<body><div>LEGACY_GRAPH</div></body></html>'),
     )
     db.session.add(resultado)
     db.session.commit()
@@ -195,6 +198,9 @@ def test_view_graph_uses_legacy_html_fallback(client, monkeypatch):
 
     assert response.status_code == 200
     assert 'LEGACY_GRAPH' in response.get_data(as_text=True)
+    assert '<title>AAPL | 1d | BASE | Tanda 1</title>' in response.get_data(as_text=True)
+    assert 'Old title' not in response.get_data(as_text=True)
+    assert '<title>AAPL' not in resultado.grafico_html
 
 
 def test_view_graph_returns_unavailable_message_when_no_graph(client, monkeypatch):
@@ -229,19 +235,106 @@ def test_render_native_backtest_html_returns_html_and_cleans_temp_file():
     from pathlib import Path
     from scenarios.BacktestWeb.routes.graph_render import _render_native_backtest_html
 
-    class FakeBacktestResult:
-        filename = None
+    import pandas as pd
+    from backtesting import Backtest, Strategy
 
-        def plot(self, filename, open_browser=False):
-            self.filename = filename
-            Path(filename).write_text('<html><body>NATIVE_GRAPH</body></html>', encoding='utf-8')
+    from trading_engine.core.execution_journal import ExecutionJournal
 
-    fake_bt_result = FakeBacktestResult()
+    class Probe(Strategy):
+        native_stop_enabled = True
 
-    html = _render_native_backtest_html(fake_bt_result, 123)
+        def buy(self, **kwargs):
+            return super().buy(size=10, **kwargs)
 
-    assert html == '<html><body>NATIVE_GRAPH</body></html>'
-    assert not Path(fake_bt_result.filename).exists()
+        def init(self):
+            self._execution_journal = ExecutionJournal()
+
+        def next(self):
+            event = {'Fecha': str(self.data.index[-1])}
+            if len(self.data) == 2:
+                self.my_stop_loss = 95.1234
+                self._execution_journal.request_entry(self, event)
+            if len(self.data) == 4 and self.trades:
+                self._execution_journal.record_stop_update(
+                    self, event, native_stop=100.1234, source='Swing')
+
+        def pending_signals(self):
+            return [{'Tipo': 'VENTA', 'Fecha': '2026-01-08 00:00:00',
+                     'Trade_Tag': 'TC-1', 'Descripcion': 'Prueba'}]
+
+    prices = [100, 101, 103, 105, 108, 110, 112, 114]
+    data = pd.DataFrame(dict(Open=prices, High=[p+2 for p in prices],
+                             Low=[p-2 for p in prices], Close=prices, Volume=1000),
+                        index=pd.date_range('2026-01-01', periods=8))
+    bt = Backtest(data, Probe, cash=10000, finalize_trades=False)
+    stats = bt.run()
+    native_plot = bt.plot
+    paths = []
+
+    def tracked_plot(**kwargs):
+        paths.append(kwargs['filename'])
+        return native_plot(**kwargs)
+
+    bt.plot = tracked_plot
+    html = _render_native_backtest_html(bt, 123)
+    assert 'Compra' in html
+    assert 'Posicion simulada abierta' in html
+    assert 'Posicion abierta (valoracion)' not in html
+    assert 'Senal pendiente VENTA' not in html
+    assert 'Equity' in html
+    assert 'Stop Loss' in html
+    assert 'Swing' in html
+    assert '100.1234' in html
+    assert 'Ejecucion simulada' not in html
+    assert len(stats['_trades']) == 0
+    assert stats['Equity Final [$]'] == 10110
+    assert paths and not Path(paths[0]).exists()
+
+
+@pytest.mark.parametrize('entry, exit_bar, expected', [
+    (2, None, [(2, 3.5, 95.1234), (3.5, 7, 100.1234)]),
+    (1, 5, [(1.5, 3.5, 95.1234), (3.5, 5, 100.1234)]),
+    (2, 2, [(2, 2, 95.1234)]),
+])
+def test_stop_segments_respect_native_protection_lifetime(entry, exit_bar, expected):
+    from types import SimpleNamespace
+    import pandas as pd
+    from scenarios.BacktestWeb.routes.graph_render import _stop_segments
+
+    def protection(bar, level, source):
+        return dict(active_from_bar=bar, level=level, source=source,
+                    event={'Fecha': '2026-01-01'})
+
+    journal = SimpleNamespace(protection_history={
+        'TC-1': [protection(2, 95.1234, 'TrailingBase'),
+                 protection(4, 100.1234, 'Swing'),
+                 protection(8, 110, 'BreakEven')],
+        'rejected': [protection(2, 90, 'TrailingBase')],
+    })
+    trade = SimpleNamespace(tag='TC-1', entry_bar=entry, exit_bar=exit_bar)
+    strategy = SimpleNamespace(_execution_journal=journal,
+                               trades=[trade] if exit_bar is None else [],
+                               closed_trades=[] if exit_bar is None else [trade])
+    segments = _stop_segments(strategy, pd.date_range('2026-01-01', periods=8))
+    horizontal = [r for r in segments if r['y0'] == r['y1']]
+    assert [(r['x0'], r['x1'], r['level']) for r in horizontal] == expected
+    assert all(r['tag'] == 'TC-1' for r in segments)
+    assert all(r['x0'] == r['x1'] or r['y0'] == r['y1'] for r in segments)
+    assert horizontal[0]['effective'] == '2026-01-03 00:00:00'
+
+
+def test_stop_segments_connect_all_consecutive_updates():
+    from types import SimpleNamespace
+    import pandas as pd
+    from scenarios.BacktestWeb.routes.graph_render import _stop_segments
+    events = [dict(active_from_bar=bar, level=level, source='Swing', event={})
+              for bar, level in [(2, 95), (4, 100), (6, 105), (7, 107)]]
+    strategy = SimpleNamespace(
+        _execution_journal=SimpleNamespace(protection_history={'TC-1': events}),
+        trades=[SimpleNamespace(tag='TC-1', entry_bar=2, exit_bar=None)], closed_trades=[])
+    segments = _stop_segments(strategy, pd.date_range('2026-01-01', periods=8))
+    assert [(r['x0'], r['y0'], r['y1']) for r in segments if r['y0'] != r['y1']] == [
+        (3.5, 95, 100), (5.5, 100, 105), (6.5, 105, 107)]
 
 
 def test_render_native_backtest_html_cleans_temp_file_when_plot_fails():
@@ -251,7 +344,7 @@ def test_render_native_backtest_html_cleans_temp_file_when_plot_fails():
     class FailingBacktestResult:
         filename = None
 
-        def plot(self, filename, open_browser=False):
+        def plot(self, filename, open_browser=False, **kwargs):
             self.filename = filename
             raise RuntimeError('plot failed')
 
@@ -263,7 +356,7 @@ def test_render_native_backtest_html_cleans_temp_file_when_plot_fails():
     assert not Path(fake_bt_result.filename).exists()
 
 
-def test_effective_graph_config_params_override_base_config():
+def test_effective_graph_config_uses_historical_params():
     from types import SimpleNamespace
     from scenarios.BacktestWeb.routes.config_helpers import _build_effective_graph_config
 
@@ -273,13 +366,7 @@ def test_effective_graph_config_params_override_base_config():
         fecha_fin_datos=None,
         intervalo=None,
     )
-    base_config = {
-        'start_date': '2024-01-01',
-        'end_date': '2024-01-31',
-        'intervalo': '1d',
-    }
-
-    config_final, start_date, end_date, intervalo = _build_effective_graph_config(resultado, base_config)
+    config_final, start_date, end_date, intervalo = _build_effective_graph_config(resultado)
 
     assert (start_date, end_date, intervalo) == ('2024-02-01', '2024-02-29', '1wk')
     assert config_final['start_date'] == config_final['START_DATE'] == start_date
@@ -297,13 +384,7 @@ def test_effective_graph_config_result_dates_have_priority():
         fecha_fin_datos='2024-03-31',
         intervalo='1h',
     )
-    base_config = {
-        'start_date': '2024-01-01',
-        'end_date': '2024-01-31',
-        'intervalo': '1d',
-    }
-
-    config_final, start_date, end_date, intervalo = _build_effective_graph_config(resultado, base_config)
+    config_final, start_date, end_date, intervalo = _build_effective_graph_config(resultado)
 
     assert (start_date, end_date, intervalo) == ('2024-03-01', '2024-03-31', '1h')
     assert config_final['start_date'] == config_final['START_DATE'] == start_date
@@ -311,7 +392,7 @@ def test_effective_graph_config_result_dates_have_priority():
     assert config_final['intervalo'] == config_final['INTERVAL'] == intervalo
 
 
-def test_effective_graph_config_invalid_params_json_uses_base_config():
+def test_effective_graph_config_invalid_params_json_returns_none():
     from types import SimpleNamespace
     from scenarios.BacktestWeb.routes.config_helpers import _build_effective_graph_config
 
@@ -321,18 +402,7 @@ def test_effective_graph_config_invalid_params_json_uses_base_config():
         fecha_fin_datos=None,
         intervalo=None,
     )
-    base_config = {
-        'start_date': '2024-01-01',
-        'end_date': '2024-01-31',
-        'intervalo': '1d',
-    }
-
-    config_final, start_date, end_date, intervalo = _build_effective_graph_config(resultado, base_config)
-
-    assert (start_date, end_date, intervalo) == ('2024-01-01', '2024-01-31', '1d')
-    assert config_final['start_date'] == config_final['START_DATE'] == start_date
-    assert config_final['end_date'] == config_final['END_DATE'] == end_date
-    assert config_final['intervalo'] == config_final['INTERVAL'] == intervalo
+    assert _build_effective_graph_config(resultado) is None
 
 
 def test_effective_graph_config_missing_date_returns_none():
@@ -346,7 +416,7 @@ def test_effective_graph_config_missing_date_returns_none():
         intervalo=None,
     )
 
-    assert _build_effective_graph_config(resultado, {'start_date': None}) is None
+    assert _build_effective_graph_config(resultado) is None
 
 
 def test_load_graph_market_data_returns_filtered_symbol():
@@ -412,7 +482,8 @@ def test_run_graph_backtest_returns_symbol_result():
 
     def fake_run_backtest(stocks_data_dict, system_cls, config_final, symbols, bar_count, logger):
         calls.append((stocks_data_dict, system_cls, config_final, symbols, bar_count, logger))
-        return None, None, {'AAPL': objeto_resultado}
+        import pandas as pd
+        return pd.DataFrame([{'Symbol': 'AAPL'}]), pd.DataFrame(), {'AAPL': objeto_resultado}
 
     stocks_dict = {'AAPL': 'df'}
     sys_cls = object()
@@ -423,7 +494,8 @@ def test_run_graph_backtest_returns_symbol_result():
         stocks_dict, sys_cls, cfg, 'AAPL', fake_run_backtest, logger_obj
     )
 
-    assert result is objeto_resultado
+    assert result[0] is objeto_resultado
+    assert result[1]['Symbol'] == 'AAPL'
     assert len(calls) == 1
     assert calls[0] == (stocks_dict, sys_cls, cfg, ['AAPL'], 20, logger_obj)
 
@@ -664,3 +736,86 @@ def test_build_config_params_sets_present_saveable_booleans_to_true():
     assert result["margen_seguridad_minimo"] == "True"
     assert result["volume_minimo"] == "True"
     assert result["stoploss_swing_enabled"] == "True"
+
+
+def test_historical_graph_strategy_configuration_is_isolated():
+    from scenarios.BacktestWeb.configuracion import configurar_clase_estrategia
+    from scenarios.BacktestWeb.estrategia_system import System
+
+    before = dict(vars(System))
+    first = type('HistoricalFirst', (System,), {})
+    second = type('HistoricalSecond', (System,), {})
+    configurar_clase_estrategia({'ema_slow_period': 175, 'ema_config_version': 3}, first)
+    configurar_clase_estrategia({'ema_slow_period': 75, 'ema_config_version': 3}, second)
+    assert first.ema_slow_period == 175
+    assert second.ema_slow_period == 75
+    assert first.ema_buy is not second.ema_buy
+    assert dict(vars(System)) == before
+
+
+def test_graph_comparison_detects_differences():
+    from types import SimpleNamespace
+    import pandas as pd
+    from scenarios.BacktestWeb.routes.graph_data import _graph_comparison
+    result = SimpleNamespace(return_pct=5., max_drawdown=-2., total_trades=0,
+                             sharpe_ratio=0., profit_factor=0., win_rate=0., trades=[])
+    metrics = {'Return [%]': 5., 'Max. Drawdown [%]': -2., 'Total Trades': 0,
+               'Sharpe Ratio': 0., 'Profit Factor': 0., 'Win Rate [%]': 0.}
+    state = {'equity_final': 10500.}
+    assert _graph_comparison(result, metrics, pd.DataFrame(), state, state) == []
+    metrics['Return [%]'] = 7.
+    assert any('Return [%]' in d for d in _graph_comparison(result, metrics, pd.DataFrame(), state, state))
+    assert any('estado final' in d for d in _graph_comparison(result, metrics, pd.DataFrame(), state, {}))
+
+
+@pytest.mark.parametrize('model', ['close_open', 'close_close'])
+def test_graph_comparison_accepts_only_missing_native_stop_metadata(model):
+    from types import SimpleNamespace
+    import pandas as pd
+    from scenarios.BacktestWeb.routes.graph_data import _graph_comparison
+    result = SimpleNamespace(return_pct=5., max_drawdown=-2., total_trades=0,
+                             sharpe_ratio=0., profit_factor=0., win_rate=0., trades=[])
+    metrics = {'Return [%]': 5., 'Max. Drawdown [%]': -2., 'Total Trades': 0,
+               'Sharpe Ratio': 0., 'Profit Factor': 0., 'Win Rate [%]': 0.}
+    old = dict(execution_model=model, execution_model_version='motor01_native_v1',
+               equity_final=10500., open_positions=[], pending_signals=[])
+    new = dict(old, native_stop_enabled=True)
+    assert _graph_comparison(result, metrics, pd.DataFrame(), new, old) == []
+    assert 'native_stop_enabled' not in old
+    for changed in (dict(old, native_stop_enabled=False), dict(old, equity_final=10000.),
+                    dict(old, execution_model_version='unknown'), dict(old, pending_signals=['VENTA'])):
+        assert _graph_comparison(result, metrics, pd.DataFrame(), new, changed)
+
+
+@pytest.mark.parametrize('model', ['close_open', 'close_close'])
+def test_graph_regeneration_accepts_native_stop_class_default(monkeypatch, model):
+    import json
+    from types import SimpleNamespace
+    import pandas as pd
+    import scenarios.BacktestWeb.routes.main_bp as main_bp
+
+    params = dict(execution_model=model, execution_model_version='motor01_native_v1',
+                  native_stop_enabled=False, cash=10000., commission=.002,
+                  stoploss_percentage_below_close=.1, ema_config_version=3,
+                  filtro_fundamental=False)
+    result = SimpleNamespace(id=84983, symbol='ZTS', intervalo='1d',
+                             fecha_inicio_datos='2023-01-01', fecha_fin_datos='2024-02-29',
+                             params_tecnicos=json.dumps(params))
+    market = {'ZTS': pd.DataFrame()}
+    bt = object()
+    monkeypatch.setattr(main_bp, '_load_graph_market_data', lambda *args: market)
+
+    def run_graph(data, strategy, config, symbol, runner, logger):
+        assert data is market
+        assert config['execution_model'] == model
+        assert config['native_stop_enabled'] is False
+        assert hasattr(strategy, 'native_stop_enabled')
+        return bt, {}, pd.DataFrame(), {}
+
+    monkeypatch.setattr(main_bp, '_run_graph_backtest', run_graph)
+    monkeypatch.setattr(main_bp, '_graph_comparison', lambda *args: [])
+    monkeypatch.setattr(main_bp, '_render_native_backtest_html', lambda *args: '<html>graph</html>')
+    html, notice = main_bp._regenerate_graph_html_on_demand(result, 'admin')
+    assert html == '<html>graph</html>'
+    assert 'recalculado' in notice
+    assert json.loads(result.params_tecnicos) == params

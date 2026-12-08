@@ -47,6 +47,7 @@ class ExecutionJournal:
         self.entry_signals = {}
         self.exit_signals = {}
         self.stop_updates = []
+        self.protection_history = {}  # Exact native levels, including initial protection.
         self.protection = {}  # Nivel exacto y contexto vigente por tag; no es contabilidad.
         self._counter = 0
         self._seen_entries = set()
@@ -77,6 +78,7 @@ class ExecutionJournal:
             # next() se ejecuta despues del broker. El nivel no es retroactivo.
             "active_from_bar": len(strategy.data),
         }
+        self.protection_history.setdefault(tag, []).append(dict(self.protection[tag]))
 
     def request_exit(self, strategy, event):
         tags = [trade.tag for trade in strategy.trades]

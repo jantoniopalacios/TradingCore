@@ -279,3 +279,16 @@ def test_motor01_native_stop_metadata_must_be_boolean(dbstore):
     with pytest.raises(ValueError, match='proteccion nativa'):
         module.save_backtest_run(**args, execution_state=state)
     assert session.commits == 0
+
+
+@pytest.mark.parametrize('graph_args', [
+    {'grafico_html': '<html>legacy</html>'},
+    {'graph_snapshot_payload': {'prices': [100, 101]}},
+    {'grafico_html': '<html>legacy</html>', 'graph_snapshot_payload': {'prices': [100]}},
+])
+def test_new_results_never_persist_graphs(dbstore, graph_args):
+    module, session = dbstore
+    module.save_backtest_run(**entry('AAPL'), **graph_args)
+    result, = [x for x in session.added if isinstance(x, FakeResult)]
+    assert result.grafico_html is None
+    assert session.commits == 1

@@ -281,7 +281,7 @@ class System(Strategy):
         if self.ema_slow_period:
             self.ema_slow_series = self.I(
                 ta.trend.ema_indicator, self.data.Close.s, 
-                int(self.ema_slow_period), name='EMA_Lenta'
+                int(self.ema_slow_period), name='EMA_Lenta', overlay=True
             )
             # Inicializamos las series de estados para el plot
             self.ema_slow_minimo_s = self.ema_slow_series.copy() * 0
@@ -292,7 +292,7 @@ class System(Strategy):
         if (self.ema_cruce_signal or int(getattr(self, "ema_config_version", 1)) in (2, 3)) and self.ema_fast_period:
             self.ema_fast_series = self.I(
                 ta.trend.ema_indicator, self.data.Close.s, 
-                int(self.ema_fast_period), name='EMA_Rapida'
+                int(self.ema_fast_period), name='EMA_Rapida', overlay=True
             )
 
         # --- 2. RSI ---

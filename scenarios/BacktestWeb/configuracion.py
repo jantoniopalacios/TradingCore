@@ -148,7 +148,8 @@ def cargar_y_asignar_configuracion(user_mode="admin"):
 
     return asignar_parametros_a_system(config_data, rutas)
 
-def asignar_parametros_a_system(config_data: dict, rutas: dict):
+def configurar_clase_estrategia(config_data: dict, System):
+    """Aplica los mismos parametros tipados sin consultar SQL ni crear rutas."""
     def get_param(key, default, type_func=str):
         value = config_data.get(key)
         if value is None or value == '': return default
@@ -305,6 +306,10 @@ def asignar_parametros_a_system(config_data: dict, rutas: dict):
     System.volume_minimo = get_param('volume_minimo', False, bool)
     System.volume_ascendente = get_param('volume_ascendente', False, bool)
 
+
+
+def asignar_parametros_a_system(config_data: dict, rutas: dict):
+    configurar_clase_estrategia(config_data, System)
     # ----------------------------------------------------------------------
     # --- GESTIÓN DE RUTAS Y RETORNO ---
     # ----------------------------------------------------------------------
