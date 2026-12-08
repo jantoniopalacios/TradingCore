@@ -86,6 +86,10 @@ def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None,
             # Estos valores proceden del motor, no del formulario del usuario.
             for key in ('execution_model', 'execution_model_version'):
                 serializable_config[key] = execution_state[key]
+            if 'native_stop_enabled' in execution_state:
+                if not isinstance(execution_state['native_stop_enabled'], bool):
+                    raise ValueError('Estado de proteccion nativa invalido')
+                serializable_config['native_stop_enabled'] = execution_state['native_stop_enabled']
             serializable_config['cash'] = execution_state['cash_initial']
             serializable_config['commission'] = execution_state['commission_rate']
             serializable_config[EXECUTION_STATE_KEY] = execution_state

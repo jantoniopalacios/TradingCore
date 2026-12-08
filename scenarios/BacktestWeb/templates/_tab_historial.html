@@ -223,6 +223,9 @@ function ejecutarLimpiezaDatos() {
                                         {{ "%.2f"|format(r.max_drawdown|float|abs) }}%
                                     </td>
                                     <td>
+                                        {% if r.total_trades == 0 %}
+                                        <span class="text-muted" title="Sin operaciones cerradas">N/D</span>
+                                        {% else %}
                                         <div class="d-flex align-items-center">
                                             {% set wr = r.win_rate if r.win_rate is not none else 0 %}
                                             <div class="progress me-2" style="height: 8px; width: 60px;">
@@ -231,6 +234,7 @@ function ejecutarLimpiezaDatos() {
                                             </div>
                                             <span class="fw-bold">{{ wr }}%</span>
                                         </div>
+                                        {% endif %}
                                     </td>
                                     <td class="text-center small text-muted">
                                         {{ r.ultima_operacion_fecha if r.ultima_operacion_fecha else '-' }}
@@ -335,7 +339,7 @@ function verConfiguracion(tandaId, regId) {
                 const k = key.toUpperCase();
                 let cat = "OTROS";
 
-                if (k.includes("CASH") || k.includes("FECHA") || k.includes("COMISION") || k.includes("STOP") || k.includes("TAKE")) cat = "GLOBAL & CAPITAL";
+                if (k === "EXECUTION_MODEL" || k === "EXECUTION_MODEL_VERSION" || k.includes("CASH") || k.includes("FECHA") || k.includes("COMISION") || k.includes("STOP") || k.includes("TAKE")) cat = "GLOBAL & CAPITAL";
                 else if (k.includes("EMA") || k.includes("SMA")) cat = "EMA ESTRATEGIA";
                 else if (k.includes("RSI")) cat = "RSI";
                 else if (k.includes("MACD")) cat = "MACD";

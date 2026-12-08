@@ -1,0 +1,67 @@
+"""Job real, configuracion real y motor real con fronteras externas sustituidas."""
+import importlib
+import json
+from contextlib import nullcontext
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+
+
+@pytest.mark.parametrize('model', ['close_open', 'close_close'])
+def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, model):
+    scheduler = importlib.import_module('scripts.scheduler.backtest_scheduler')
+    web = importlib.import_module('scenarios.BacktestWeb.Backtest')
+    config = importlib.import_module('scenarios.BacktestWeb.configuracion')
+    database = importlib.import_module('scenarios.BacktestWeb.database')
+
+    class IsolatedSystem(web.System):
+        pass
+
+    settings = dict(execution_model=model, enviar_mail=True,
+                    destinatario_email='test@example.invalid', intervalo='1d',
+                    start_date='2026-01-01', end_date='2026-03-01',
+                    cash=10000, commission=.002, stoploss_percentage_below_close=.05,
+                    posicion_inicial_diagnostico=True, ema_config_version=3,
+                    ema_fast_period=5, ema_slow_period=10,
+                    filtro_fundamental=False, historial_retencion_autorizada=False)
+    user = SimpleNamespace(id=1, config_actual=json.dumps(settings))
+    users = SimpleNamespace(query=SimpleNamespace(filter_by=lambda **kw:
+                            SimpleNamespace(first=lambda: user)))
+    symbols = SimpleNamespace(query=SimpleNamespace(filter_by=lambda **kw:
+                              SimpleNamespace(all=lambda: [SimpleNamespace(symbol='SYNTH', name='Synthetic')])))
+    monkeypatch.setattr(database, 'Usuario', users)
+    monkeypatch.setattr(scheduler, 'Usuario', users)
+    monkeypatch.setattr(web, 'Usuario', users)
+    monkeypatch.setattr(web, 'Simbolo', symbols)
+    monkeypatch.setattr(scheduler, 'app', SimpleNamespace(app_context=nullcontext))
+    monkeypatch.setattr(config, 'System', IsolatedSystem)
+    monkeypatch.setattr(web, 'System', IsolatedSystem)
+    monkeypatch.setattr(config, 'DATA_FILES_BASE_PATH', tmp_path / 'data')
+    monkeypatch.setattr(config, 'BACKTESTING_BASE_DIR', tmp_path)
+    monkeypatch.setattr(web, 'BACKTESTING_BASE_DIR', tmp_path)
+    monkeypatch.setattr(web, 'migrate_legacy_valuation_cache', lambda *a, **k: None)
+    monkeypatch.setattr(web, 'PREWARM_GRAPH_CACHE', False)
+    monkeypatch.setattr(web, 'RETENCION_AUTOMATICA_ACTIVA', False)
+    data = pd.DataFrame(dict(Symbol='SYNTH', Open=100., High=101., Low=99., Close=100., Volume=1000),
+                        index=pd.date_range('2026-01-01', periods=60))
+    monkeypatch.setattr(web, 'descargar_datos_YF', lambda *a, **k: data.copy())
+    saved, mails, statuses = [], [], []
+    monkeypatch.setattr(web, 'save_backtest_batch', lambda entries, **kw: saved.extend(entries) or [1])
+    monkeypatch.setattr(web, 'send_email', lambda subject, body, recipient, **kw: mails.append((subject, body, recipient)))
+    monkeypatch.setattr(scheduler, '_set_run_status', lambda username, **kw: statuses.append(kw))
+    scheduler._ejecutar_para_usuario('test-user')
+    assert statuses[-1]['status'] == 'ok', statuses
+    entry, = saved
+    state = entry['execution_state']
+    assert state['execution_model'] == model
+    assert state['native_stop_enabled'] is True
+    assert state['closed_trades'] == 0
+    position, = state['open_positions']
+    assert position['stop'] == 95
+    assert entry['trades_df']['Tipo'].tolist() == ['COMPRA']
+    subject, body, recipient = mails[0]
+    assert len(mails) == 1 and recipient == settings['destinatario_email']
+    assert 'simulada' in subject and model in body
+    assert 'Dentro | Stop vigente: 95' in body
+    assert 'Confirmar las operaciones y stops reales' in body

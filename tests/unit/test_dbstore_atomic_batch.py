@@ -184,7 +184,7 @@ def execution_state(model='close_open'):
         'execution_model': model, 'execution_model_version': 'motor01_native_v1',
         'as_of': '2026-01-06T00:00:00', 'last_close': 100.0,
         'equity_final': 9466.39, 'cash_initial': 10000.0,
-        'commission_rate': .002, 'closed_trades': 1,
+        'commission_rate': .002, 'closed_trades': 1, 'native_stop_enabled': True,
         'open_positions': [], 'pending_signals': [],
     }
 
@@ -194,7 +194,7 @@ def test_motor01_persists_confirmed_economics_and_effective_model(dbstore):
     import pandas as pd
     module, session = dbstore
     args = entry('AAPL')
-    args['config_dict'].update(execution_model='close_close', cash=50, commission=0,
+    args['config_dict'].update(execution_model='close_close', cash=50, commission=0, native_stop_enabled=False,
                                _execution_state={'untrusted': True})
     args['execution_state'] = execution_state()
     args['trades_df'] = pd.DataFrame([
@@ -211,6 +211,7 @@ def test_motor01_persists_confirmed_economics_and_effective_model(dbstore):
     result, buy, update, sell = session.added
     params = json.loads(result.params_tecnicos)
     assert params['execution_model'] == 'close_open'
+    assert params['native_stop_enabled'] is True
     assert params['_execution_state'] == args['execution_state']
     assert (result.cash_inicial, result.comision) == (10000, .002)
     assert buy.fecha == '2026-01-03'
@@ -258,3 +259,23 @@ def test_motor01_invalid_snapshot_rolls_back_batch(dbstore):
         module.save_backtest_batch([first, second])
     assert session.commits == 0
     assert session.added == []
+
+
+def test_motor01_legacy_snapshot_does_not_invent_effective_native_stop(dbstore):
+    import json
+    module, session = dbstore
+    args = entry('MSFT')
+    state = execution_state()
+    del state['native_stop_enabled']
+    module.save_backtest_run(**args, execution_state=state)
+    result, = session.added
+    assert 'native_stop_enabled' not in json.loads(result.params_tecnicos)
+
+
+def test_motor01_native_stop_metadata_must_be_boolean(dbstore):
+    module, session = dbstore
+    args = entry('MSFT')
+    state = dict(execution_state(), native_stop_enabled='false')
+    with pytest.raises(ValueError, match='proteccion nativa'):
+        module.save_backtest_run(**args, execution_state=state)
+    assert session.commits == 0

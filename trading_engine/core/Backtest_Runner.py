@@ -40,6 +40,7 @@ def _execution_snapshot(stats, strategy, positions, pending, cash, commission):
         "capital_scope": "per_symbol",
         "execution_model": stats["execution_model"],
         "execution_model_version": stats["execution_model_version"],
+        "native_stop_enabled": bool(getattr(strategy, "native_stop_enabled", False)),
         "as_of": strategy.data.index[-1].isoformat(),
         "last_close": float(strategy.data.Close[-1]),
         "equity_final": float(stats["Equity Final [$]"]),

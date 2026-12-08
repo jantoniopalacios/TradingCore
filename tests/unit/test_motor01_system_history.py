@@ -285,6 +285,7 @@ def test_multi_symbol_execution_snapshot_is_per_symbol_and_marked_to_market():
     assert state['scope'] == 'simulated' and state['capital_scope'] == 'per_symbol'
     assert state['as_of'] == '2026-01-04T00:00:00'
     assert state['execution_model'] == 'close_open'
+    assert state['native_stop_enabled'] is True
     assert state['closed_trades'] == 0
     assert state['equity_final'] == pytest.approx(9980.2)
     position, = state['open_positions']
