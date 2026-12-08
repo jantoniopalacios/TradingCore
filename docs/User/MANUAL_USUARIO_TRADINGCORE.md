@@ -441,6 +441,25 @@ Al interpretar un gráfico:
 4. compruebe si las salidas coinciden con señales técnicas o stops;
 5. compare el comportamiento visual con las métricas del backtest.
 
+En los resultados compatibles con el modelo de ejecución vigente, el gráfico
+se recalcula con la configuración guardada y los datos disponibles actualmente.
+La cabecera indica si coinciden las métricas, el diario y el estado final o si
+hay discrepancias. No constituye una instantánea original. Los resultados
+antiguos pueden mostrar un gráfico almacenado con una advertencia y paneles
+incompletos; para un análisis actualizado puede ejecutarse otro backtest.
+
+Equity aparece encima del precio incluso cuando no hay operaciones cerradas.
+Las EMA se superponen al precio y otros indicadores pueden tener paneles
+propios. Compra y Venta son propuestas resultantes de la simulación, no
+operaciones de una cartera real. Una compra sin venta posterior puede indicar
+una posición abierta. El Stop Loss se muestra escalonado durante la posición;
+el cursor permite consultar los motivos y la vigencia de sus actualizaciones.
+El precio de salida puede diferir del stop en un salto de cotización.
+Las señales pendientes no añaden marcadores de operaciones.
+La pestaña del navegador identifica símbolo, intervalo, estrategia y tanda.
+Consultar gráficos no modifica el historial; la retención autorizada de tandas
+continúa aplicándose al ejecutar nuevos backtests.
+
 Los gráficos son una herramienta de análisis complementaria; no sustituyen la revisión de resultados y operaciones.
 
 ---

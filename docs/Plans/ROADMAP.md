@@ -1,5 +1,18 @@
 # Hoja de ruta de TradingCore
 
+## Estado vigente - INC-GRAF-01 validado (08/12/2026)
+
+INC-GRAF-01 implementado, validado y consolidado en desarrollo: `264f1b5`. 600 pruebas superadas; validación ZTS 7/8/9 y nueva
+XLF 10, consulta sin cambios SQL acreditada por huellas SHA-256, nueva tanda
+sin HTML persistido. Gráfico nativo, Equity, EMA, Compra/Venta, stops y
+contraste histórico operativos. Límites: históricos anteriores a MOTOR-01,
+SLR.MC/SAB.MC no revalidados, rendimiento intradiario y validación fundamental
+específica pendientes. Ver handoff para evidencia y retención.
+
+**Siguiente bloque: FUND-01A.5 D.3.3**, verificador CSV de referencia de
+83647 filas; después D.4-D.7, E, F, G, H. DATOS-01 pendiente de priorización;
+CARTERA sigue como visión futura. Sin autorización de despliegue ni Scheduler.
+
 ## Estado vigente - MOTOR-01 e INC-GRAF-01 (08/12/2026)
 
 Prevalece sobre las propuestas históricas inferiores. MOTOR-01 consolidado

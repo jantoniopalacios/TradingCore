@@ -1,5 +1,46 @@
 # TradingCore - Handoff de continuidad
 
+## INC-GRAF-01 - cierre funcional en desarrollo (08/12/2026)
+
+Esta referencia prevalece sobre los próximos pasos históricos inferiores.
+ENVY: rama `feature/deduplicacion-tandas`, base `50589b4`; commit funcional `264f1b5`, 12 archivos consolidados. Sin push ni despliegue.
+Dos stashes preexistentes no intervenidos. Regresión final comunicada por ENVY:
+**600 passed, 14 warnings in 15.08s** (12 avisos de posiciones abiertas,
+dos de compra rechazada); 14 pruebas más que la referencia de 586.
+
+- Regeneración desde configuración histórica, clase de estrategia aislada,
+  contraste de métricas, diario y estado final; no escritura SQL al consultar.
+  Compatibilidad específica con el metadato native_stop_enabled ausente en
+  estados MOTOR-01 antiguos. No afirmar identidad de los datos originales.
+- Gráfico nativo Bokeh ampliado: Equity superior incluso sin trades cerrados,
+  EMA superpuestas, Compra/Venta simuladas, stop escalonado causal con motivo,
+  vigencia y separación por operación. Señales pendientes permanecen internas.
+  Título: símbolo | intervalo | estrategia | tanda.
+- Nuevas tandas sin HTML ni snapshots gráficos persistidos. Los gráficos
+  antiguos sin modelo acreditado se conservan con advertencia, sin migración.
+- Validación visual ZTS tandas 7/8/9 (IDs 84980/84981/84983), ambos modelos;
+  tanda 9: patrimonio 11601.44642, compra 61 a 163.39, stop 172.359,
+  sin venta. Coincidencia de cabeceras confirmada por el usuario.
+- PostgreSQL trading_db: antes y después de consultar gráficos, huellas
+  SHA-256 idénticas para 5671 resultados y 83745 registros de trades.
+- Nueva tanda XLF 10 (84984), semanal EMA+STOCH BE/SWING: retorno 56.72%,
+  DD -13.68%, equity 15671.525044, 3 compras, 2 ventas, 46 ACT_SL,
+  una posición abierta; grafico_html NULL. Indicadores y stop visibles.
+- Tras ejecutar XLF faltan 11 resultados y 316 registros previos; la interfaz
+  confirma retención automática autorizada de cinco tandas. Compatible con
+  retención existente; no se identificaron individualmente las filas borradas.
+  No atribuir la reducción a la consulta gráfica ni afirmar auditoría de borrado.
+
+Límites: no compatibilidad gráfica completa anterior a MOTOR-01; casos
+SLR.MC/SAB.MC no revalidados específicamente; rendimiento intradiario extenso
+ y reconstrucción fundamental real pendientes de validación específica.
+Scheduler real y correo no probados aquí; producción no intervenida.
+
+Siguiente paso: retomar FUND-01A.5
+D.3.3 (verificador CSV global de referencia de 83647 filas, no asumir que el
+SQL actual reproduce ese conjunto), D.4-D.7, E, F, G, H. DATOS-01 y CARTERA
+preservados. No activar Scheduler ni desplegar sin autorización.
+
 ## MOTOR-01 - cierre funcional y continuidad (08/12/2026)
 
 Esta sección es la referencia vigente y prevalece sobre estados, propuestas

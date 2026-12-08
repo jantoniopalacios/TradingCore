@@ -1,5 +1,32 @@
 # Arquitectura de TradingCore
 
+## Regeneración gráfica histórica - INC-GRAF-01 (08/12/2026)
+
+Implementado y consolidado en desarrollo: `264f1b5` (base `50589b4`).
+`routes/config_helpers.py` recupera configuración histórica; `configuracion.py`
+permite configurar una clase de estrategia independiente. `graph_data.py`
+reutiliza el runner y el cálculo fundamental sobre EPS local cuando procede,
+sin actualizar proveedores fundamentales ni persistir valoración nueva.
+`main_bp.py` contrasta métricas, diario y estado final, distingue recálculo
+coincidente, discrepancias y gráfico antiguo, y personaliza el título HTML.
+La ausencia histórica del metadato native_stop_enabled no invalida por sí sola
+un modelo MOTOR-01 acreditado; el runner determina su activación efectiva.
+
+`graph_render.py` conserva el GridPlot nativo, libera su documento Bokeh,
+incorpora capas y serializa con file_html. Eje por índice de vela, sin
+remuestreo en esta ruta; Equity adicional con rango compartido cuando no hay
+trades cerrados. EMA sobre precio; Compra y Venta representan ejecuciones
+simuladas, no órdenes reales. Señales pendientes quedan en el estado interno.
+El diario conserva nivel y vigencia de protecciones para dibujar tramos
+escalonados por tag, sin prolongarlos tras el cierre de la posición.
+No se altera la lógica económica ni se fuerza finalize_trades.
+
+Backtest y DBStore dejan de persistir nuevos HTML/snapshots gráficos; consultar
+historial no escribe resultados ni trades. Se conservan gráficos antiguos con
+advertencia si no se acredita el modelo. Retención autorizada al ejecutar
+nuevas tandas sigue independiente de la consulta. Sin garantía de identidad
+de datos históricos ni de rendimiento en series intradiarias extensas.
+
 ## Motor de ejecución vigente en desarrollo (08/12/2026)
 
 Referencia de código consolidado: `b3b6b34`, versión de modelo
