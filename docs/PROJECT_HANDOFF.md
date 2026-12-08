@@ -1437,3 +1437,90 @@ python -m pytest -q
 - Commit documental `525e6c3` confirmado el 02/12/2026; suite final comunicada: 425 passed in 10.37s.
 - Scheduler y otros cambios independientes quedan fuera de estos commits.
 - Sin push ni despliegue en TradingCorePro.
+
+---
+
+## DESPLIEGUE-01 - Cierre del despliegue en TradingCorePro - 08/12/2026
+
+### Estado de los entornos
+- ENVY: rama feature/deduplicacion-tandas, commit e6c0faf.
+- GitHub: origin/main actualizado de 9bca38b a e6c0faf.
+- TradingCorePro: rama main actualizada de ff6258c a e6c0faf.
+- Los tres entornos quedan sincronizados en la misma version funcional.
+- Push autorizado expresamente por el usuario.
+- Actualizacion mediante fast-forward de nueve commits en produccion.
+- 36 archivos modificados, 2989 inserciones y 349 eliminaciones.
+- Sin conflictos ni reinstalacion de dependencias.
+- Sin migraciones del esquema PostgreSQL.
+
+### Infraestructura de produccion
+- Repositorio: C:\TradingCore\app.
+- PostgreSQL: 127.0.0.1:5433, base de datos trading_db.
+- BacktestWeb: puerto 5000, acceso mediante Tailscale.
+- Arranque mediante tarea programada TradingCore_BacktestWeb.
+- TradingCore_BacktestScheduler permanece deshabilitada.
+- Conservados los lanzadores locales start_web_unattended.ps1
+  y start_scheduler_unattended.ps1.
+- Conservados el entorno virtual y las credenciales de produccion.
+- GitHub Actions revisado: publicacion de documentacion, sin
+  despliegue de la aplicacion.
+
+### Seguridad y recuperacion
+- Interrupcion temporal del acceso autorizada por el usuario.
+- BacktestWeb detenido antes del respaldo y actualizacion.
+- PostgreSQL permanecio operativo.
+- Referencia Git de recuperacion: deploy/envy-ff6258c.
+- Commit anterior de produccion: ff6258c.
+- Respaldo SQL previo al despliegue:
+  C:\TradingCore\backups\trading_db_pre_e6c0faf_20261208_234117.dump
+- Tamano del respaldo: 100922055 bytes.
+- pg_dump finalizado correctamente.
+- Verificacion completa de lectura mediante pg_restore:
+  codigo de salida 0.
+- No se ha realizado una restauracion de prueba.
+- No restaurar la copia sobre produccion sin revisar los datos
+  generados posteriormente y obtener autorizacion expresa.
+
+### Pruebas y validacion funcional
+- Suite completa de referencia en ENVY: 600 passed, 14 warnings.
+- Compatibilidad de campos SQL y valores NULL comprobada
+  directamente en PostgreSQL de produccion.
+- Git de produccion sincronizado con origin/main, sin cambios
+  pendientes en archivos versionados.
+- BacktestWeb reiniciado mediante su tarea programada.
+- Respuesta HTTP: 200 OK.
+- Nuevo backtest ejecutado en TradingCorePro tras el despliegue:
+  TEF.MC, intervalo 1d, estrategia EMA, tanda 38, resultado 88653.
+- EMA lenta 200 y EMA rapida 35.
+- Regeneracion grafica satisfactoria desde el historial SQL.
+- La aplicacion informa de concordancia de metricas, diario
+  de ejecucion y estado final.
+- Verificados visualmente equity, EMA, compras, ventas y
+  Stop Loss escalonado.
+- MOTOR-01 e INC-GRAF-01 operativos en produccion para el caso
+  funcional comprobado.
+- El usuario confirma que el resultado corresponde a un
+  backtest nuevo posterior al despliegue.
+
+### Limitaciones e incidencias pendientes
+- stop_web.bat presenta un error de ruta al intentar detener
+  PostgreSQL en TradingCorePro. Registrar como incidencia
+  independiente; corregir en ENVY antes de desplegar.
+- Utilizar las tareas programadas de produccion para gestionar
+  BacktestWeb. Evitar el lanzador generico de parada.
+- Scheduler deshabilitado y no validado en produccion.
+- No se ha realizado una auditoria exhaustiva de todos los
+  resultados historicos, usuarios o politicas de retencion.
+- No se ha ejecutado la suite completa en produccion.
+- Preservar los stashes existentes en ENVY.
+
+### Conclusion y siguiente paso
+- DESPLIEGUE-01: actualizacion tecnica y validacion funcional
+  satisfactorias.
+- TradingCorePro operativo con el commit e6c0faf.
+- No se requiere revertir el despliegue.
+- Retomar FUND-01A.5 en su conversacion correspondiente.
+- Mantener separados los desarrollos funcionales y los
+  despliegues de produccion.
+- GitHub queda establecido como repositorio central para
+  futuras actualizaciones controladas de TradingCorePro.
