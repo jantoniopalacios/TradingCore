@@ -242,10 +242,10 @@ def _build_signal_context(strategy_self: 'StrategySelf', trigger_indicators: dic
     return json.dumps(context, ensure_ascii=False)
 
 
-def _log_trade_action_sl_update(strategy_self: 'StrategySelf', old_sl: float, new_sl: float) -> None:
+def _log_trade_action_sl_update(strategy_self: 'StrategySelf', old_sl: float, new_sl: float, source: str) -> None:
     """
     Función auxiliar para registrar la actualización del Stop Loss dinámico (Trailing Stop) 
-    en la lista de operaciones de la estrategia (`strategy_self.trades_list`).
+    en el diario de contexto de la estrategia.
 
     Parameters
     ----------
@@ -260,27 +260,20 @@ def _log_trade_action_sl_update(strategy_self: 'StrategySelf', old_sl: float, ne
     -------
     None
     """
-    strategy_self.trades_list.append({
-        "Symbol": strategy_self.ticker, 
-        "Tipo": "ACT_SL", 
+    context = json.loads(_build_signal_context(
+        strategy_self, trigger_indicators={'stop_update': source},
+        precio_close=strategy_self.data.Close[-1], stop_loss=new_sl,
+    ))
+    context.update(stop_anterior=float(old_sl) if old_sl is not None else None,
+                   stop_loss=float(new_sl), stop_source=source)
+    strategy_self._execution_journal.record_stop_update(strategy_self, {
+        "Symbol": strategy_self.ticker,
         "Fecha": strategy_self.data.index[-1].strftime('%Y-%m-%d %H:%M:%S'),
-        # --- Datos de Trade CERRADO (Log de SL) ---
-        "Precio_Entrada": "N/A", 
-        "Stop_Loss_Inicial": round(old_sl, 2) if old_sl is not None else "N/A", # El SL anterior
-        "Precio_Salida": "N/A",
-        "Resultado": "N/A",
-        # --- Métricas Financieras (N/A) ---
-        "PnL_Absoluto": "N/A",
-        "Retorno_Pct": "N/A",
-        "Comision_Total": "N/A",
-        # --- Datos de Log Personalizado (N/A) ---
-        "Descripcion": "N/A", 
-        "Fecha de operacion": "N/A",
-        "Precio": "N/A", 
-        "Stop_loss": "N/A", 
-        # --- Datos de ACT_SL ---
-        "Nuevo_SL": round(new_sl, 2), # El nuevo SL
-    })
+        "Stop_Loss_Inicial": round(old_sl, 2) if old_sl is not None else "N/A",
+        "Descripcion": f"Actualizacion StopLoss ({source})",
+        "Nuevo_SL": round(new_sl, 2),
+        "Signal_Context": json.dumps(context, ensure_ascii=False),
+    }, native_stop=new_sl, source=source)
 
 
 # ----------------------------------------------------------------------
@@ -348,22 +341,15 @@ def _abrir_posicion_inicial_diagnostico(strategy_self):
     Se conserva Tipo=COMPRA para el historial y la etiqueta va en Descripcion.
     '''
     strategy_self._posicion_inicial_intentada = True
-    strategy_self.buy()
     strategy_self.max_price = strategy_self.data.Close[-1]
     strategy_self.my_stop_loss = strategy_self.max_price * (
         1 - strategy_self.stoploss_percentage_below_close
     )
-    strategy_self.trades_list.append({
+    strategy_self._execution_journal.request_entry(strategy_self, {
         "Symbol": strategy_self.ticker,
-        "Tipo": "COMPRA",
         "Descripcion": "POSICION_INICIAL (diagnostico; sin señales ni filtros de compra)",
         "Fecha": strategy_self.data.index[-1].strftime('%Y-%m-%d %H:%M:%S'),
-        "Precio_Entrada": round(strategy_self.data.Close[-1], 2),
         "Stop_Loss_Inicial": round(strategy_self.my_stop_loss, 2),
-        "Precio_Salida": "N/A",
-        "PnL_Absoluto": "N/A",
-        "Retorno_Pct": "N/A",
-        "Comision_Total": "N/A",
         "Signal_Context": _build_signal_context(
             strategy_self,
             trigger_indicators={"POSICION_INICIAL": "Sin señales ni filtros de compra"},
@@ -566,8 +552,6 @@ def check_buy_signal(strategy_self: 'StrategySelf') -> None:
             except Exception as e:
                 print(f"Error en debug compra: {e}")
         
-        strategy_self.buy()
-
         # Inicializa el precio máximo para el Trailing Stop Loss
         strategy_self.max_price = strategy_self.data.Close[-1]
         
@@ -589,18 +573,12 @@ def check_buy_signal(strategy_self: 'StrategySelf') -> None:
         # Compilar la descripción final
         descripcion_compra = " | ".join(log_parts) if log_parts else ""
         
-        # Registro en trades_list
-        strategy_self.trades_list.append({
-            "Symbol": strategy_self.ticker, 
-            "Tipo": "COMPRA", 
+        # Solicitud de compra: solo se conserva el contexto de la senal.
+        strategy_self._execution_journal.request_entry(strategy_self, {
+            "Symbol": strategy_self.ticker,
             "Descripcion": descripcion_compra,
             "Fecha": strategy_self.data.index[-1].strftime('%Y-%m-%d %H:%M:%S'),
-            "Precio_Entrada": round(strategy_self.data.Close[-1], 2), 
-            "Stop_Loss_Inicial": round(strategy_self.my_stop_loss, 2), 
-            "Precio_Salida": "N/A", 
-            "PnL_Absoluto": "N/A", 
-            "Retorno_Pct": "N/A", 
-            "Comision_Total": "N/A",
+            "Stop_Loss_Inicial": round(strategy_self.my_stop_loss, 2),
             "Signal_Context": _build_signal_context(
                 strategy_self,
                 trigger_indicators=technical_reasons,
@@ -728,36 +706,20 @@ def manage_existing_position(strategy_self: 'StrategySelf') -> None:
         # ----------------------------------------------------------------------
         
         if close_position:
-            strategy_self.position.close()
-            
-            # Obtener el objeto trade para el log
-            trade_obj = strategy_self.trades[-1] if strategy_self.trades else None
-            
-            # Reseteo de variables de la estrategia
-            strategy_self.max_price = 0
-            strategy_self.my_stop_loss = None
-            
-            # 🌟 REGISTRO DE VENTA TÉCNICA 🌟
-            strategy_self.trades_list.append({
-                "Symbol": strategy_self.ticker, 
-                "Tipo": "VENTA",
+            # La orden de cierre no es una ejecucion; el broker la confirma.
+            strategy_self._execution_journal.request_exit(strategy_self, {
+                "Symbol": strategy_self.ticker,
                 "Descripcion": descripcion_cierre,
                 "Fecha": strategy_self.data.index[-1].strftime('%Y-%m-%d %H:%M:%S'),
-                "Precio_Entrada": round(trade_obj.entry_price, 4) if trade_obj and trade_obj.entry_price is not None else "N/A",
-                "Stop_Loss_Inicial": round(final_stop_loss, 2) if final_stop_loss else "N/A", 
-                "Precio_Salida": round(trade_obj.exit_price, 4) if trade_obj and trade_obj.exit_price is not None else round(strategy_self.data.Close[-1], 4),
-                "PnL_Absoluto": round(trade_obj.pl, 2) if trade_obj and trade_obj.pl is not None else "N/A", 
-                "Retorno_Pct": round(trade_obj.pl_pct * 100, 2) if trade_obj and trade_obj.pl_pct is not None else "N/A", 
-                "Comision_Total": round(trade_obj._commissions, 2) if trade_obj and trade_obj._commissions is not None else "N/A",
+                "Stop_Loss_Inicial": round(final_stop_loss, 2) if final_stop_loss is not None else "N/A",
                 "Signal_Context": _build_signal_context(
                     strategy_self,
                     trigger_indicators={'cierre_tecnico': descripcion_cierre},
                     precio_close=strategy_self.data.Close[-1],
-                    stop_loss=None,
+                    stop_loss=final_stop_loss,
                 ),
             })
-            
-            return 
+            return
             
     # ----------------------------------------------------------------------
     # --- GESTIÓN DE STOP LOSS DINÁMICO (Trailing Stop) ---
@@ -841,43 +803,50 @@ def manage_existing_position(strategy_self: 'StrategySelf') -> None:
         except Exception:
             pass
 
-    # 3. Actualiza el SL solo si ha subido (Trailing)
+    # 3. Actualiza el SL solo si ha subido (Trailing).
+    # El broker ya ha comprobado el stop anterior contra la vela actual.
+    if getattr(strategy_self, 'native_stop_enabled', False):
+        if strategy_self.my_stop_loss is None or new_stop_loss > strategy_self.my_stop_loss:
+            old_stop_loss = strategy_self.my_stop_loss
+            if new_stop_loss >= strategy_self.data.Close[-1]:
+                # Un nuevo stop ya alcanzado al calcularlo no puede ejecutarse
+                # retroactivamente ni instalarse por encima del mercado. Se
+                # solicita una salida a mercado y se mantiene el stop anterior.
+                context = json.loads(_build_signal_context(
+                    strategy_self, trigger_indicators={'proteccion_cierre': stop_source},
+                    precio_close=strategy_self.data.Close[-1], stop_loss=old_stop_loss,
+                ))
+                context['stop_propuesto'] = float(new_stop_loss)
+                context['stop_source'] = stop_source
+                strategy_self._execution_journal.request_exit(strategy_self, {
+                    "Symbol": strategy_self.ticker,
+                    "Descripcion": f"Proteccion calculada al cierre ({stop_source})",
+                    "Fecha": strategy_self.data.index[-1].strftime('%Y-%m-%d %H:%M:%S'),
+                    "Stop_Loss_Inicial": round(old_stop_loss, 2) if old_stop_loss is not None else "N/A",
+                    "Signal_Context": json.dumps(context, ensure_ascii=False),
+                })
+                return
+            _log_trade_action_sl_update(strategy_self, old_stop_loss, new_stop_loss, stop_source)
+            strategy_self.my_stop_loss = new_stop_loss
+        return  # No usar Close para simular una ejecucion de un stop nativo.
+
+    # Compatibilidad de los usos directos antiguos de System sin stop nativo.
     if strategy_self.my_stop_loss is None or new_stop_loss > strategy_self.my_stop_loss:
-        old_stop_loss = strategy_self.my_stop_loss
         strategy_self.my_stop_loss = new_stop_loss
-        
-        # Registrar la actualización del SL (comentada para evitar logs excesivos)
-        # _log_trade_action_sl_update(strategy_self, old_stop_loss, new_stop_loss)
 
-    # 4. Cierre por Stop Loss
+    # 4. Cierre por Stop Loss (regla Close heredada).
     if strategy_self.my_stop_loss is not None and strategy_self.data.Close[-1] < strategy_self.my_stop_loss:
-        
-        strategy_self.position.close()
-        
-
-        trade_obj = strategy_self.trades[-1] if strategy_self.trades else None
-        
-        # Reseteo de variables de la estrategia
-        strategy_self.max_price = 0
-        strategy_self.my_stop_loss = None
-        
-        # 🌟 REGISTRO DE VENTA POR STOP LOSS 🌟
-        strategy_self.trades_list.append({
-            "Symbol": strategy_self.ticker, 
-            "Tipo": "VENTA",
-            "Descripcion": f"StopLoss ({stop_source})", 
+        stop_used = strategy_self.my_stop_loss
+        strategy_self._execution_journal.request_exit(strategy_self, {
+            "Symbol": strategy_self.ticker,
+            "Descripcion": f"StopLoss ({stop_source})",
             "Fecha": strategy_self.data.index[-1].strftime('%Y-%m-%d %H:%M:%S'),
-            "Precio_Entrada": round(trade_obj.entry_price, 4) if trade_obj and trade_obj.entry_price is not None else "N/A",
-            "Stop_Loss_Inicial": round(final_stop_loss, 2) if final_stop_loss else "N/A", 
-            "Precio_Salida": round(trade_obj.exit_price, 4) if trade_obj and trade_obj.exit_price is not None else round(strategy_self.data.Close[-1], 4),
-            "PnL_Absoluto": round(trade_obj.pl, 2) if trade_obj and trade_obj.pl is not None else "N/A", 
-            "Retorno_Pct": round(trade_obj.pl_pct * 100, 2) if trade_obj and trade_obj.pl_pct is not None else "N/A", 
-            "Comision_Total": round(trade_obj._commissions, 2) if trade_obj and trade_obj._commissions is not None else "N/A",
+            "Stop_Loss_Inicial": round(stop_used, 2),
             "Signal_Context": _build_signal_context(
                 strategy_self,
                 trigger_indicators={'stop_loss': stop_source},
                 precio_close=strategy_self.data.Close[-1],
-                stop_loss=final_stop_loss,
+                stop_loss=stop_used,
             ),
         })
     else:

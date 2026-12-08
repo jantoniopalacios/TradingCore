@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 
 from trading_engine.core import Logica_Trading
+from trading_engine.core.execution_journal import ExecutionJournal
 
 
 class FakePosition:
@@ -30,7 +31,7 @@ def _base_strategy(*, position_active=False):
             index=pd.DatetimeIndex(["2026-01-01"]),
         ),
         trades=[],
-        trades_list=[],
+        _execution_journal=ExecutionJournal(),
         max_price=100.0,
         my_stop_loss=90.0,
         stoploss_percentage_below_close=0.10,
@@ -78,10 +79,13 @@ def _base_strategy(*, position_active=False):
     )
     strategy.buy_calls = 0
 
-    def buy():
+    def buy(**kwargs):
         strategy.buy_calls += 1
 
     strategy.buy = buy
+    if position_active:
+        strategy.trades = [SimpleNamespace(tag="TC-1", entry_price=100.0)]
+        strategy._execution_journal.entry_signals["TC-1"] = {"Symbol": "TEST"}
     return strategy
 
 
@@ -281,8 +285,9 @@ def test_combined_sell_signals_use_or_and_close_on_macd(monkeypatch):
     Logica_Trading.manage_existing_position(strategy)
 
     assert strategy.position.close_calls == 1
-    assert strategy.trades_list[-1]["Tipo"] == "VENTA"
-    assert strategy.trades_list[-1]["Descripcion"] == "MACD test sell"
+    event = strategy._execution_journal.exit_signals["TC-1"]
+    assert event["Descripcion"] == "MACD test sell"
+    assert "PnL_Absoluto" not in event
 # ---------------------------------------------------------------------------
 # Stop management regression tests
 # ---------------------------------------------------------------------------

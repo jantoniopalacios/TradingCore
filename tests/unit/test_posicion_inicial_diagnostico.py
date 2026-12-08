@@ -6,6 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from trading_engine.core.execution_journal import ExecutionJournal
+
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'trading_engine/core/Logica_Trading.py'
@@ -27,11 +29,11 @@ def _strategy(enabled=True):
     state = SimpleNamespace(
         position=False, posicion_inicial_diagnostico=enabled,
         _posicion_inicial_intentada=False,
-        buy=lambda: calls.append('buy'),
+        buy=lambda **kwargs: calls.append('buy'),
         ticker='SAN.MC',
         data=SimpleNamespace(Close=[100.0], index=[dt.datetime(2026, 11, 23)]),
         stoploss_percentage_below_close=0.1,
-        trades_list=[],
+        _execution_journal=ExecutionJournal(),
     )
     return state, calls
 
@@ -43,9 +45,10 @@ def test_entrada_diagnostica_no_usa_filtros_y_se_identifica():
     assert calls == ['buy']
     assert s._posicion_inicial_intentada is True
     assert s.my_stop_loss == pytest.approx(90.0)
-    assert len(s.trades_list) == 1
-    assert s.trades_list[0]['Tipo'] == 'COMPRA'
-    assert 'POSICION_INICIAL' in s.trades_list[0]['Descripcion']
+    assert len(s._execution_journal.entry_signals) == 1
+    event = s._execution_journal.entry_signals['TC-1']
+    assert 'POSICION_INICIAL' in event['Descripcion']
+    assert 'Precio_Entrada' not in event
 
 
 def test_entrada_inicial_no_se_repite_despues_de_cerrar():

@@ -5,6 +5,7 @@ from backtesting import Backtest
 from backtesting import Strategy
 from typing import Type, List, Dict, Any, Tuple
 import logging
+import math
 
 # Se importa Logica_Trading para asegurar que se carga antes de la ejecución
 from trading_engine.core import Logica_Trading 
@@ -12,7 +13,24 @@ from trading_engine.core.constants import COLUMNAS_HISTORICO # Reutilizamos la c
 from trading_engine.core.constants import REQUIRED_COLS # Si tienes esta constante, asegúrate de que esté en constants.py
 
 logger = logging.getLogger("Backtest_Runner")
-StrategySelf = Type[Strategy] 
+StrategySelf = Type[Strategy]
+EXECUTION_MODEL_DEFAULT = "close_open"
+EXECUTION_MODEL_VERSION = "motor01_native_v1"
+
+
+def _execution_model(value):
+    if value not in ("close_open", "close_close"):
+        raise ValueError(f"Modelo de ejecucion no valido: {value!r}")
+    return value
+
+
+def _open_positions(strategy):
+    return [
+        {"tag": trade.tag, "entry_price": float(trade.entry_price),
+         "entry_time": trade.entry_time.isoformat(), "size": int(trade.size),
+         "stop": float(trade.sl) if trade.sl is not None else None}
+        for trade in strategy.trades
+    ]
 
 
 def _safe_float(value, default: float = 0.0) -> float:
@@ -42,13 +60,24 @@ def run_backtest_for_symbol(
     cash: float,
     commission: float,
     stoploss_percentage: float,
-    logger: logging.Logger
+    logger: logging.Logger,
+    *, execution_model: str = EXECUTION_MODEL_DEFAULT,
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]], Backtest]:
     """
     Ejecuta un backtest para un único símbolo.
     
     Retorna: (Estadísticas, Log de Trades, Objeto Backtest)
     """
+
+    execution_model = _execution_model(execution_model)
+    native_stops = hasattr(strategy_class, "native_stop_enabled")
+    if native_stops:
+        try:
+            stoploss_percentage = float(stoploss_percentage)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("El stop base nativo requiere una fraccion numerica") from exc
+        if not math.isfinite(stoploss_percentage) or not 0 < stoploss_percentage < 1:
+            raise ValueError("El stop base nativo requiere 0 < stoploss_percentage_below_close < 1")
 
     # --- Configurar variables de control por símbolo (inyección en la clase) ---
     strategy_class.ticker = symbol 
@@ -63,17 +92,26 @@ def run_backtest_for_symbol(
         strategy_class, 
         cash=cash,
         commission=commission,
-        trade_on_close=True,
-        finalize_trades=True
+        trade_on_close=(execution_model == "close_close"),
+        # No reprocesar la ultima vela ni convertir posiciones en ventas ficticias.
+        finalize_trades=False,
     )
 
-    stats = bt.run()
+    stats = bt.run(native_stop_enabled=True) if native_stops else bt.run()
     
     # Recolección de Resultados (Stats)
     stats_dict = stats.copy()
+    stats_dict["execution_model"] = execution_model
+    stats_dict["execution_model_version"] = EXECUTION_MODEL_VERSION
+    stats_dict["Open Trades"] = len(stats._strategy.trades)
     
-    # Recolección de Trades
-    trades_log = stats._strategy.trades_list
+    # System proyecta el historial desde las operaciones nativas confirmadas.
+    # Se conserva la interfaz para otras estrategias que aun no usan el diario.
+    strategy = stats._strategy
+    if hasattr(strategy, 'build_trade_history'):
+        trades_log = strategy.build_trade_history(stats['_trades'], exclude_finalization=False)
+    else:
+        trades_log = strategy.trades_list
     
     # 🔧 ORDENAR TRADES POR FECHA (Fix para problema de ordenamiento temporal)
     if trades_log and len(trades_log) > 0:
@@ -104,6 +142,8 @@ def run_multi_symbol_backtest(
     
     resultados_finales = []
     all_trades = []
+    pending_signals = {}
+    open_positions = {}
     symbol_diagnostics = []
     # Almacena los objetos Backtest (bt) por símbolo
     backtest_objects = {} 
@@ -112,6 +152,7 @@ def run_multi_symbol_backtest(
     cash = _safe_float(params_generales.get('cash', 10000), 10000.0)
     commission = _safe_float(params_generales.get('commission', 0.0), 0.0)
     stoploss_percentage = _safe_float(params_generales.get('stoploss_percentage_below_close', 0.0), 0.0)
+    execution_model = _execution_model(params_generales.get('execution_model', EXECUTION_MODEL_DEFAULT))
     
     # Definición de columnas requeridas (usando la constante de core)
     # NOTA: Asegúrate de que REQUIRED_COLS esté definido en trading_engine.core.constants
@@ -165,7 +206,8 @@ def run_multi_symbol_backtest(
                 cash,
                 commission,
                 stoploss_percentage,
-                logger
+                logger,
+                execution_model=execution_model,
             )
         except Exception as e:
             logger.exception(f"Error CRÍTICO durante la ejecución del backtest para {symbol}")
@@ -179,7 +221,10 @@ def run_multi_symbol_backtest(
             continue
 
         # 3. Recolección de resultados
-        all_trades.extend(trades_log) 
+        all_trades.extend(trades_log)
+        strategy = stats_dict["_strategy"]
+        pending_signals[symbol] = getattr(strategy, "pending_signals", [])
+        open_positions[symbol] = _open_positions(strategy)
         backtest_objects[symbol] = bt_obj
         symbol_diagnostics.append({
             "symbol": symbol,
@@ -207,12 +252,16 @@ def run_multi_symbol_backtest(
     
     # 🔧 ORDENAR TRADES POR FECHA (Fix para problema multi-símbolo temporal)
     if not trades_df.empty and 'Fecha' in trades_df.columns:
-        trades_df = trades_df.sort_values('Fecha').reset_index(drop=True)
+        trades_df = trades_df.sort_values('Fecha', kind='stable').reset_index(drop=True)
     elif not trades_df.empty and 'Entry Time' in trades_df.columns:
         trades_df = trades_df.sort_values('Entry Time').reset_index(drop=True)
 
     processed_count = len([d for d in symbol_diagnostics if d.get('status') == 'processed'])
     skipped_count = len(symbol_diagnostics) - processed_count
+    resultados_df.attrs['pending_signals'] = pending_signals
+    resultados_df.attrs['open_positions'] = open_positions
+    resultados_df.attrs['execution_model'] = execution_model
+    resultados_df.attrs['execution_model_version'] = EXECUTION_MODEL_VERSION
     resultados_df.attrs['symbol_diagnostics'] = symbol_diagnostics
     resultados_df.attrs['processed_symbols_count'] = processed_count
     resultados_df.attrs['skipped_symbols_count'] = skipped_count

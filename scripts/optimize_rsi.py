@@ -189,7 +189,9 @@ def run_optimize(
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s | %(message)s")
 
     print("=" * 96)
-    print("OPTIMIZE RSI (backtesting.Backtest.optimize)")
+    print("OPTIMIZE RSI (Close/Open, native stop, no artificial liquidation)")
+    if not 0 < stop < 1:
+        raise ValueError("El stop base nativo requiere 0 < stop < 1")
     print(f"Fixed baseline: EMA{ema_slow} ascendente + stop={stop:.0%} + breakeven={breakeven:.0%}")
     print(f"Mode={mode} | Maximize='{maximize}' | Interval={interval} | Range={start} -> {end}")
     if export_csv:
@@ -229,10 +231,12 @@ def run_optimize(
             System,
             cash=10000,
             commission=0.0,
-            trade_on_close=True,
-            finalize_trades=True,
+            trade_on_close=False,
+            finalize_trades=False,
         )
 
+        # La optimizacion usa el mismo contrato que el runner operativo.
+        params["native_stop_enabled"] = [True]
         best_stats, heatmap = bt.optimize(
             maximize=maximize,
             return_heatmap=True,

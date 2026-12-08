@@ -70,6 +70,8 @@ def format_position_state(raw_value):
         return 'Dentro'
     if value in {'venta', 'sell'} or 'venta' in value or 'sell' in value:
         return 'Fuera'
+    if value == 'act_sl':
+        return 'Dentro (stop actualizado)'
     if value in {'', '-', 'none', 'nan'}:
         return '-'
     return str(raw_value)
@@ -380,6 +382,11 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
             stocks_data_dict, System, config_final, simbolos_a_procesar, 20, logger
         )
         symbol_diagnostics = resultados_df.attrs.get('symbol_diagnostics', []) if resultados_df is not None else []
+        # Guardar el modelo efectivo junto con los parametros de la tanda.
+        if resultados_df is not None:
+            for key in ('execution_model', 'execution_model_version'):
+                if key in resultados_df.attrs:
+                    config_final[key] = resultados_df.attrs[key]
         diagnostics_summary = summarize_symbol_diagnostics(symbol_diagnostics)
         if diagnostics_summary['skipped_count']:
             logger.warning(
@@ -506,6 +513,8 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
                 # Construir tabla de estado SOLO para activos procesados
                 activos_procesados = resultados_df['Symbol'].tolist() if resultados_df is not None else []
                 estados = []
+                pending_by_symbol = resultados_df.attrs.get('pending_signals', {})
+                open_by_symbol = resultados_df.attrs.get('open_positions', {})
                 for symbol in activos_procesados:
                     trades_symbol = trades_df[trades_df['Symbol'] == symbol] if not trades_df.empty else None
                     estado = 'Sin cambios'
@@ -516,7 +525,7 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
                             last_trade = trades_symbol.sort_values('Exit Time').iloc[-1]
                             fecha_op = str(last_trade['Exit Time'])
                         elif 'Fecha' in trades_symbol.columns:
-                            last_trade = trades_symbol.sort_values('Fecha').iloc[-1]
+                            last_trade = trades_symbol.sort_values('Fecha', kind='stable').iloc[-1]
                             fecha_op = str(last_trade['Fecha'])
                         elif 'Entry Time' in trades_symbol.columns:
                             last_trade = trades_symbol.sort_values('Entry Time').iloc[-1]
@@ -533,6 +542,20 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
                             estado = format_position_state(last_trade['Operacion'])
                         else:
                             estado = 'Cambio'
+                    # La posicion simulada y su stop son independientes del ultimo evento.
+                    if symbol in open_by_symbol:
+                        positions = open_by_symbol[symbol]
+                        estado = 'Dentro' if positions else 'Fuera'
+                        stops = [f"{p['stop']:.6g}" for p in positions if p['stop'] is not None]
+                        if stops:
+                            estado += ' | Stop vigente: ' + ', '.join(stops)
+                    # No confundir la ultima senal con una operacion ejecutada.
+                    pending = pending_by_symbol.get(symbol, [])
+                    if pending:
+                        last_signal = pending[-1]
+                        tipo = last_signal['Tipo'].lower()
+                        estado = f'{estado} | senal de {tipo} pendiente'
+                        fecha_op = last_signal['Fecha']
                     estados.append((symbol, estado, fecha_op))
                 # Ordenar por fecha_op descendente (más reciente primero)
                 def parse_fecha(fecha):
@@ -543,8 +566,8 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
                 estados.sort(key=lambda x: parse_fecha(x[2]), reverse=True)
 
                 now_str = datetime.now().strftime('%Y-%m-%d %H:%M')
-                subject = f"Estado cartera {usuario_nombre} {now_str}"
-                header = f"{now_str} - Estado cartera {usuario_nombre}\n"
+                subject = f"Estado cartera simulada {usuario_nombre} {now_str}"
+                header = f"{now_str} - Estado cartera simulada {usuario_nombre}\nConfirmar las operaciones y stops reales en el broker.\n"
                 # Formato de tabla de texto plano
                 col1, col2, col3 = 'Activo', 'Estado', 'Fecha Último Cambio'
                 ancho1 = max(len(col1), max((len(str(s)) for s,_,_ in estados), default=6))

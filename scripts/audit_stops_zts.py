@@ -7,8 +7,8 @@ What this script does:
 - Uses the existing strategy/motor classes as-is.
 - Audits each closed trade under TrailingBase with deterministic checks:
   1) stop is monotonic non-decreasing during the trade
-  2) exit bar is the first bar where Close < trailing_stop
-  3) recorded exit date matches expected date from OHLC replay
+  2) exit bar is the first protected bar where Low <= the previously active stop
+  3) recorded exit date and approximate fill match independent OHLC replay
 
 Default scenario mirrors your baseline:
 - EMA slow period enabled for B&H context (200)
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -127,13 +128,14 @@ def _audit_trade(
 ) -> List[AuditFinding]:
     findings: List[AuditFinding] = []
 
+    signal_ts = pd.to_datetime(buy_row.get("Fecha_Senal"), errors="coerce")
     buy_ts = pd.to_datetime(buy_row["Fecha"], errors="coerce")
     sell_ts = pd.to_datetime(sell_row["Fecha"], errors="coerce")
-    if pd.isna(buy_ts) or pd.isna(sell_ts):
+    if pd.isna(signal_ts) or pd.isna(buy_ts) or pd.isna(sell_ts):
         findings.append(AuditFinding(stop_value, trade_number, "error", "invalid trade dates"))
         return findings
 
-    if buy_ts not in data.index or sell_ts not in data.index:
+    if signal_ts not in data.index or buy_ts not in data.index or sell_ts not in data.index:
         findings.append(AuditFinding(stop_value, trade_number, "error", "trade date not present in OHLCV index"))
         return findings
 
@@ -142,40 +144,26 @@ def _audit_trade(
         findings.append(AuditFinding(stop_value, trade_number, "error", "empty OHLCV window for trade"))
         return findings
 
-    # Mirror production logic exactly for TrailingBase (Close/Close mode):
-    # - At BUY: max_price starts at buy close; initial stop uses that close.
-    # - During open position: max_price updates with each bar close.
-    # - Stop only ratchets up, never down.
-    # - Exit condition is close < my_stop_loss.
-    buy_close = float(window.iloc[0]["Close"])
-    max_price = buy_close
+    # Independent replay of TrailingBase (Close/Open): the initial level is
+    # computed at signal close, then active during the opening/entry bar.
+    next_bars = data.index[data.index > signal_ts]
+    if len(next_bars) == 0 or next_bars[0] != buy_ts:
+        findings.append(AuditFinding(stop_value, trade_number, "error", "entry is not the next bar after the signal"))
+        return findings
+
+    max_price = float(data.loc[signal_ts, "Close"])
     my_stop_loss = max_price * (1 - trailing_pct)
-    prev_stop = my_stop_loss
     expected_exit = None
+    expected_price = None
 
-    for ts, row in window.iloc[1:].iterrows():
-        close = float(row["Close"])
-        max_price = max(max_price, close)
-        new_stop_loss = max_price * (1 - trailing_pct)
-
-        if new_stop_loss > my_stop_loss:
-            my_stop_loss = new_stop_loss
-
-        if my_stop_loss + 1e-12 < prev_stop:
-            findings.append(
-                AuditFinding(
-                    stop_value,
-                    trade_number,
-                    "error",
-                    f"non-monotonic stop at {ts}: {my_stop_loss:.6f} < {prev_stop:.6f}",
-                )
-            )
-            break
-        prev_stop = my_stop_loss
-
-        if close < my_stop_loss:
+    for ts, row in window.iterrows():
+        # Never apply the new closing level to the minimum of the same bar.
+        if float(row["Low"]) <= my_stop_loss:
             expected_exit = ts
+            expected_price = min(float(row["Open"]), my_stop_loss)
             break
+        max_price = max(max_price, float(row["Close"]))
+        my_stop_loss = max(my_stop_loss, max_price * (1 - trailing_pct))
 
     if expected_exit is None:
         findings.append(AuditFinding(stop_value, trade_number, "error", "no stop trigger found but trade was closed by stop"))
@@ -190,6 +178,9 @@ def _audit_trade(
                 f"exit mismatch: expected {expected_exit.date()} but got {sell_ts.date()}",
             )
         )
+
+    if not math.isclose(float(sell_row["Precio_Salida"]), expected_price, rel_tol=1e-9, abs_tol=1e-8):
+        findings.append(AuditFinding(stop_value, trade_number, "error", f"stop fill mismatch: expected {expected_price}, got {sell_row['Precio_Salida']}"))
 
     return findings
 
@@ -229,7 +220,7 @@ def run_audit(symbol: str, interval: str, start: str, end: str, ema_slow_period:
 
         pairs = _pair_trades(trades_df)
         print(
-            f"stop={stop_value:.2f} -> trades={len(trades_df)} pairs={len(pairs)} stop_sales={len(stop_sales)} return={float(stats.get('Return [%]', 0.0)):.2f}%"
+            f"stop={stop_value:.2f} -> trades={int(stats.get('# Trades', 0))} events={len(trades_df)} pairs={len(pairs)} stop_sales={len(stop_sales)} return={float(stats.get('Return [%]', 0.0)):.2f}%"
         )
 
         for idx, (buy_row, sell_row) in enumerate(pairs, start=1):

@@ -907,16 +907,17 @@
             
             trades.forEach(t => {
                 const pnlClass = (t.retorno ?? 0) >= 0 ? 'text-success' : 'text-danger';
-                const badgeClass = t.tipo === 'COMPRA' ? 'bg-success' : 'bg-danger';
+                const isStopUpdate = t.tipo === 'ACT_SL';
+                const badgeClass = isStopUpdate ? 'bg-secondary' : (t.tipo === 'COMPRA' ? 'bg-success' : 'bg-danger');
                 html += `
                     <tr>
                         <td><span class="badge ${badgeClass}">${escapeHtml(t.tipo)}</span></td>
                         <td class="small text">${escapeHtml(t.descripcion || '-')}</td> 
                         <td>${escapeHtml(t.fecha)}</td>
-                        <td>${fmtNumber(t.entrada)}</td>
-                        <td>${fmtNumber(t.salida)}</td>
-                        <td class="${pnlClass}">${fmtNumber(t.pnl)}</td>
-                        <td class="${pnlClass}">${fmtNumber(t.retorno, 2, '%')}</td>
+                        <td>${isStopUpdate ? '-' : fmtNumber(t.entrada)}</td>
+                        <td>${isStopUpdate ? '-' : fmtNumber(t.salida)}</td>
+                        <td class="${pnlClass}">${isStopUpdate ? '-' : fmtNumber(t.pnl)}</td>
+                        <td class="${pnlClass}">${isStopUpdate ? '-' : fmtNumber(t.retorno, 2, '%')}</td>
                         <td>${renderSignalContext(t)}</td>
                     </tr>`;
             });

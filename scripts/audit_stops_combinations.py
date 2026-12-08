@@ -178,7 +178,7 @@ def _run_scenario(
 
     return ScenarioResult(
         name=scenario_name,
-        trades=len(trades_df),
+        trades=int(stats.get("# Trades", 0)),
         stop_sales=len(sales),
         ret_pct=float(stats.get("Return [%]", 0.0)),
         source_counts=source_counts,

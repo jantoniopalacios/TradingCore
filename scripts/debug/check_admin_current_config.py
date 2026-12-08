@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import argparse
 import sys
+import logging
 from pathlib import Path
 
 import pandas as pd
-from backtesting import Backtest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
@@ -16,6 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from scenarios.BacktestWeb.app import create_app
 from scenarios.BacktestWeb.configuracion import cargar_y_asignar_configuracion, System
+from trading_engine.core.Backtest_Runner import run_backtest_for_symbol
 
 
 def _load_ohlcv(symbol: str, interval: str, start: str, end: str) -> pd.DataFrame:
@@ -63,15 +64,12 @@ def main() -> int:
             data = _load_ohlcv(symbol, args.interval, args.start, args.end)
             System.ticker = symbol
 
-            bt = Backtest(
-                data,
-                System,
-                cash=float(getattr(System, "cash", 10000) or 10000),
-                commission=float(getattr(System, "commission", 0.0) or 0.0),
-                trade_on_close=True,
-                finalize_trades=True,
+            stats, _, _ = run_backtest_for_symbol(
+                data, System, symbol,
+                float(getattr(System, "cash", 10000) or 10000),
+                float(getattr(System, "commission", 0.0) or 0.0),
+                System.stoploss_percentage_below_close, logging.getLogger(__name__),
             )
-            stats = bt.run()
 
             print(
                 f"{symbol:<8} trades={int(stats.get('# Trades', 0)):>3} "

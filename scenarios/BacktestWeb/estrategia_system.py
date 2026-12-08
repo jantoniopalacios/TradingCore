@@ -15,7 +15,8 @@ from backtesting.lib import crossover
 # 🎯 IMPORTACIÓN DE LÓGICA CORE: Asume que Logica_Trading está en trading_engine.core
 # NOTA: Para este escenario de "scenarios/BacktestWeb", usar una importación absoluta es mejor.
 # Si el escenario se ejecuta desde la raíz o si trading_engine está instalado, funciona:
-from trading_engine.core.Logica_Trading import check_buy_signal, manage_existing_position 
+from trading_engine.core.Logica_Trading import check_buy_signal, manage_existing_position
+from trading_engine.core.execution_journal import ExecutionJournal
 
 # 🎯 IMPORTACIÓN DE INDICADORES: El StochHelper se traslada a la carpeta 'indicators'
 from trading_engine.indicators.Filtro_Stochastic import StochHelper 
@@ -176,6 +177,9 @@ class System(Strategy):
 
     # Stop Loss Dinámico (Global)
     stoploss_percentage_below_close = None
+    # El runner activa el stop nativo junto a finalize_trades=False.
+    # Los usos directos antiguos de Backtest conservan su comportamiento.
+    native_stop_enabled = False
     
     # Stop Loss por Swing (Opcional)
     stoploss_swing_enabled = False
@@ -208,7 +212,8 @@ class System(Strategy):
         self.max_price = 0        # Precio máximo alcanzado desde la entrada
         
         # --- Variables de Logging y Ticker ---
-        self.trades_list = []
+        self._execution_journal = ExecutionJournal()
+        self.trades_list = []  # Proyeccion economica; se construye al terminar el backtest.
 
         # --- Trailing Stop Loss Dinámico por RSI ---
         self.rsi_trailing_limit = self.rsi_trailing_limit
@@ -382,13 +387,29 @@ class System(Strategy):
         1. Si hay posición abierta: gestiona salida.
         2. Si no hay posición: busca entrada.
         """
-        # Delegamos la lógica pesada a los wrappers que conectan con Logica_Trading.py
+        # El broker ha procesado las ordenes pendientes antes de next().
+        self._execution_journal.observe(self)
         if self.position:
             self._manage_existing_position_wrapper()
         else:
+            # Incluye ordenes de compra canceladas por capital insuficiente.
+            if not self.orders:
+                self.max_price = 0
+                self.my_stop_loss = None
             self._check_buy_signal_wrapper()
-            
-            
+        self._execution_journal.capture_pending(self)
+
+    def build_trade_history(self, native_closed, *, exclude_finalization=True):
+        self.trades_list = self._execution_journal.build_history(
+            self, native_closed, exclude_finalization=exclude_finalization,
+        )
+        return self.trades_list
+
+    @property
+    def pending_signals(self):
+        """Solicitudes al cierre, distintas del historial economico confirmado."""
+        return self._execution_journal.pending_signals()
+
     # ------------------------------------------------------------------
     # --- WRAPPERS (Métodos internos que satisfacen al framework) ---
     # ------------------------------------------------------------------
