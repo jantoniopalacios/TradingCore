@@ -9,6 +9,7 @@ import logging
 import numpy as np
 import pandas as pd
 from .database import db, ResultadoBacktest, Trade
+from .execution_metadata import EXECUTION_STATE_KEY, stored_execution_state
 
 logger = logging.getLogger(__name__)
 GRAPH_SNAPSHOT_PREFIX = "__GRAPH_SNAPSHOT_JSON__:"
@@ -29,7 +30,46 @@ def _clean_value(val, default=0.0, dtype=float):
     except (ValueError, TypeError):
         return dtype(default)
 
-def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None, graph_snapshot_payload=None, notes=None, *, commit=True):
+def _optional_number(value):
+    """Un valor no aplicable no equivale a un coste o PnL de cero."""
+    try:
+        number = float(value)
+        return number if np.isfinite(number) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_confirmed_journal_row(row):
+    tag = row.get('Trade_Tag')
+    return isinstance(tag, str) and bool(tag)
+
+
+def _journal_context(row, config):
+    kind = row.get('Tipo')
+    if kind not in ('COMPRA', 'VENTA', 'ACT_SL') or row.get('Estado') == 'PENDIENTE':
+        raise ValueError('El historial SQL solo admite ejecuciones confirmadas y ACT_SL')
+    raw = row.get('Signal_Context') or '{}'
+    context = json.loads(raw) if isinstance(raw, str) else dict(raw)
+    size = _optional_number(row.get('Size'))
+    context['execution'] = {
+        'model': config.get('execution_model'),
+        'model_version': config.get('execution_model_version'),
+        'status': 'stop_update' if kind == 'ACT_SL' else 'executed',
+        'size': int(size) if size is not None else None,
+        # La VENTA incluye la comision total (entrada + salida) nativa.
+        'commission_total': _optional_number(row.get('Comision_Total')) if kind == 'VENTA' else None,
+    }
+    return json.dumps(context, ensure_ascii=False)
+
+
+def _trade_date(row):
+    value = row.get('Fecha')
+    if value is not None and not pd.isna(value) and str(value).strip():
+        return str(value)
+    return None if isinstance(row.name, (int, np.integer)) else str(row.name)
+
+
+def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None, graph_snapshot_payload=None, notes=None, *, execution_state=None, commit=True):
     """
     Gestiona la persistencia de un backtest completo en PostgreSQL.
     Normaliza los datos de entrada para asegurar compatibilidad con el esquema.
@@ -40,8 +80,19 @@ def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None,
         # Solo guardamos tipos primitivos para evitar errores de serialización
         serializable_config = {
             str(k): v for k, v in config_dict.items() 
-            if isinstance(v, (int, float, str, bool))
+            if k != EXECUTION_STATE_KEY and isinstance(v, (int, float, str, bool))
         }
+        if execution_state is not None:
+            # Estos valores proceden del motor, no del formulario del usuario.
+            for key in ('execution_model', 'execution_model_version'):
+                serializable_config[key] = execution_state[key]
+            serializable_config['cash'] = execution_state['cash_initial']
+            serializable_config['commission'] = execution_state['commission_rate']
+            serializable_config[EXECUTION_STATE_KEY] = execution_state
+            if stored_execution_state(serializable_config) is None:
+                raise ValueError('Estado final de ejecucion invalido')
+            # Un snapshot no debe guardar NaN/Inf ni objetos no serializables.
+            json.dumps(execution_state, allow_nan=False)
 
         # 2. Creación del registro maestro (Resultado)
         # Usamos nombres de columnas estándar de backtesting.py con limpieza integrada
@@ -78,8 +129,8 @@ def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None,
                 or config_dict.get('intervalo')
                 or '1d'
             ),
-            cash_inicial=_clean_value(config_dict.get('CASH', 10000)),
-            comision=_clean_value(config_dict.get('COMMISSION', 0.0)),
+            cash_inicial=_clean_value(serializable_config.get('cash', config_dict.get('CASH', 10000))),
+            comision=_clean_value(serializable_config.get('commission', config_dict.get('COMMISSION', 0.0))),
             
             params_tecnicos=json.dumps(serializable_config),
             notas=str(notes).strip() if notes else None,
@@ -94,7 +145,12 @@ def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None,
             for _, row in trades_df.iterrows():
                 # Normalizamos valores base
                 size = _clean_value(row.get('Size', 0))
-                
+                confirmed = _is_confirmed_journal_row(row)
+                if execution_state is not None and not confirmed:
+                    raise ValueError('El diario del modelo de ejecucion requiere un tag confirmado')
+                number = _optional_number if confirmed else _clean_value
+                context = _journal_context(row, serializable_config) if confirmed else row.get('Signal_Context')
+
                 t = Trade(
                     backtest_id=nuevo_resultado.id,
                     # 1. Priorizamos el 'Tipo' manual que definimos en la lógica (COMPRA/VENTA)
@@ -104,18 +160,16 @@ def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None,
                     descripcion=row.get('Descripcion', 'Estrategia'),
                     
                     # 3. Fecha (Maneja tanto el índice de backtesting.py como la columna manual)
-                    fecha=str(row.name if not isinstance(row.name, int) else row.get('Fecha')), 
-                    
-                    # 4. Precios con fallback cruzado
-                    precio_entrada=_clean_value(row.get('EntryPrice', row.get('Precio_Entrada'))),
-                    precio_salida=_clean_value(row.get('ExitPrice', row.get('Precio_Salida'))),
-                    pnl_absoluto=_clean_value(row.get('PnL', row.get('PnL_Absoluto'))),
-                    
-                    # 5. Retorno: Aseguramos que no se multiplique doblemente
-                    retorno_pct=_clean_value(row.get('ReturnPct', row.get('Retorno_Pct'))),
+                    fecha=_trade_date(row),
 
-                    # 6. Snapshot de indicadores en el momento del disparo
-                    signal_context=row.get('Signal_Context'),
+                    # 4. Datos del diario confirmado; mantener ruta historica alternativa.
+                    precio_entrada=number(row.get('Precio_Entrada') if confirmed else row.get('EntryPrice', row.get('Precio_Entrada'))),
+                    precio_salida=number(row.get('Precio_Salida') if confirmed else row.get('ExitPrice', row.get('Precio_Salida'))),
+                    pnl_absoluto=number(row.get('PnL_Absoluto') if confirmed else row.get('PnL', row.get('PnL_Absoluto'))),
+                    retorno_pct=number(row.get('Retorno_Pct') if confirmed else row.get('ReturnPct', row.get('Retorno_Pct'))),
+
+                    # 5. Contexto de senal y datos nativos adicionales sin duplicar la contabilidad.
+                    signal_context=context,
                 )
                 db.session.add(t)
 

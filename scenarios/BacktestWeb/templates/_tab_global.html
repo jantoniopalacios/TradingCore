@@ -42,7 +42,8 @@
     <ul class="small">
         <li><strong>start_date / end_date:</strong> delimitan la ventana histórica.</li>
         <li><strong>intervalo:</strong> frecuencia de las velas utilizadas.</li>
-        <li><strong>cash:</strong> capital inicial del backtest.</li>
+        <li><strong>execution_model:</strong> Close/Open ejecuta señales de mercado en la apertura siguiente; Close/Close es una referencia teórica al cierre de la señal. Ambos usan stops nativos y conservan posiciones abiertas.</li>
+        <li><strong>cash:</strong> capital inicial independiente por activo; no es capital compartido de cartera.</li>
         <li><strong>commission:</strong> coste aplicado a cada operación.</li>
         <li><strong>stoploss_percentage_below_close:</strong> stop loss fijo base.</li>
         <li><strong>stoploss_swing_enabled / lookback / buffer:</strong> protección mediante swing low.</li>
@@ -136,6 +137,17 @@
     <div class="col-2"><span class="text-muted small">{% if comments.intervalo %}<a href="#" title="{{ comments.intervalo }}" data-bs-toggle="tooltip">?</a>{% endif %}</span></div>
 </div>
 
+<div class="row row-control align-items-center mb-3">
+    <div class="col-4"><label for="execution_model" class="form-label">Modelo de ejecución:</label></div>
+    <div class="col-6">
+        <select class="form-select" id="execution_model" name="execution_model" required>
+            <option value="close_open" {% if config.get('execution_model', 'close_open') == 'close_open' %}selected{% endif %}>Close/Open (operativo)</option>
+            <option value="close_close" {% if config.get('execution_model') == 'close_close' %}selected{% endif %}>Close/Close (comparativo)</option>
+        </select>
+        <div class="form-text">Señales al cierre; stops intravela. Sin liquidación artificial al final en ambos modelos.</div>
+    </div>
+</div>
+
 <div class="row row-control align-items-center mb-2">
     <div class="col-4"><label for="cash" class="form-label">Capital Inicial (CASH):</label></div>
     <div class="col-6">
@@ -157,7 +169,7 @@
 <div class="row row-control align-items-center mb-4">
     <div class="col-4"><label for="stoploss_percentage_below_close" class="form-label">Stop Loss (%):</label></div>
     <div class="col-6">
-        <input type="number" class="form-control" id="stoploss_percentage_below_close" name="stoploss_percentage_below_close" step="0.01" min="0.0" max="1.0" 
+        <input type="number" class="form-control" id="stoploss_percentage_below_close" name="stoploss_percentage_below_close" step="any" min="0.00000001" max="0.99999999" required
                value="{{ config.stoploss_percentage_below_close }}">
     </div>
     <div class="col-2"><span class="text-muted small">{% if comments.stoploss_percentage_below_close %}<a href="#" title="{{ comments.stoploss_percentage_below_close }}" data-bs-toggle="tooltip">?</a>{% endif %}</span></div>

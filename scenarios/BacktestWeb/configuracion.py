@@ -14,6 +14,7 @@ import shutil
 # Importamos db
 from trading_engine.core.database_pg import db, DATABASE_URL
 from .system_param_snapshot import extract_system_parameters
+from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validate_execution_model
 
 
 
@@ -319,6 +320,10 @@ def asignar_parametros_a_system(config_data: dict, rutas: dict):
 
     all_params = extract_system_parameters(System)
     resultado = {**all_params, **rutas}
+    # El scheduler utiliza esta configuracion tipada igual que la ejecucion web.
+    resultado['execution_model'] = validate_execution_model(
+        config_data.get('execution_model', EXECUTION_MODEL_DEFAULT)
+    )
     resultado.update({
         'data_files_path': data_files_path,
         'fundamentals_path': fundamentals_path,

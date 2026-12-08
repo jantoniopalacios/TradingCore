@@ -1,6 +1,8 @@
 import json
 from datetime import datetime
 
+from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validate_execution_model
+from ..execution_metadata import EXECUTION_STATE_KEY
 from .helpers import (
     _build_strategy_short_title_from_params,
     _normalize_symbol_token,
@@ -16,11 +18,15 @@ def _extract_symbols_from_form_data(form_data):
 
 
 def _build_config_params_from_form_data(form_data, boolean_fields, include_dates=False):
-    excluded = {'symbols_content', 'action', 'config_file_name', 'ema_legacy_conversion_confirmed'}
+    excluded = {'symbols_content', 'action', 'config_file_name', 'ema_legacy_conversion_confirmed',
+                EXECUTION_STATE_KEY, 'execution_model_version'}
     if not include_dates:
         excluded.update({'end_date', 'fecha_fin'})
 
     config_params = {k: v for k, v in form_data.items() if k not in excluded}
+    config_params['execution_model'] = validate_execution_model(
+        form_data.get('execution_model', EXECUTION_MODEL_DEFAULT)
+    )
 
     # Preferencia operativa por usuario; nunca se interpreta como parámetro de estrategia.
     raw_limit = form_data.get('tandas_historial_max', 10)
@@ -103,6 +109,8 @@ def _build_effective_graph_config(resultado, base_config):
         params = {}
 
     config_final = {**base_config, **params}
+    # Los metadatos de un resultado nunca son parametros ejecutables.
+    config_final.pop(EXECUTION_STATE_KEY, None)
 
     start_date = resultado.fecha_inicio_datos or config_final.get('start_date') or config_final.get('START_DATE')
     end_date = resultado.fecha_fin_datos or config_final.get('end_date') or config_final.get('END_DATE')

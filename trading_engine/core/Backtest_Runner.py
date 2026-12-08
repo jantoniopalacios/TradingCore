@@ -14,23 +14,41 @@ from trading_engine.core.constants import REQUIRED_COLS # Si tienes esta constan
 
 logger = logging.getLogger("Backtest_Runner")
 StrategySelf = Type[Strategy]
-EXECUTION_MODEL_DEFAULT = "close_open"
-EXECUTION_MODEL_VERSION = "motor01_native_v1"
-
-
-def _execution_model(value):
-    if value not in ("close_open", "close_close"):
-        raise ValueError(f"Modelo de ejecucion no valido: {value!r}")
-    return value
+from trading_engine.core.execution_model import (
+    EXECUTION_MODEL_DEFAULT, EXECUTION_MODEL_VERSION, EXECUTION_STATE_SCHEMA,
+    validate_execution_model as _execution_model,
+)
 
 
 def _open_positions(strategy):
     return [
         {"tag": trade.tag, "entry_price": float(trade.entry_price),
          "entry_time": trade.entry_time.isoformat(), "size": int(trade.size),
-         "stop": float(trade.sl) if trade.sl is not None else None}
+         "stop": float(trade.sl) if trade.sl is not None else None,
+         "market_value": float(trade.value),
+         # En una operacion abierta pl no incluye las comisiones finales.
+         "unrealized_pnl_gross": float(trade.pl)}
         for trade in strategy.trades
     ]
+
+
+def _execution_snapshot(stats, strategy, positions, pending, cash, commission):
+    """Estado final por activo, no una cartera con capital compartido."""
+    return {
+        "schema_version": EXECUTION_STATE_SCHEMA,
+        "scope": "simulated",
+        "capital_scope": "per_symbol",
+        "execution_model": stats["execution_model"],
+        "execution_model_version": stats["execution_model_version"],
+        "as_of": strategy.data.index[-1].isoformat(),
+        "last_close": float(strategy.data.Close[-1]),
+        "equity_final": float(stats["Equity Final [$]"]),
+        "cash_initial": float(cash),
+        "commission_rate": float(commission),
+        "closed_trades": int(stats["# Trades"]),
+        "open_positions": positions,
+        "pending_signals": pending,
+    }
 
 
 def _safe_float(value, default: float = 0.0) -> float:
@@ -144,6 +162,7 @@ def run_multi_symbol_backtest(
     all_trades = []
     pending_signals = {}
     open_positions = {}
+    execution_states = {}
     symbol_diagnostics = []
     # Almacena los objetos Backtest (bt) por símbolo
     backtest_objects = {} 
@@ -225,6 +244,9 @@ def run_multi_symbol_backtest(
         strategy = stats_dict["_strategy"]
         pending_signals[symbol] = getattr(strategy, "pending_signals", [])
         open_positions[symbol] = _open_positions(strategy)
+        execution_states[symbol] = _execution_snapshot(
+            stats_dict, strategy, open_positions[symbol], pending_signals[symbol], cash, commission,
+        )
         backtest_objects[symbol] = bt_obj
         symbol_diagnostics.append({
             "symbol": symbol,
@@ -260,6 +282,7 @@ def run_multi_symbol_backtest(
     skipped_count = len(symbol_diagnostics) - processed_count
     resultados_df.attrs['pending_signals'] = pending_signals
     resultados_df.attrs['open_positions'] = open_positions
+    resultados_df.attrs['execution_states'] = execution_states
     resultados_df.attrs['execution_model'] = execution_model
     resultados_df.attrs['execution_model_version'] = EXECUTION_MODEL_VERSION
     resultados_df.attrs['symbol_diagnostics'] = symbol_diagnostics

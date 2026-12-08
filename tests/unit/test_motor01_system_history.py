@@ -272,3 +272,22 @@ def test_multi_symbol_runner_exposes_effective_model_and_open_positions():
     assert results.attrs['pending_signals']['SYNTH'] == []
     assert results.iloc[0]['Total Trades'] == 0
     assert history['Tipo'].tolist() == ['COMPRA']
+
+
+def test_multi_symbol_execution_snapshot_is_per_symbol_and_marked_to_market():
+    data = candles([100]*4, [100]*4, [99]*4)
+    results, history, _ = run_multi_symbol_backtest(
+        {'SYNTH': data}, audit_strategy(),
+        {'cash': 10000, 'commission': .002, 'stoploss_percentage_below_close': .05},
+        ['SYNTH'], 2, logging.getLogger(__name__),
+    )
+    state = results.attrs['execution_states']['SYNTH']
+    assert state['scope'] == 'simulated' and state['capital_scope'] == 'per_symbol'
+    assert state['as_of'] == '2026-01-04T00:00:00'
+    assert state['execution_model'] == 'close_open'
+    assert state['closed_trades'] == 0
+    assert state['equity_final'] == pytest.approx(9980.2)
+    position, = state['open_positions']
+    assert position['market_value'] == 9900
+    assert position['unrealized_pnl_gross'] == 0
+    json.dumps(state, allow_nan=False)

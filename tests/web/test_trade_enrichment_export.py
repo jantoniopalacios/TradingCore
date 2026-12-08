@@ -183,3 +183,40 @@ def test_empty_global(export_client):
         assert rows(client.get("/export_todo_admin"), "HISTORIAL_GLOBAL_SISTEMA.csv") == [GLOBAL + CSV_COLUMNS]
     finally:
         db.session.rollback()
+
+
+def test_execution_state_export_is_read_only_and_isolated(export_client):
+    client, instances = export_client
+    login(client, 'alice')
+    bt = ResultadoBacktest.query.filter_by(usuario_id=2, symbol='AAPL').one()
+    params = json.loads(bt.params_tecnicos)
+    params.update(execution_model='close_open', execution_model_version='motor01_native_v1')
+    params['_execution_state'] = {
+        'schema_version': 1, 'scope': 'simulated', 'capital_scope': 'per_symbol',
+        'execution_model': 'close_open', 'execution_model_version': 'motor01_native_v1',
+        'open_positions': [{'tag': 'TC-1', 'size': 99, 'stop': 95}], 'pending_signals': [],
+    }
+    bt.params_tecnicos = json.dumps(params)
+    db.session.commit()
+    before = bt.params_tecnicos
+    response = client.get('/export_tanda/7?estado=1')
+    assert response.status_code == 200 and response.is_json
+    assert response.headers['Content-disposition'] == 'attachment; filename=Estado_Tanda_7.json'
+    data = response.get_json()
+    assert data['usuario_propietario'] == 'alice'
+    assert len(data['results']) == 1
+    assert data['results'][0]['execution_state'] == params['_execution_state']
+    assert bt.params_tecnicos == before
+    assert not instances
+    assert client.get('/export_tanda/7?estado=1&usuario_id=3').status_code == 403
+    assert client.get('/export_tanda/999?estado=1').status_code == 404
+    login(client, 'bob')
+    data = client.get('/export_tanda/7?estado=1').get_json()
+    assert data['results'][0]['symbol'] == 'MSFT'
+    assert data['results'][0]['execution_state'] is None
+    login(client, 'admin')
+    data = client.get('/export_tanda/7?estado=1&usuario_id=2').get_json()
+    assert data['usuario_propietario'] == 'alice'
+    header, *_ = rows(client.get('/export_todo_admin'), 'HISTORIAL_GLOBAL_SISTEMA.csv')
+    assert '_execution_state' not in header
+    assert 'execution_model' in header and 'execution_model_version' in header

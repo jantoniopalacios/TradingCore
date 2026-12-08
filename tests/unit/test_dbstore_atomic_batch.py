@@ -176,3 +176,85 @@ def test_reserva_rechaza_usuarios_mixtos_sin_publicar(dbstore):
         module.save_backtest_batch([a, b], asignar_tanda_segura=True)
     assert session.commits == 0
     assert session.rollbacks == 1
+
+
+def execution_state(model='close_open'):
+    return {
+        'schema_version': 1, 'scope': 'simulated', 'capital_scope': 'per_symbol',
+        'execution_model': model, 'execution_model_version': 'motor01_native_v1',
+        'as_of': '2026-01-06T00:00:00', 'last_close': 100.0,
+        'equity_final': 9466.39, 'cash_initial': 10000.0,
+        'commission_rate': .002, 'closed_trades': 1,
+        'open_positions': [], 'pending_signals': [],
+    }
+
+
+def test_motor01_persists_confirmed_economics_and_effective_model(dbstore):
+    import json
+    import pandas as pd
+    module, session = dbstore
+    args = entry('AAPL')
+    args['config_dict'].update(execution_model='close_close', cash=50, commission=0,
+                               _execution_state={'untrusted': True})
+    args['execution_state'] = execution_state()
+    args['trades_df'] = pd.DataFrame([
+        dict(Tipo='COMPRA', Fecha='2026-01-03', Trade_Tag='TC-1', Size=99,
+             Precio_Entrada=100, Signal_Context='{"trade_tag":"TC-1","fecha_senal":"2026-01-02"}'),
+        dict(Tipo='ACT_SL', Fecha='2026-01-03', Trade_Tag='TC-1',
+             Signal_Context='{"trigger":"stop_update","stop_loss":95}'),
+        dict(Tipo='VENTA', Fecha='2026-01-04', Trade_Tag='TC-1', Size=-99,
+             Precio_Entrada=100, Precio_Salida=95, PnL_Absoluto=-533.61,
+             Retorno_Pct=-5.39, Comision_Total=38.61,
+             Signal_Context='{"trigger":"stop_loss","stop_loss":95}'),
+    ], index=[20, 21, 22])
+    module.save_backtest_run(**args)
+    result, buy, update, sell = session.added
+    params = json.loads(result.params_tecnicos)
+    assert params['execution_model'] == 'close_open'
+    assert params['_execution_state'] == args['execution_state']
+    assert (result.cash_inicial, result.comision) == (10000, .002)
+    assert buy.fecha == '2026-01-03'
+    assert buy.precio_salida is None and buy.pnl_absoluto is None
+    assert json.loads(buy.signal_context)['fecha_senal'] == '2026-01-02'
+    assert json.loads(buy.signal_context)['execution']['size'] == 99
+    assert json.loads(update.signal_context)['execution']['status'] == 'stop_update'
+    assert update.pnl_absoluto is None
+    assert (sell.precio_salida, sell.pnl_absoluto, sell.retorno_pct) == (95, -533.61, -5.39)
+    context = json.loads(sell.signal_context)
+    assert context['trigger'] == 'stop_loss'
+    assert context['execution']['size'] == -99
+    assert context['execution']['commission_total'] == 38.61
+
+
+def test_motor01_snapshot_without_closed_trades_is_persisted(dbstore):
+    import json
+    module, session = dbstore
+    args = entry('MSFT')
+    state = execution_state()
+    state['closed_trades'] = 0
+    state['pending_signals'] = [{'Tipo': 'COMPRA', 'Estado': 'PENDIENTE'}]
+    module.save_backtest_run(**args, execution_state=state)
+    result, = session.added
+    assert json.loads(result.params_tecnicos)['_execution_state'] == state
+
+
+def test_motor01_rejects_pending_signal_as_confirmed_operation(dbstore):
+    import pandas as pd
+    module, session = dbstore
+    args = entry('AAPL')
+    args['trades_df'] = pd.DataFrame([dict(Tipo='COMPRA', Trade_Tag='TC-1', Estado='PENDIENTE')])
+    with pytest.raises(ValueError, match='confirmadas'):
+        module.save_backtest_run(**args, execution_state=execution_state())
+    assert session.commits == 0
+    assert session.rollbacks == 1
+    assert session.added == []
+
+
+def test_motor01_invalid_snapshot_rolls_back_batch(dbstore):
+    module, session = dbstore
+    first, second = entry('AAPL'), entry('MSFT')
+    second['execution_state'] = dict(execution_state(), scope='real')
+    with pytest.raises(ValueError, match='Estado final'):
+        module.save_backtest_batch([first, second])
+    assert session.commits == 0
+    assert session.added == []

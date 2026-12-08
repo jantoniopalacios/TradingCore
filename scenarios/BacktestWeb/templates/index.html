@@ -855,6 +855,15 @@
                 const indicators = trade.signal_context.indicadores || {};
                 const triggerData = indicators[trigger] || null;
                 const summaryParts = [];
+                const execution = trade.signal_context.execution;
+                if (execution) {
+                    if (execution.size !== null && execution.size !== undefined) {
+                        summaryParts.push(`Cantidad ${fmtNumber(Math.abs(execution.size), 0)}`);
+                    }
+                    if (execution.commission_total !== null && execution.commission_total !== undefined) {
+                        summaryParts.push(`Comisión total ${fmtNumber(execution.commission_total, 4)}`);
+                    }
+                }
 
                 if (trade.signal_context.precio_close !== null && trade.signal_context.precio_close !== undefined) {
                     summaryParts.push(`Close ${fmtNumber(trade.signal_context.precio_close)}`);

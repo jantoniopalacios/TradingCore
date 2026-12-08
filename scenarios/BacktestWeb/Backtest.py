@@ -464,6 +464,7 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
                         "user_id": current_user_id,
                         "stats": row.to_dict(),
                         "config_dict": config_final,
+                        "execution_state": resultados_df.attrs.get('execution_states', {}).get(ticker),
                         "trades_df": trades_df[trades_df['Symbol'] == ticker] if not trades_df.empty else None,
                         "grafico_html": graph_html if STORE_GRAPH_HTML_IN_DB else None,
                         "graph_snapshot_payload": snapshot_payload,
@@ -567,7 +568,11 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
 
                 now_str = datetime.now().strftime('%Y-%m-%d %H:%M')
                 subject = f"Estado cartera simulada {usuario_nombre} {now_str}"
-                header = f"{now_str} - Estado cartera simulada {usuario_nombre}\nConfirmar las operaciones y stops reales en el broker.\n"
+                model = resultados_df.attrs.get('execution_model', 'no registrado')
+                version = resultados_df.attrs.get('execution_model_version', 'no registrada')
+                header = (f"{now_str} - Estado cartera simulada {usuario_nombre}\n"
+                          f"Modelo: {model} ({version}). Capital independiente por activo.\n"
+                          "Confirmar las operaciones y stops reales en el broker.\n")
                 # Formato de tabla de texto plano
                 col1, col2, col3 = 'Activo', 'Estado', 'Fecha Último Cambio'
                 ancho1 = max(len(col1), max((len(str(s)) for s,_,_ in estados), default=6))

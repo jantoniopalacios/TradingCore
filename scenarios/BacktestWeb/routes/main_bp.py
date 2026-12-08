@@ -25,6 +25,11 @@ from ..configuracion import (
     DATA_FILES_BASE_PATH
 ) 
 from trading_engine.core.constants import VARIABLE_COMMENTS
+from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validate_execution_model
+from ..execution_metadata import (
+    EXECUTION_STATE_KEY, stored_params, stored_execution_state,
+    execution_model_label, execution_export_item,
+)
 from trading_engine.fundamentals.trade_enrichment import (
     EXPORT_COLUMNS, TradeEnricher,
 )
@@ -448,6 +453,15 @@ def index():
                     backtest.ultima_operacion_fecha = '-'
                     backtest.ultima_operacion_tipo = '-'
 
+                # El estado confirmado procede del snapshot de ejecucion, no del ultimo evento.
+                params = stored_params(backtest.params_tecnicos)
+                backtest.execution_model_label = execution_model_label(params)
+                backtest.execution_state = stored_execution_state(params)
+                if backtest.execution_state is not None:
+                    backtest.ultima_operacion_tipo = (
+                        'Dentro' if backtest.execution_state['open_positions'] else 'Fuera'
+                    )
+
                 # El boton de grafico debe estar siempre disponible para regeneracion on-demand.
                 backtest.graph_available = True
                 backtest.has_graph = True
@@ -685,7 +699,7 @@ def launch_strategy():
             form_data['end_date'] = form_data['fecha_fin']
 
         try:
-            _persist_user_runtime_config(u, form_data)
+            saved_config, _ = _persist_user_runtime_config(u, form_data)
             db.session.commit()
         except Exception as persist_error:
             db.session.rollback()
@@ -702,6 +716,8 @@ def launch_strategy():
 
         # 3. PROCESAR EL FORMULARIO
         for key, value in form_data.items():
+            if key in (EXECUTION_STATE_KEY, 'execution_model_version', 'execution_model'):
+                continue
             if key in switches:
                 config_web[key] = True  # Si llegó en el POST, es que estaba ON
             elif value == "" or value.lower() == 'none':
@@ -722,6 +738,8 @@ def launch_strategy():
         for s in switches:
             if s not in form_data:
                 config_web[s] = False
+
+        config_web['execution_model'] = saved_config['execution_model']
 
         # 5. Fallback backend obligatorio para end_date (ayer)
         end_date_raw = (form_data.get('end_date') or '').strip()
@@ -1291,8 +1309,22 @@ def export_tanda(tanda_id):
 
         # 2. Filtramos la tanda para el usuario correcto
         resultados = ResultadoBacktest.query.filter_by(id_estrategia=tanda_id, usuario_id=u.id).all()
+        if request.args.get('estado') == '1':
+            if not resultados:
+                return "Tanda no encontrada", 404
+            # Exportacion complementaria: no reconstruye ni actualiza datos historicos.
+            payload = {
+                'schema_version': 1,
+                'usuario_propietario': u.username,
+                'tanda_id': tanda_id,
+                'results': [execution_export_item(r) for r in sorted(resultados, key=lambda r: (r.symbol, r.id))],
+            }
+            return Response(
+                json.dumps(payload, ensure_ascii=False), mimetype="application/json",
+                headers={"Content-disposition": f"attachment; filename=Estado_Tanda_{tanda_id}.json"},
+            )
         ids_resultados = [r.id for r in resultados]
-        
+
         trades = Trade.query.filter(Trade.backtest_id.in_(ids_resultados)).all()
 
         output = io.StringIO()
@@ -1388,7 +1420,8 @@ def export_todo_admin():
                 except Exception:
                     params = {}
 
-            scalar_params = {str(k): _to_scalar_csv(v) for k, v in params.items()}
+            # El estado final tiene su propia exportacion; no es parametro de estrategia.
+            scalar_params = {str(k): _to_scalar_csv(v) for k, v in params.items() if k != EXECUTION_STATE_KEY}
             params_by_backtest[bt_id] = scalar_params
             param_keys.update(scalar_params.keys())
 
@@ -1613,6 +1646,11 @@ def load_config_file():
             return jsonify({'status': 'error', 'message': 'Configuracion EMA historica: no se carga automaticamente. Crea una nueva configuracion EMA.'}), 400
         # Los ficheros no transfieren autorizaciones de borrado de historial.
         config_data.pop('historial_retencion_autorizada', None)
+        config_data.pop(EXECUTION_STATE_KEY, None)
+        config_data.pop('execution_model_version', None)
+        config_data['execution_model'] = validate_execution_model(
+            config_data.get('execution_model', EXECUTION_MODEL_DEFAULT)
+        )
         activos = data.get('activos') or []
 
         runtime_config = dict(config_data)

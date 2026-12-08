@@ -166,6 +166,11 @@ function ejecutarLimpiezaDatos() {
                             <i class="bi bi-download"></i>
                         </a>
 
+                        <a href="{{ url_for('main.export_tanda', tanda_id=datos.id_tanda, usuario_id=datos.usuario_id, estado=1) }}"
+                           class="btn btn-sm btn-outline-secondary" title="Exportar estado final simulado (JSON)" aria-label="Exportar estado final simulado (JSON)" onclick="event.stopPropagation();">
+                            <i class="bi bi-wallet2"></i>
+                        </a>
+
                         <button type="button" class="btn btn-sm btn-outline-info" title="Ayuda CSV individual" aria-label="Ayuda CSV individual"
                                 onclick="event.stopPropagation(); bootstrap.Modal.getOrCreateInstance(document.getElementById('csvIndividualHelpModal')).show(this);">
                             <i class="bi bi-info-circle"></i>
@@ -207,7 +212,9 @@ function ejecutarLimpiezaDatos() {
                                 {% endif %}
                                 {% for r in datos.activos %}
                                 <tr>
-                                    <td class="fw-bold text-primary">{{ r.symbol }}</td>
+                                    <td class="fw-bold text-primary">{{ r.symbol }}<br>
+                                        <span class="small fw-normal text-muted">{{ r.execution_model_label|default('Modelo no registrado', true) }}</span>
+                                    </td>
                                     <td class="{{ 'text-success' if r.return_pct > 0 else 'text-danger' }}">
                                         {{ "%.2f"|format(r.return_pct|float) }}%
                                     </td>
@@ -235,6 +242,17 @@ function ejecutarLimpiezaDatos() {
                                             </span>
                                         {% else %}
                                             <span class="text-muted">-</span>
+                                        {% endif %}
+                                        {% if r.execution_state %}
+                                            {% for position in r.execution_state.open_positions %}
+                                                <div class="small">{{ position.size }} uds. | SL {{ position.stop if position.stop is not none else 'sin stop' }}</div>
+                                            {% endfor %}
+                                            {% for signal in r.execution_state.pending_signals %}
+                                                <div class="small text-warning-emphasis">{{ signal.Tipo }} pendiente</div>
+                                            {% endfor %}
+                                            <div class="small text-muted">Simulado</div>
+                                        {% else %}
+                                            <div class="small text-muted">Sin estado final acreditado</div>
                                         {% endif %}
                                     </td>
                                     <td>
