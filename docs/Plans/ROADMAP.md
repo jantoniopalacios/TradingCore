@@ -1,5 +1,46 @@
 # Hoja de ruta de TradingCore
 
+## Estado vigente - MOTOR-01 e INC-GRAF-01 (08/12/2026)
+
+Prevalece sobre las propuestas históricas inferiores. MOTOR-01 consolidado
+funcionalmente en ENVY (`b3b6b34`, rama `feature/deduplicacion-tandas`, limpio).
+586 pruebas superadas (13 s; 13 avisos esperados), auditorías ZTS y validación
+web/SQL/CSV/JSON de operaciones cerradas y abiertas. Sin despliegue.
+
+| Bloque ejecutado | Estado y referencia |
+|---|---|
+| MOTOR-01.1 Historial económico | Validado; compras rechazadas, PnL, comisiones, contexto y ACT_SL. |
+| MOTOR-01.2 Protección y ejecución | Validado; stops nativos, causalidad, ambos modelos, posiciones abiertas; .1/.2 en `28bb168`. |
+| MOTOR-01.3 Integración y trazabilidad | `5d0d0a6`; selector, SQL, CSV/JSON y versión `motor01_native_v1`. |
+| MOTOR-01.4 Validación y ajustes | `b3b6b34`; configuración efectiva y pruebas Scheduler; 586 tests. |
+
+Pendientes residuales: prueba visual de ajustes .4, ejecución programada real
+del Scheduler y correo (no activar sin autorización), revisión de presentación
+de comisión abierta/último cambio y manual/impacto antes de promoción.
+Coordinar MOTOR-02/03 con lo ya realizado; no declarar cobertura universal.
+
+**Próximo bloque concreto: INC-GRAF-01** (conversación nueva).
+
+- Revalidar diagnóstico contra código vigente. Regeneración fiel a estrategia
+  guardada, sin mezclar configuración actual ni alterar historial SQL.
+  No guardar HTML completo, no generar tandas/correos al visualizar.
+  Si el recálculo difiere, distinguirlo del resultado histórico. No se exige
+  compatibilidad gráfica retroactiva ni se autoriza borrar datos existentes.
+- Preservar gráfico nativo completo, operaciones efectivas y posiciones
+  abiertas, patrimonio incluso sin operaciones cerradas; señales pendientes
+  diferenciadas. Capa de stop escalonada opcional con motivo, fechas de
+  cálculo/vigencia, sin anticipación y limitada a duración de posición.
+- Verificación con tandas ZTS 7/8/9 y casos originales. No reactivar cierre
+  artificial para resolver representación. Probar lectura sin efectos SQL.
+
+Después retomar FUND-01A.5 **D.3.3** (CSV global 83.647 filas), D.4-D.7,
+E, F, G, H y prioridades originales; revisar temporalidad de campos de
+ejecución/fundamentales sin invalidar automáticamente evidencia anterior.
+DATOS-01 pendiente de priorización. CARTERA-01..10 sigue aprobada como visión
+futura, no implementada. Mantener separación entre simulación por activo,
+cartera multiactivo con capital compartido y cartera real. Detalle y evidencias
+en [handoff](../PROJECT_HANDOFF.md) y [arquitectura](../ARCHITECTURE.md).
+
 ## MOTOR-01 - modelo objetivo aprobado (07/12/2026)
 
 Esta sección actualiza las decisiones históricas inferiores sin eliminar

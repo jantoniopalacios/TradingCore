@@ -1,5 +1,112 @@
 # TradingCore - Handoff de continuidad
 
+## MOTOR-01 - cierre funcional y continuidad (08/12/2026)
+
+Esta sección es la referencia vigente y prevalece sobre estados, propuestas
+y próximos pasos históricos inferiores. El motor está consolidado en desarrollo;
+no equivale a autorización de despliegue ni a validación universal de estrategias.
+
+### Estado Git y evidencia
+
+- ENVY, rama `feature/deduplicacion-tandas`, HEAD `b3b6b34`, árbol limpio
+  confirmado por el usuario. Sin push ni despliegue durante MOTOR-01.
+- `9858659`: contrato y arquitectura futura de carteras documentados.
+- `28bb168`: historial consolidado y protección/ejecución nativa (.1 y .2).
+  Regresión intermedia: 523 y 562 pruebas superadas respectivamente.
+- `5d0d0a6`: integración web/SQL/exportaciones y metadatos (.3), 582 pruebas.
+- `b3b6b34`: configuración efectiva y pruebas Scheduler (.4), **586 passed,
+  13 warnings in 13.00s**. Las advertencias corresponden a 11 escenarios
+  de posiciones abiertas y dos de compra rechazada. Incremento neto: 80 tests
+  respecto de las 506 pruebas originales. No se repitió la suite tras el commit.
+- Mantener stashes preexistentes; no se ha reconfirmado su lista al cierre.
+  Producción conserva su último estado comunicado, no reconfirmado aquí.
+
+### Contrato implementado y validado
+
+- Historial económico derivado de ejecuciones nativas; contexto técnico
+  asociado por tag, eventos ACT_SL y señales pendientes diferenciados.
+  Compra rechazada sin registro económico ni stop residual. PnL y comisión
+  de venta confirmados por el motor. Los seis escenarios A-F repetidos tras
+  .1 acreditaron, entre otros, PnL -1620,432 y comisión 36,432 en B, y cero
+  compras en F. Los cierres artificiales se excluyeron del historial operativo.
+- Modelo `motor01_native_v1`: `close_open` principal y `close_close`
+  comparativo; ambos con stop nativo y sin liquidación artificial final.
+  El modelo comparativo no reproduce necesariamente el antiguo motor.
+  Stop intravela con igualdad, recuperación y gaps; cálculo a vela cerrada,
+  sin aplicación retroactiva. Si el nivel calculado queda por encima del
+  cierre, se solicita salida a mercado; stop base 0 % y 100 % rechazados.
+  Conservar la atribución aunque el SL nativo se pierda tras un gap.
+- Posiciones abiertas valoradas a mercado; métricas de trades cerrados
+  separadas de patrimonio. Capital independiente por símbolo, no cartera
+  multiactivo compartida. No equiparar simulación con ejecución real.
+- Modelo seleccionado en web y configuración del Scheduler; metadatos de
+  ejecución y estado final en JSON existente de SQL sin migración; cantidades,
+  comisiones de cierre y fechas en contexto. CSV individual conserva columnas;
+  CSV global incorpora parámetros dinámicamente; JSON de estado complementario.
+  Históricos anteriores no se reetiquetan ni se reescriben.
+- Ajuste .4: persistir `native_stop_enabled` efectivo, mostrar N/D en Win Rate
+  sin operaciones cerradas, ordenar parámetros de ejecución en configuración.
+  Pruebas Scheduler con dependencias externas sustituidas, sin correo real.
+
+### Validación funcional en ENVY
+
+- ZTS 1d, 2023-01-01..2026-03-16, EMA lenta 200, sin comisión: auditoría
+  trailing base 5/10/15 % con 12/5/4 ventas por stop, código 0; auditoría
+  combinaciones base, break-even, swing y RSI también código 0. No prueba
+  rentabilidad futura ni cobertura de todos los activos/configuraciones.
+- BacktestWeb con EMA ascendente, stop 10 %, comisión 0,002 por lado,
+  capital 10000: tandas de prueba 7 (Close/Close) y 8 (Close/Open).
+  Cinco compras y cinco ventas por modelo; 32 ACT_SL por tanda. Retornos
+  mostrados -21,07 % y -21,05 %, respectivamente; exportaciones individuales
+  auditadas con PnL -2107,1973 y -2105,0266. Entradas Close/Open posteriores
+  a las señales y stops intravela identificados. No se compararon todas las
+  aperturas con una fuente OHLC independiente en esta fase.
+- Tanda 9 corregida (fecha final 2024-02-29, no fecha inicial): una compra,
+  13 ACT_SL, cero ventas. CSV y JSON `Estado_Tanda_9.json` recuperados.
+  ZTS, TC-1, 61 acciones a 163,39 el 09/11/2023, stop 172,359, último cierre
+  189,97, equity 11601,44642, PnL bruto no realizado 1621,38, sin señales
+  pendientes. Comisión de entrada inferida 19,93358, ya descontada del
+  patrimonio; no incluye futura comisión de salida. JSON confirma alcance
+  simulated/per_symbol y versión/modelo. No exige liquidación artificial.
+- Incidencia operativa de web sin usuarios/estrategias: puerto 5433 no
+  escuchaba; 5432 correspondía a AutoPromjet. Reinicio mediante start_web.bat
+  recuperó funcionamiento. No se restauraron ni migraron datos; causa exacta
+  del arranque inicial no acreditada. Usar lanzador habitual y no tocar 5432.
+
+### Pendientes explícitos y siguiente conversación
+
+- MOTOR-01: implementación consolidada y validación funcional representativa
+  completada; quedan prueba visual de los ajustes .4 (nueva tanda, no cambiar
+  anteriores), ejecución programada real del Scheduler y entrega de correo
+  pendientes. No habilitar Scheduler ni desplegar sin autorización. Revisar
+  presentación de comisión de entrada abierta y etiqueta de último cambio.
+  Manual/ayudas e impacto funcional deben revisarse antes de promoción.
+- **Siguiente línea: INC-GRAF-01**, en una conversación nueva. Revalidar
+  diagnóstico histórico contra b3b6b34 o HEAD actual. Regenerar bajo demanda
+  desde configuración efectiva guardada; no mezclar parámetros actuales,
+  no escribir SQL, no guardar HTML completo ni crear tandas/correos al mirar.
+  No se exige compatibilidad gráfica retroactiva; no borrar históricos.
+  Si difieren datos/motor/resultados, advertir que es recálculo y no confundir
+  cabecera histórica con gráfico nuevo. Preservar gráfico nativo completo.
+- Incluir capa opcional de stop escalonado, vinculada a cada operación:
+  entrada confirmada, ACT_SL, motivo y fecha de cálculo/entrada en vigor,
+  salida efectiva por stop (incluidos gaps) o técnica; cortar al cierre y
+  mantener hasta última vela si abierta. No interpolar ni anticipar niveles.
+  Mostrar compras abiertas, patrimonio aun sin trades cerrados, señales
+  pendientes diferenciadas y herramientas/leyenda nativas. Verificar con
+  tandas 7/8/9 y casos originales INC-GRAF-01; no fabricar cierre artificial.
+- Después: retorno obligatorio a FUND-01A.5 D.3.3, verificador del CSV global
+  de 83.647 filas; continuar D.4-D.7, E, F, G, H. Conservar evidencia previa.
+  Revisar significado de fecha de señal, ejecución, stop vigente/activación,
+  fecha de referencia fundamental; no atribuir causalidad fundamental a las
+  exportaciones técnicas auditadas. DATOS-01 sigue pendiente de priorización.
+- Coordinar MOTOR-02/03 evitando repetir alcance ya cubierto y revisar riesgos
+  residuales. CARTERA-01..10 sigue planificación futura, sin capital compartido
+  ni cartera real implementados. Mantener el principio de extensibilidad.
+- Agrupar comprobaciones independientes y actualizar documentación al cierre
+  de cada línea según acuerdo del usuario. En la nueva conversación consultar
+  documentos vigentes y confirmar Git/entorno, sin asumir sincronización de ZIP.
+
 ## MOTOR-01 - contrato aprobado y evolución hacia carteras (07/12/2026)
 
 Este apartado prevalece sobre las decisiones y próximos pasos históricos

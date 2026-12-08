@@ -1,5 +1,49 @@
 # Arquitectura de TradingCore
 
+## Motor de ejecución vigente en desarrollo (08/12/2026)
+
+Referencia de código consolidado: `b3b6b34`, versión de modelo
+`motor01_native_v1`. La arquitectura objetivo inferior sigue vigente para
+CARTERA; esta sección describe lo implementado en MOTOR-01, no producción.
+
+- `trading_engine/core/execution_model.py`: contrato de modelos y versión;
+  `close_open` por defecto y `close_close` comparativo. Ambos con
+  `finalize_trades=False`; señales de mercado de la vela final pueden quedar
+  pendientes. No equivale al modelo legacy con liquidación artificial.
+- `execution_journal.py`, `Logica_Trading.py` y `System` en
+  `scenarios/BacktestWeb/estrategia_system.py`: asociación por tag de
+  solicitud, ejecución confirmada y contexto técnico. Operaciones nativas
+  abiertas/cerradas son fuente económica; eventos ACT_SL no son trades.
+  Registrar motivo y nivel de stop vigente aunque el motor pierda SL tras gap.
+- `Backtest_Runner.py`: activa la protección nativa para System, consolida
+  historial y estado final por símbolo, expone modelo y versión. Bróker
+  procesa vela antes de estrategia; nuevo stop calculado al cierre no se
+  aplica retroactivamente. Stop inicial con orden de entrada; Low <= stop
+  activa salida de posición larga; gaps estimados por motor. Las variantes
+  de cálculo base, break-even, swing y RSI permanecen diferenciadas.
+- Estado final con esquema 1: alcance simulated/per_symbol, fecha de corte,
+  último cierre, patrimonio, capital, comisión, número de trades cerrados,
+  posiciones abiertas (tag, entrada, cantidad, stop, valor a mercado y PnL
+  bruto no realizado) y señales pendientes. Patrimonio incluye costes ya
+  incurridos, no una liquidación hipotética. No es contabilidad de cartera real.
+- BacktestWeb: selector, configuración tipada, DBStore y
+  `execution_metadata.py` preservan modelo/versionado y estado en JSON de
+  configuración existente (`_execution_state`), sin nueva tabla/migración.
+  Contexto de ejecución guarda tamaño y comisión total de cierre; fecha de
+  señal diferenciada de ejecución. El stop nativo efectivo se persiste desde
+  el runner. Históricos sin modelo acreditado permanecen identificados como
+  tales. Exportación JSON complementaria; CSV individual mantiene columnas.
+- Scheduler consume la configuración tipada y el motor compartido; pruebas
+  de integración con dependencias sustituidas. Informes de simulación, no
+  confirmación de operaciones reales. Ejecución programada real pendiente.
+- INC-GRAF-01 pendiente: regeneración bajo demanda desde configuración
+  histórica, sin escrituras SQL ni HTML persistido. Conservar herramientas
+  nativas, curva de patrimonio y posiciones abiertas; representar stop
+  escalonado vigente, no interpolado, con fecha de cálculo/vigencia y motivo,
+  vinculado a tag. Señales pendientes distintas de ejecuciones. No reactivar
+  finalización artificial para dibujar trades. Contrastar gráfico recalculado
+  con historial y advertir diferencias de datos/versión; diseño aún pendiente.
+
 ## Principios transversales y arquitectura objetivo (07/12/2026)
 
 Diseño aprobado como dirección futura, no descripción del código instalado.
