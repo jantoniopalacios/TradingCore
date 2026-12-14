@@ -1,5 +1,43 @@
 # Hoja de ruta de TradingCore
 
+## Planificación vigente acordada (14/12/2026)
+
+FUND-01A.5 cerrado y consolidado en `eb67bed`, según confirmación del responsable. La referencia de validación previa permanece en el handoff. Esta planificación prevalece sobre los órdenes y próximos pasos históricos, sin eliminar sus evidencias ni los pendientes residuales. Estado Git local y producción pendientes de reconfirmación.
+
+| Orden | ID | Entrega prevista |
+|---:|---|---|
+| 1 | MOM-01 | Incorporar Momentum como indicador técnico (prioridad urgente). |
+| 2 | HIST-01 | Revisar utilidad y presentación del historial SQL y operaciones detalladas. |
+| 3 | FUND-02 | Cobertura, continuidad, vigencia y suficiencia EPS. |
+| 4 | DATOS-01 | Diagnóstico de calidad OHLCV. |
+| 5 | FUND-03 | Contrato de datos y evaluación de proveedores. |
+| 6 | FUND-07.1 | Atomicidad y concurrencia de archivos fundamentales. |
+| 7 | FUND-04/05/06 | Nuevas métricas e históricos fiables por métrica. |
+| 8 | FUND-07 restante | Actualización independiente, reintentos y seguimiento. |
+| 9 | FUND-08 | Nuevas valoraciones y filtros opcionales. |
+| 10 | MOTOR-02/03 | Auditorías residuales, sin duplicar MOTOR-01; pendientes gráficos aplicables. |
+| 11 | SQL-01/02 | Respaldo y recuperación; adelantar ante migraciones, borrados reales o intervenciones de riesgo. |
+| 12 | SCHED-01/02/03 | Scheduler y correo. |
+| 13 | RET-01/02 | Retención y auditoría de posibles duplicados. |
+| Transversal | MANT | Medición, rendimiento y mantenimiento. |
+| Futura | CARTERA-01..10 | Selección, simulación y gestión de carteras. |
+
+Orden flexible, acordado como planificación general, no como aprobación de implementación, fórmulas, interfaces ni calendario. FUND-07.1 identifica la parte de seguridad adelantada; el alcance interno de FUND-07 se concretará en su conversación. Preservar todos los IDs existentes.
+
+### Nuevos bloques
+
+- **MOM-01:** diseñar Momentum, evaluar variantes de cálculo, señales, filtros y combinación con indicadores existentes. Revisar configuración, persistencia, motor, gráficos, historial, exportaciones, Scheduler y documentación. Preservar causalidad, OR/AND, Buy & Hold y compatibilidad cuando esté desactivado. Fórmula, parámetros, alcance y entorno se decidirán tras revisar el código vigente; no se presupone migración SQL.
+- **HIST-01:** revisar utilidad, significado y disponibilidad de columnas del resumen y detalle SQL; estudiar métricas adicionales, formato y agrupación/filtrado de ACT_SL. Los eventos de gestión no son operaciones económicas. No autorizar borrado de eventos ni modificación del historial por este acuerdo. Posible división en diagnóstico, resumen y detalle, pendiente de concretar. Preservar trazabilidad, permisos y exportaciones.
+
+### Entornos y forma de trabajo
+
+Elegir ENVY o servidor al iniciar cada incremento según riesgo funcional y operativo, no solo cambios PostgreSQL. ENVY preferente para migraciones, motor, indicadores, cálculos, concurrencia y pruebas de riesgo; cambios de presentación o documentación de bajo riesgo pueden desarrollarse en el servidor de forma aislada de la instancia activa. Verificar Git y pruebas antes de editar. Validar y autorizar explícitamente la promoción o despliegue; no activar Scheduler ni modificar datos reales sin autorización. Adelantar recuperación SQL cuando corresponda.
+
+Una conversación independiente por incremento; precisar requisitos allí, agrupar comprobaciones independientes en PowerShell y solicitar confirmación solo ante decisiones relevantes o acciones que requieran autorización. Actualizar handoff, roadmap, arquitectura cuando cambien contratos, manual e impacto funcional según corresponda.
+
+**Siguiente conversación: MOM-01 — Diseño e integración del indicador Momentum.** Comenzar por diagnóstico y diseño funcional, sin modificaciones de código hasta acordar el alcance.
+
+
 ## Estado vigente - FUND-01A.5 cerrado (14/12/2026)
 
 FUND-01A.5: validacion integral completada satisfactoriamente.

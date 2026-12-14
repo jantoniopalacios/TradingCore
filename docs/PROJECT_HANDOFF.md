@@ -1,5 +1,16 @@
 # TradingCore - Handoff de continuidad
 
+## Continuidad vigente — planificación acordada (14/12/2026)
+
+- FUND-01A.5 cerrado y consolidado en `eb67bed`, según confirmación del responsable. Referencia anterior de validación: `3ba7397`, 600 pruebas superadas y dos stashes preservados. No se ha reconfirmado el estado actual de Git, stashes, pruebas ni producción en esta conversación.
+- Próxima funcionalidad: **MOM-01 — Diseño e integración del indicador Momentum**, en conversación independiente. Prioridad urgente. Acordar fórmula, señales, filtros, parámetros e integración tras revisar código vigente; no iniciar cambios de código antes del acuerdo de alcance.
+- Siguiente bloque: **HIST-01 — Rediseño del historial SQL y operaciones detalladas**. Revisar utilidad de columnas, métricas adicionales, formato y presentación de ACT_SL. No eliminar eventos ni reescribir históricos por este acuerdo.
+- Orden posterior: FUND-02, DATOS-01, FUND-03, FUND-07.1 (atomicidad/concurrencia), FUND-04/05/06, FUND-07 restante, FUND-08, MOTOR-02/03, SQL-01/02, SCHED-01/02/03, RET-01/02. MANT transversal y CARTERA futura. Prioridades flexibles; detalle canónico en ROADMAP. Preservar pendientes residuales anteriores y adelantar recuperación SQL ante riesgos de datos.
+- Entorno a decidir por incremento según riesgo: ENVY preferente para pruebas de motor, indicadores, cálculos, concurrencia y cambios PostgreSQL; servidor posible para cambios de bajo riesgo, aislados de la instancia activa. No implica autorización de despliegue. Mantener Scheduler desactivado hasta revisión y autorización; preservar stashes, datos y configuraciones.
+- Agrupar comprobaciones independientes de PowerShell y solicitar confirmación solo cuando sea imprescindible. Antes de editar, reconfirmar rama, HEAD, árbol de trabajo, stashes, entorno y regresión pertinente. Usar código actualizado del repositorio como fuente de verdad.
+- Este acuerdo es de planificación, no de implementación. No modifica contratos de arquitectura, fórmulas, estrategias ni datos. Sin impacto funcional esperado sobre los resultados de las estrategias. Revisar manual, ayudas e impacto en cada entrega. No se han realizado commits, push ni despliegues en esta conversación.
+
+
 ## FUND-01A.5 - Validacion integral cerrada (14/12/2026)
 
 Estado vigente: FUND-01A.5 cerrado tecnicamente.
