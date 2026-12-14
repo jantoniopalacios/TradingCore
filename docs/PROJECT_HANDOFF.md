@@ -1,5 +1,19 @@
 # TradingCore - Handoff de continuidad
 
+## MOM-01 — Validación funcional concluida; consolidación pendiente (14/12/2026)
+
+Esta sección prevalece sobre la planificación anterior. ENVY-JUANTXU, rama `feature/momentum` creada desde `0b8224b`, Python 3.13.7 (.venv). Dos stashes preexistentes preservados al inicio. Sin commits, push ni despliegue de MOM-01; comprobar nuevamente Git antes de consolidar. Último estado comunicado: 12 archivos funcionales modificados y 8 nuevos.
+
+- MOM-01.2 a 01.5 y correcciones 01.6A/B/C aplicadas en ENVY. ROC porcentual del cierre y EMA del ROC (14/9 configurables), una instancia, desactivada por defecto. Ocho condiciones simétricas por lado, roles OFF/señal/filtro, cuatro filtros globales de compra. Sin migración SQL.
+- Cálculo causal, sin modificar el calentamiento automático del motor; se conserva la lógica anterior, las excepciones Buy & Hold y posición inicial de diagnóstico y los stops nativos. No hay calentamiento previo adicional.
+- Subpestaña, ayudas de controles y modal con ejemplos; configuración JSON y recuperación histórica. Panel MOM/EMA-MOM con nivel cero, integrado en gráfico nativo. Alineación visual confirmada; interacción dinámica y ayudas en navegador no confirmadas expresamente.
+- Regresión final funcional comunicada: **654 passed, 17 warnings in 12.22s**, 54 pruebas gráficas. Una advertencia nueva de Bokeh/backtesting durante la prueba de drawdown, sin fallo. Scheduler no activado; no se ha probado su ejecución real.
+- Validación real: tandas 62–66 diarias y 67–68 semanales. Tanda 64: 865 señales técnicas coherentes con las condiciones; 65/66: filtro global positivo sobre EMA, una entrada adicional al desactivar MOM y coincidencia de 1.435 valores numéricos comunes. Tanda 68: 32 señales técnicas coherentes, 68/71 registros con MOM. No se ha comprobado ejecución real mensual ni intradiaria ni contraste independiente exhaustivo contra OHLCV.
+- CSV individual: 35 columnas; global: 332 columnas y 86.610 registros en muestra, 140 segundos (aceptado). Nueve campos MOM añadidos sin eliminar los anteriores. Cobertura completa en nuevas tandas diarias 62–66; tres stops semanales de la 68 sin referencia acreditada en columnas MOM, aunque conservan contexto de protección. Las reconstrucciones no equivalen a una instantánea original garantizada.
+- Decisión del responsable: no ampliar reconstrucción de tandas antiguas ni optimizar exportación ahora. Mantener NO_DISPONIBLE en referencias ambiguas, especialmente stops no diarios. Sin reescritura SQL. La muestra global tenía 77.352 registros sin MOM, principalmente semanales antiguos; no constituye un defecto operativo de las nuevas señales.
+- Pendiente de consolidación: revisar diff, documentación y estado Git; solicitar autorización de commit. Próxima funcionalidad independiente: HIST-01. Registrar WARM-01 como mejora transversal futura, sin prioridad cerrada. Mantener Scheduler y producción sin cambios hasta autorización.
+
+
 ## Continuidad vigente — planificación acordada (14/12/2026)
 
 - FUND-01A.5 cerrado y consolidado en `eb67bed`, según confirmación del responsable. Referencia anterior de validación: `3ba7397`, 600 pruebas superadas y dos stashes preservados. No se ha reconfirmado el estado actual de Git, stashes, pruebas ni producción en esta conversación.

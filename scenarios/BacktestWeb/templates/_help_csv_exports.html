@@ -5,9 +5,9 @@
   <div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
     <div class="modal-header"><h5 class="modal-title" id="{{ modal_id }}Label">Ayuda CSV {{ 'global administrativo' if csv_global else 'individual' }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
     <div class="modal-body">
-    <p><strong>{{ '26 columnas fijas más parámetros dinámicos' if csv_global else '26 columnas fijas' }}</strong></p>
+    <p><strong>{{ '35 columnas fijas más parámetros dinámicos' if csv_global else '35 columnas fijas' }}</strong></p>
 <p>CSV separado por punto y coma (;). Importe respetando las comillas del CSV y los nombres exactos de las columnas. Los campos vacíos significan ausencia de un valor almacenado o calculable, no cero. Los ejemplos son ilustrativos; no son recomendaciones.</p>
-<p>Las primeras 11 columnas conservan los registros originales. Las últimas 15 son reconstruidas al descargar, incluso con el filtro fundamental desactivado. No se modifican operaciones, estrategias ni resultados.</p>
+<p>Las primeras 11 columnas conservan los registros originales. Las 15 fundamentales son reconstruidas al descargar, incluso con el filtro fundamental desactivado. Las nueve columnas finales corresponden a Momentum. No se modifican operaciones, estrategias ni resultados.</p>
 <p>En las nuevas simulaciones MOTOR-01, Signal_Context incluye el modelo, la cantidad ejecutada y la comisión total de la venta en su objeto <code>execution</code>. La fecha de COMPRA/VENTA corresponde a la ejecución simulada; la fecha de la señal se conserva en su contexto. Los fundamentales reconstruidos en este CSV toman como referencia la fecha de la fila; para estudiar una decisión de compra debe tenerse en cuenta también la fecha de señal conservada. ACT_SL es un evento de gestión, no una compraventa. La exportación complementaria de estado (JSON) distingue posiciones abiertas y señales pendientes; un estado nulo significa que no existe un snapshot acreditado.</p>
 <div class="table-responsive"><table class="table table-sm table-bordered align-middle"><thead><tr><th>Columna</th><th>Definición, unidad, ejemplo e interpretación</th></tr></thead><tbody>
 <tr><th scope="row"><code>{% if csv_global %}Usuario Propietario{% else %}Usuario{% endif %}</code></th><td>Identidad textual. Ej.: ana. Individual: usuario de sesión, incluso si un administrador descarga una tanda ajena. Global: propietario. Vacío: identidad no disponible.</td></tr>
@@ -36,7 +36,18 @@
 <tr><th scope="row"><code>Fund_Observaciones</code></th><td>Avisos y motivos de ausencia separados por |. Ej.: EPS_POCO_RECIENTE o LTM_EPS:MENOS_DE_4_TRIMESTRES_CONSECUTIVOS. Revisar incluso en reconstrucciones completas.</td></tr>
 <tr><th scope="row"><code>Fund_Precio_Referencia</code></th><td>Cierre diario local anterior al día operativo, moneda por acción; ej.: 100. No es Entrada ni Salida. Vacío si no se obtiene PER válido.</td></tr>
 <tr><th scope="row"><code>Fund_Fecha_Precio</code></th><td>Fecha ISO del cierre de referencia; ej.: 2025-06-13. Vacío si no se obtiene PER válido.</td></tr>
+<tr><th scope="row"><code>Momentum</code></th><td>ROC del cierre en %. Ej.: 5 significa +5 %.</td></tr>
+<tr><th scope="row"><code>Momentum_EMA</code></th><td>Media exponencial de Momentum, en %. Puede faltar durante el arranque.</td></tr>
+<tr><th scope="row"><code>Momentum_Diferencia</code></th><td>MOM menos EMA-MOM, en puntos porcentuales (pp).</td></tr>
+<tr><th scope="row"><code>Momentum_Variacion</code></th><td>MOM actual menos MOM de la vela anterior, en pp.</td></tr>
+<tr><th scope="row"><code>Momentum_EMA_Variacion</code></th><td>EMA-MOM actual menos la anterior, en pp.</td></tr>
+<tr><th scope="row"><code>Momentum_Periodo</code></th><td>Periodo ROC en velas; 14 por defecto si no consta.</td></tr>
+<tr><th scope="row"><code>Momentum_EMA_Periodo</code></th><td>Periodo EMA en velas; 9 por defecto si no consta.</td></tr>
+<tr><th scope="row"><code>Momentum_Fecha_Referencia</code></th><td>Etiqueta temporal de la vela usada; no equivale necesariamente a la fecha de ejecución.</td></tr>
+<tr><th scope="row"><code>Momentum_Origen</code></th><td>ORIGINAL: contexto registrado; RECONSTRUIDO: OHLCV local; NO_DISPONIBLE: referencia o datos insuficientes.</td></tr>
 </tbody></table></div>
+<h6>Momentum: procedencia y límites</h6>
+<p>Los valores pueden estar disponibles aunque Momentum esté desactivado. La reconstrucción usa OHLCV local, sin consultas externas, y no acredita equivalencia histórica universal. En ventas por stop no se reutiliza el contexto de establecimiento del stop como si fuera el de ejecución. Sin referencia temporal acreditada, especialmente en temporalidades no diarias, pueden faltar valores. No se completan artificialmente las tandas antiguas. Los campos vacíos no equivalen a cero.</p>
 <h6>Estados y antigüedad</h6>
 <ul><li>RECONSTRUIDO_COMPLETO: ocho métricas disponibles.</li><li>RECONSTRUIDO_PARCIAL: de una a siete.</li><li>SIN_DATOS: ninguna, sin error de fuente identificado.</li><li>ERROR_FUENTE: ninguna, con error de fuente.</li></ul>
 <p>Hasta 120 días sin aviso adicional; 121–180 poco reciente; 181–365 desactualizado; más de 365 muy desactualizado. No se eliminan automáticamente los EPS antiguos.</p>

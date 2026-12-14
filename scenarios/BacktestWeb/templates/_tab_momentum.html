@@ -1,0 +1,106 @@
+{% set help_text = {
+    'cross_zero_up': 'MOM anterior menor o igual a cero y MOM actual positivo.',
+    'cross_zero_down': 'MOM anterior mayor o igual a cero y MOM actual negativo.',
+    'positive': 'MOM actual estrictamente superior a cero.',
+    'negative': 'MOM actual estrictamente inferior a cero.',
+    'ascending': 'MOM actual superior al de la vela anterior.',
+    'descending': 'MOM actual inferior al de la vela anterior.',
+    'minimum': 'La vela anterior tiene un MOM estrictamente inferior al de las velas adyacentes. Se confirma al cierre de la vela actual.',
+    'maximum': 'La vela anterior tiene un MOM estrictamente superior al de las velas adyacentes. Se confirma al cierre de la vela actual.',
+    'cross_ema_up': 'MOM anterior inferior o igual a su EMA y MOM actual superior a su EMA.',
+    'cross_ema_down': 'MOM anterior superior o igual a su EMA y MOM actual inferior a su EMA.',
+    'above_ema': 'MOM actual estrictamente superior a su EMA.',
+    'below_ema': 'MOM actual estrictamente inferior a su EMA.',
+    'ema_positive': 'EMA-MOM actual estrictamente positiva.',
+    'ema_negative': 'EMA-MOM actual estrictamente negativa.',
+    'ema_ascending': 'EMA-MOM actual superior a la de la vela anterior.',
+    'ema_descending': 'EMA-MOM actual inferior a la de la vela anterior.'
+} %}
+{% set period_help = {'momentum_period': 'Número de velas de comparación del ROC. Valor inicial: 14.', 'momentum_ema_period': 'Número de velas de la media exponencial del ROC, no del precio. Valor inicial: 9.'} %}
+{% set active_help = 'Permite que Momentum intervenga en la estrategia. Desactivado conserva los parámetros sin afectar a las decisiones.' %}
+{% set role_help = ' OFF: ignora la condición. Señal: alternativa OR del bloque. Filtro: requisito AND de las señales del mismo bloque.' %}
+{% set global_help = ' Requisito global de compra, también para Buy & Hold cuando proceda. No genera entradas por sí solo.' %}
+<div class="d-flex align-items-center gap-2 mb-3">
+    <h2 class="mb-0">Momentum (ROC)</h2>
+    <button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#momentumInfoModal"><i class="bi bi-info-circle"></i> Ayuda</button>
+</div>
+<div class="modal fade" id="momentumInfoModal" tabindex="-1" aria-labelledby="momentumInfoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title" id="momentumInfoModalLabel">Momentum (ROC) — Guía de uso</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <h6>Qué mide</h6>
+                <p>MOM = 100 × (cierre actual / cierre de hace N velas − 1). Por ejemplo, de 100 a 105 el MOM es +5 %. Cero indica ausencia de variación; un valor positivo indica subida respecto al cierre de referencia, no necesariamente respecto a la vela anterior.</p>
+                <p>EMA-MOM suaviza el ROC mediante una media exponencial de M velas. Los valores iniciales son N = 14 y M = 9, en la temporalidad del backtest. El ROC requiere N + 1 cierres y su EMA requiere M valores consecutivos válidos de ROC. Sin datos válidos las condiciones correspondientes no se cumplen. No se añade calentamiento previo al intervalo solicitado.</p>
+                <h6>Cómo combinar condiciones</h6>
+                <ul>
+                    <li><strong>OFF:</strong> ignora la condición.</li>
+                    <li><strong>Señal:</strong> basta una señal verdadera del bloque (OR), siempre que se cumplan sus filtros.</li>
+                    <li><strong>Filtro:</strong> todas las condiciones seleccionadas como filtro del mismo bloque deben cumplirse (AND). No generan señales ni vetan señales de otros indicadores por sí solas.</li>
+                    <li><strong>Filtros globales de compra:</strong> se aplican conjuntamente a las entradas normales, incluidas las de otros indicadores y Buy &amp; Hold cuando proceda. No generan compras.</li>
+                </ul>
+                <p>Los cruces requieren dos velas válidas consecutivas. Los extremos requieren tres y se confirman en la vela actual, sin operar retrospectivamente sobre el extremo.</p>
+                <h6>Ejemplos de estrategias para comparar en backtesting</h6>
+                <p>Activa Momentum y utiliza 14/9 como punto de partida. Deja en OFF las condiciones de Momentum no indicadas y desmarca los filtros globales no mencionados.</p>
+                <ol>
+                    <li><strong>Cruce de cero:</strong> compra por cruce alcista de cero como Señal y venta por cruce bajista de cero como Señal. Desactiva las demás señales técnicas para aislar el indicador.</li>
+                    <li><strong>Cruce de su media:</strong> compra por cruce alcista MOM / EMA-MOM como Señal y MOM positivo como Filtro interno; venta por cruce bajista MOM / EMA-MOM como Señal. El filtro exige fuerza positiva en la entrada Momentum.</li>
+                    <li><strong>Confirmación de EMA del precio:</strong> conserva una estrategia EMA de compra y selecciona únicamente el filtro global MOM positivo. No actives señales de compra Momentum. Compara con la misma estrategia sin el filtro.</li>
+                    <li><strong>Salida complementaria:</strong> conserva las entradas de una estrategia existente y activa como Señal de venta el cruce bajista MOM / EMA-MOM. No activa entradas Momentum ni sustituye al stop.</li>
+                </ol>
+                <h6>Gráficos y CSV</h6>
+                <p>El panel Momentum muestra ROC, EMA-MOM y el nivel cero. Las exportaciones incluyen valores, diferencias y variaciones en puntos porcentuales, periodos, fecha de referencia y origen. Un valor reconstruido no equivale necesariamente al valor original de decisión; si no hay datos fiables se deja sin valor.</p>
+                <div class="alert alert-warning mb-0">Los ejemplos son configuraciones de prueba, no garantías de rentabilidad. Los cruces pueden producir falsas señales en mercados laterales; un periodo corto suele ser más sensible al ruido.</div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+        </div>
+    </div>
+</div>
+<p class="alert alert-info">Variaci&oacute;n porcentual del cierre respecto a N velas atr&aacute;s y EMA de Momentum. Nivel neutral: 0 %.</p>
+<div class="row mb-3 align-items-center">
+    <div class="col-md-4 form-check form-switch ms-2">
+        <input class="form-check-input" type="checkbox" role="switch" data-bs-toggle="tooltip" title="{{ active_help }}" id="momentum_active" name="momentum_active" value="True" {% if config.get('momentum_active', false)|string|lower in ['true', 'on', '1', 'yes'] %}checked{% endif %}>
+        <label class="form-check-label" for="momentum_active" title="{{ active_help }}">Activar Momentum</label>
+    </div>
+    {% for key, label, default in [('momentum_period', 'Periodo MOM', 14), ('momentum_ema_period', 'Periodo EMA-MOM', 9)] %}
+    <div class="col-md-3">
+        <label for="{{ key }}" class="form-label" title="{{ period_help[key] }}">{{ label }} (velas)</label>
+        <input class="form-control" type="number" min="1" step="1" required data-bs-toggle="tooltip" title="{{ period_help[key] }}" id="{{ key }}" name="{{ key }}" value="{{ config.get(key) or default }}">
+    </div>
+    {% endfor %}
+</div>
+<p class="small text-muted">OFF: no interviene. Se&ntilde;al: al menos una verdadera (OR). Filtro: todas las condiciones seleccionadas deben cumplirse en el mismo bloque (AND). Los filtros internos no generan se&ntilde;ales por s&iacute; solos. Con Momentum desactivado se conservan las preferencias, pero no intervienen.</p>
+{% set buy = [('cross_zero_up','Cruce alcista de cero'),('positive','MOM positivo'),('ascending','MOM ascendente'),('minimum','M&iacute;nimo confirmado'),('cross_ema_up','Cruce alcista MOM / EMA-MOM'),('above_ema','MOM superior a EMA-MOM'),('ema_positive','EMA-MOM positiva'),('ema_ascending','EMA-MOM ascendente')] %}
+{% set sell = [('cross_zero_down','Cruce bajista de cero'),('negative','MOM negativo'),('descending','MOM descendente'),('maximum','M&aacute;ximo confirmado'),('cross_ema_down','Cruce bajista MOM / EMA-MOM'),('below_ema','MOM inferior a EMA-MOM'),('ema_negative','EMA-MOM negativa'),('ema_descending','EMA-MOM descendente')] %}
+<div class="row">
+{% for side, heading, conditions in [('buy','Compra',buy),('sell','Venta',sell)] %}
+    <div class="col-lg-6 mb-3">
+        <h4>{{ heading }}</h4>
+        {% for condition, label in conditions %}
+        {% set key = 'momentum_' ~ side ~ '_' ~ condition %}
+        <div class="row align-items-center mb-2">
+            <label class="col-8 col-form-label" for="{{ key }}" title="{{ help_text[condition] }}">{{ label|safe }}</label>
+            <div class="col-4">
+                <select class="form-select form-select-sm" data-bs-toggle="tooltip" title="{{ help_text[condition] ~ role_help }}" id="{{ key }}" name="{{ key }}">
+                    {% for role, role_label in [('off','OFF'),('signal','Se&ntilde;al'),('filter','Filtro')] %}
+                    <option value="{{ role }}" {% if config.get(key, 'off') == role %}selected{% endif %}>{{ role_label|safe }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% endfor %}
+</div>
+<h4>Filtros globales de compra</h4>
+<p class="small text-muted">Todos los filtros globales activos deben cumplirse, tambi&eacute;n para Buy &amp; Hold cuando proceda. No generan compras por s&iacute; solos.</p>
+{% for condition, label in [('positive','MOM positivo'),('ascending','MOM ascendente'),('above_ema','MOM superior a EMA-MOM'),('ema_ascending','EMA-MOM ascendente')] %}
+{% set key = 'momentum_global_' ~ condition %}
+<div class="form-check mb-2">
+    <input class="form-check-input" type="checkbox" data-bs-toggle="tooltip" title="{{ help_text[condition] ~ global_help }}" id="{{ key }}" name="{{ key }}" value="True" {% if config.get(key, false)|string|lower in ['true','on','1','yes'] %}checked{% endif %}>
+    <label class="form-check-label" for="{{ key }}" title="{{ help_text[condition] ~ global_help }}">{{ label }}</label>
+</div>
+{% endfor %}

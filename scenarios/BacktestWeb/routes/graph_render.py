@@ -284,6 +284,35 @@ def _augment_native_layout(layout, stats):
     operation_markers = [r for r in price.renderers if r.name in ('Compra', 'Venta')]
     price.renderers = [r for r in price.renderers if r not in operation_markers] + operation_markers
 
+    from trading_engine.indicators.Filtro_Momentum import momentum_roc, momentum_ema
+    n = getattr(strategy, 'momentum_period', 14)
+    m = getattr(strategy, 'momentum_ema_period', 9)
+    mom = momentum_roc(source.data['Close'], n)
+    ema = momentum_ema(mom, m)
+    panel = figure(title=f'Momentum ({n}) / EMA-MOM ({m})', height=170,
+                   x_range=price.x_range, width=price.width,
+                   sizing_mode=price.sizing_mode or 'stretch_width',
+                   tools='', toolbar_location=None, y_axis_label='%')
+    for attr in ('min_border_left', 'min_border_right', 'min_border_top',
+                 'min_border_bottom', 'outline_line_color'):
+        setattr(panel, attr, getattr(price, attr))
+    for tool in price.tools:
+        if isinstance(tool, CrosshairTool):
+            panel.add_tools(tool)
+    ms = ColumnDataSource(dict(index=bars, datetime=dates, mom=mom, ema=ema))
+    for key, label, color in [('mom', 'Momentum', '#2563eb'), ('ema', 'EMA-MOM', '#d97706')]:
+        line = panel.line('index', key, source=ms, legend_label=label, color=color, line_width=2)
+        panel.add_tools(HoverTool(renderers=[line], tooltips=[('Fecha', '@datetime{%F %T}'),
+            (label, '@' + key + '{0.0000}')], formatters={'@datetime': 'datetime'}))
+    from bokeh.models import Span
+    panel.add_layout(Span(location=0, dimension='width', line_dash='dashed'))
+    panel.legend.click_policy = 'hide'
+    bottom = max(layout.children, key=lambda child: child[1])[0]
+    panel.xaxis.formatter = bottom.xaxis[0].formatter
+    panel.xaxis.ticker = bottom.xaxis[0].ticker
+    bottom.xaxis.visible = False
+    layout.children = list(layout.children) + [(panel, max(c[1] for c in layout.children) + 1, 0)]
+
     if any(axis.axis_label == 'Equity' for child, *_ in layout.children
            for axis in getattr(child, 'yaxis', ())):
         return layout

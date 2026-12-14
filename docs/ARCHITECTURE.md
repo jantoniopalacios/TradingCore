@@ -1,5 +1,18 @@
 # Arquitectura de TradingCore
 
+## MOM-01 — Indicador Momentum (14/12/2026)
+
+`trading_engine/indicators/Filtro_Momentum.py` contiene ROC = 100 × (Close[t] / Close[t-n] − 1) y EMA del ROC con `adjust=False`, `min_periods=m`, reinicio tras valores no finitos. Precios no positivos o no finitos no son utilizables. Periodos enteros positivos, valores iniciales 14/9. Las condiciones utilizan exclusivamente observaciones disponibles; extremos estrictos de tres velas confirmados en la tercera.
+
+`estrategia_system.py` calcula las series cuando Momentum está activo sin registrarlas en `self.I()` para no prolongar el calentamiento automático; la lógica consume el prefijo disponible en cada decisión. `Logica_Trading.py` combina señales internas OR y filtros internos AND, después de los cuales las señales de indicadores se combinan OR. Los filtros globales de compra son AND e incluyen la vía B&H ordinaria; la posición inicial excepcional conserva su precedencia. Una señal de compra MOM habilitada desplaza el respaldo B&H por sí misma; solo filtros o ventas no lo hacen. Se conserva la prioridad de las salidas existentes y el stop nativo. Sin calentamiento previo WARM-01.
+
+`configuracion.py`, `routes/config_helpers.py`, `routes/helpers.py` y `_tab_momentum.html` integran parámetros escalares, roles y restauración con valores predeterminados desactivados para configuraciones anteriores. Persistencia JSON existente, sin migración SQL. `graph_render.py` incorpora MOM y EMA-MOM con nivel cero y rango horizontal nativo compartido, también cuando existe Equity; la regeneración sigue sin escribir resultados SQL.
+
+`momentum_export.py` reutiliza cálculos por símbolo, intervalo, rango y periodos durante cada descarga. Lee OHLCV local, sin proveedores ni persistencia. Prioriza contexto original con fecha de referencia salvo ventas por stop (el contexto de protección puede ser anterior). Reconstruye con etiqueta exacta de señal cuando consta; en ausencia de esta, solo diario con vela estrictamente anterior al día operativo. Referencias ambiguas o datos insuficientes quedan NO_DISPONIBLE; se admite cobertura parcial de campos numéricos durante el arranque. No se amplía reconstrucción de históricos antiguos por decisión funcional. Las dos exportaciones añaden nueve campos MOM al final; la global también incluye parámetros dinámicos. No equivalen a instantánea histórica garantizada.
+
+Validación ENVY: 654 pruebas, tandas diarias y semanales; mensual/intradiaria y Scheduler real no comprobados. Integración funcional concluida, consolidación pendiente.
+
+
 ## Regeneración gráfica histórica - INC-GRAF-01 (08/12/2026)
 
 Implementado y consolidado en desarrollo: `264f1b5` (base `50589b4`).

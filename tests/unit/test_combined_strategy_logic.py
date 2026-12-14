@@ -374,3 +374,74 @@ def test_combined_stop_never_moves_down(monkeypatch):
     # El candidato trailing seria 90, pero un stop ya situado en 95 no debe bajar.
     assert strategy.my_stop_loss == 95.0
     assert strategy.position.close_calls == 0
+
+
+def _with_momentum(strategy, values=(-1., 5.), ema=(-2., 2.)):
+    strategy.momentum_active = True
+    strategy.momentum_period = 14
+    strategy.momentum_ema_period = 9
+    strategy._momentum_values = np.array(values)
+    strategy._momentum_ema_values = np.array(ema)
+    return strategy
+
+
+def test_momentum_buy_without_other_signal(monkeypatch):
+    strategy = _with_momentum(_base_strategy(), (5.,), (2.,))
+    strategy.momentum_buy_positive = 'signal'
+    _patch_buy_pipeline(monkeypatch)
+    Logica_Trading.check_buy_signal(strategy)
+    assert strategy.buy_calls == 1
+
+
+def test_momentum_global_blocks_buy_hold(monkeypatch):
+    strategy = _with_momentum(_base_strategy())
+    strategy.ema_slow_ascendente_STATE = True
+    strategy.momentum_global_positive = True
+    _patch_buy_pipeline(monkeypatch)
+    assert not Logica_Trading._has_technical_buy_signals_enabled(strategy)
+    Logica_Trading.check_buy_signal(strategy)
+    assert strategy.buy_calls == 0
+
+
+def test_momentum_internal_filter_does_not_veto_ema(monkeypatch):
+    strategy = _with_momentum(_base_strategy())
+    strategy.ema_cruce_signal = True
+    strategy.momentum_buy_positive = 'filter'
+    _patch_buy_pipeline(monkeypatch, ema_signal=True)
+    Logica_Trading.check_buy_signal(strategy)
+    assert strategy.buy_calls == 1
+
+
+def test_momentum_disabled_does_not_veto_buy_hold(monkeypatch):
+    strategy = _with_momentum(_base_strategy())
+    strategy.momentum_active = False
+    strategy.momentum_buy_positive = 'signal'
+    strategy.momentum_global_positive = True
+    strategy.ema_slow_ascendente_STATE = True
+    _patch_buy_pipeline(monkeypatch)
+    Logica_Trading.check_buy_signal(strategy)
+    assert strategy.buy_calls == 1
+
+
+def test_momentum_sell_without_other_indicators(monkeypatch):
+    strategy = _with_momentum(_base_strategy(position_active=True))
+    strategy.momentum_sell_negative = 'signal'
+    _patch_position_management(monkeypatch)
+    Logica_Trading.manage_existing_position(strategy)
+    assert strategy.position.close_calls == 1
+    assert strategy._execution_journal.exit_signals['TC-1']['Descripcion'] == 'Momentum: negative'
+
+
+def test_momentum_context_uses_current_bar_not_future():
+    import json
+    strategy = _with_momentum(_base_strategy())
+    strategy.data.Close = np.array([100., 101.])
+    strategy.data.index = pd.date_range('2026-01-01', periods=2)
+    strategy._momentum_values = np.array([-1., 5., 99.])
+    strategy._momentum_ema_values = np.array([-2., 2., 88.])
+    strategy.momentum_buy_cross_zero_up = 'signal'
+    assert Logica_Trading._momentum_signal(strategy, 'buy')[0]
+    context = json.loads(Logica_Trading._build_signal_context(strategy, {'Momentum': 'test'}, 101.))
+    assert context['indicadores']['Momentum']['valor'] == 5.
+    assert context['indicadores']['Momentum']['variacion'] == 6.
+    assert context['indicadores']['Momentum']['fecha_referencia'] == '2026-01-02 00:00:00'

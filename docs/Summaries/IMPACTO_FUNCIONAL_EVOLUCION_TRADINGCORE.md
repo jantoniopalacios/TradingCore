@@ -1,8 +1,16 @@
 # Impacto funcional de la evolución de TradingCore
 
-**Última actualización:** 03/12/2026
+**Última actualización:** 14/12/2026
 **Estado:** documento vivo
 **Audiencia:** propietario del sistema, administrador y cualquier persona que necesite entender cómo los cambios del plan pueden afectar a los resultados sin entrar en detalles de programación.
+
+## MOM-01 — Momentum (14/12/2026)
+
+Se añade un indicador opcional ROC del cierre y su EMA, con periodos 14/9 configurables, señales y filtros internos y globales, ayuda contextual, configuración persistente y panel gráfico. Activarlo puede cambiar entradas, salidas, rentabilidad y exposición. Desactivado no debe cambiar la operativa existente ni el arranque automático del motor. El nuevo filtro positivo sobre EMA excluyó una entrada de AAPL en la comparación 65/66; no se infiere una mejora de rentabilidad general.
+
+Ambas exportaciones añaden nueve columnas, de modo que el CSV individual pasa a 35; el global de muestra tiene 332. Los consumidores deben identificar campos por nombre. Los valores originales y reconstruidos se distinguen; pueden faltar datos en históricos antiguos y stops no diarios. No se reescriben registros SQL ni se amplía la reconstrucción antigua. Exportación global de 86.610 registros en 140 segundos aceptada.
+
+Validación comunicada en ENVY: 654 pruebas superadas y 17 advertencias, tandas diarias y semanales, gráfico corregido y comparación de filtro activo/inactivo. Temporalidades mensual e intradiaria no validadas en ejecución real; Scheduler no activado. Consolidación Git pendiente; sin despliegue. WARM-01 queda para una mejora futura independiente.
 
 ## FUND-01A.4 — Ayuda contextual y Manual de Usuario (03/12/2026)
 

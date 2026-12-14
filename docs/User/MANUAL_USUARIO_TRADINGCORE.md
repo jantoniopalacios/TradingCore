@@ -1,6 +1,6 @@
 # Manual de Usuario de TradingCore
 
-**Última actualización:** 03/12/2026
+**Última actualización:** 14/12/2026
 **Audiencia:** usuarios de la interfaz web de TradingCore
 **Alcance:** uso funcional de la aplicación. No incluye instalación, arranque/parada del servidor, Git, PowerShell, PostgreSQL, código fuente ni tareas de administración.
 
@@ -257,6 +257,23 @@ Si `bb_buy_crossover` está desactivado, Bollinger no genera una compra por simp
 
 Con `bb_sell_crossover` activado, Bollinger genera una salida técnica cuando el precio cruza a la baja la banda superior o cuando cruza a la baja la SMA central.
 
+### 14.1 Momentum (ROC)
+
+Momentum mide el cambio porcentual del cierre respecto a n velas anteriores: 100 × (cierre actual / cierre anterior de n velas − 1). EMA-MOM suaviza esa serie mediante una media exponencial de m velas. Los periodos iniciales son 14 y 9; dependen de la temporalidad seleccionada. No se producen condiciones que requieran datos todavía no válidos. No existe un calentamiento previo adicional al periodo solicitado.
+
+Active Momentum para utilizarlo en decisiones. Cada condición de compra o venta tiene tres roles: OFF (ignorada), Señal (al menos una señal del bloque debe cumplirse) o Filtro (todos los filtros internos del bloque deben cumplirse). Un filtro interno no genera señal por sí solo ni bloquea otras familias. Las ocho parejas de condiciones son: cruce de cero, signo positivo/negativo, ascenso/descenso, mínimo/máximo local confirmado en la vela siguiente, cruce con EMA-MOM, posición por encima/debajo de EMA-MOM, signo de EMA-MOM y ascenso/descenso de EMA-MOM.
+
+Los cuatro filtros globales de compra (MOM positivo, ascendente, superior a EMA-MOM y EMA-MOM ascendente) exigen todas las condiciones seleccionadas también para entradas de otros indicadores o B&H ordinario; no impiden ventas ni stops. La posición inicial de diagnóstico es excepcional. Desactivar Momentum anula sus señales y filtros, incluso si quedan seleccionados.
+
+Ejemplos de configuración para backtests, no recomendaciones de inversión:
+
+- Cruce de cero: compra cruce alcista y venta cruce bajista como Señal; demás condiciones OFF.
+- Cruce de media: compra cruce alcista MOM/EMA-MOM como Señal y MOM positivo como Filtro; venta cruce bajista como Señal.
+- Confirmación EMA: todas las condiciones internas MOM OFF y filtro global MOM positivo activado, junto a una estrategia EMA.
+- Salida adicional: conservar la entrada existente y habilitar cruce bajista MOM/EMA-MOM como Señal de venta.
+
+El botón Ayuda y las explicaciones al pasar el ratón complementan estas instrucciones. El gráfico muestra ambas curvas con nivel cero y periodos. Las señales se evalúan sobre velas disponibles; la ejecución puede ocurrir en una vela posterior según el modelo. En mercados laterales los cruces pueden ser frecuentes y generar costes.
+
 ## 15. Volumen
 
 El filtro de **Volumen** confirma que una posible entrada tenga suficiente participación del mercado. En la implementación actual utiliza como referencia una **SMA de volumen (V-SMA)**.
@@ -482,7 +499,7 @@ Cuando compare dos backtests, compruebe que símbolos, fechas, intervalo, capita
 
 ### 24.1 Exportaciones CSV de operaciones
 
-Desde Historial SQL, utilice la descarga de una tanda o, si es administrador, la exportación global. Los iconos de ayuda junto a las descargas abren las guías correspondientes. El CSV individual contiene 26 columnas; el global añade las claves dinámicas ordenadas por nombre entre las 11 originales y las 15 fundamentales. Cada fila es un registro de compra o venta, no una operación cerrada necesariamente. Importe con separador punto y coma, respetando comillas y nombres exactos; no divida manualmente las filas por punto y coma. Los valores estructurados pueden ser JSON. Los consumidores externos deben localizar columnas por nombre exacto y revisar posibles colisiones de nombres dinámicos; END_DATE y end_date son distintas. Preserve el archivo original y evite convertir automáticamente fechas, porcentajes y ceros iniciales. Los ejemplos no son recomendaciones.
+Desde Historial SQL, utilice la descarga de una tanda o, si es administrador, la exportación global. Los iconos de ayuda junto a las descargas abren las guías correspondientes. El CSV individual contiene 35 columnas; el global añade las claves dinámicas ordenadas por nombre entre las 11 originales y las 15 fundamentales, seguidas de nueve columnas Momentum. Cada fila es un registro de compra, venta o gestión (ACT_SL), no necesariamente una operación cerrada. Importe con separador punto y coma, respetando comillas y nombres exactos; no divida manualmente las filas por punto y coma. Los valores estructurados pueden ser JSON. Los consumidores externos deben localizar columnas por nombre exacto y revisar posibles colisiones de nombres dinámicos; END_DATE y end_date son distintas. Preserve el archivo original y evite convertir automáticamente fechas, porcentajes y ceros iniciales. Los ejemplos no son recomendaciones.
 
 #### Columnas fijas de ambas descargas
 
@@ -514,6 +531,44 @@ Desde Historial SQL, utilice la descarga de una tanda o, si es administrador, la
 | `Fund_Observaciones` | Avisos y motivos de ausencia separados por \|. Ej.: EPS_POCO_RECIENTE o LTM_EPS:MENOS_DE_4_TRIMESTRES_CONSECUTIVOS. Revisar incluso en reconstrucciones completas. |
 | `Fund_Precio_Referencia` | Cierre diario local anterior al día operativo, moneda por acción; ej.: 100. No es Entrada ni Salida. Vacío si no se obtiene PER válido. |
 | `Fund_Fecha_Precio` | Fecha ISO del cierre de referencia; ej.: 2025-06-13. Vacío si no se obtiene PER válido. |
+
+| `Momentum` | ROC del cierre, %. |
+| `Momentum_EMA` | EMA del ROC, %. |
+| `Momentum_Diferencia` | MOM menos EMA-MOM, puntos porcentuales. |
+| `Momentum_Variacion` | MOM actual menos anterior, puntos porcentuales. |
+| `Momentum_EMA_Variacion` | EMA-MOM actual menos anterior, puntos porcentuales. |
+| `Momentum_Periodo` | Número de velas del ROC. |
+| `Momentum_EMA_Periodo` | Número de velas de EMA-MOM. |
+| `Momentum_Fecha_Referencia` | Etiqueta de la vela de referencia, no necesariamente fecha de ejecución. |
+| `Momentum_Origen` | ORIGINAL, RECONSTRUIDO o NO_DISPONIBLE. |
+
+ORIGINAL procede del contexto técnico registrado; RECONSTRUIDO se calcula con OHLCV local y periodos de la configuración (14/9 si no constan). Puede existir incluso con Momentum desactivado. No garantiza equivalencia histórica universal. En stops se evita confundir el momento de establecimiento de la protección con el de ejecución; en temporalidades no diarias sin fecha de señal acreditada pueden quedar campos vacíos. Los históricos antiguos no se completan artificialmente. Un campo EMA puede faltar durante el arranque aun con ROC disponible. Las ayudas CSV describen las 35 columnas fijas y los parámetros dinámicos de Momentum.
+
+Parámetros dinámicos de Momentum (solo CSV global):
+
+- `momentum_active`: Activa la intervención operativa del indicador. Formato: Booleano.
+- `momentum_period`: Periodo ROC (14 por defecto). Formato: Velas.
+- `momentum_ema_period`: Periodo EMA-MOM (9 por defecto). Formato: Velas.
+- `momentum_buy_cross_zero_up`: Cruce alcista de cero: condición de compra. Formato: off / signal / filter.
+- `momentum_buy_positive`: MOM positivo: condición de compra. Formato: off / signal / filter.
+- `momentum_buy_ascending`: MOM ascendente: condición de compra. Formato: off / signal / filter.
+- `momentum_buy_minimum`: Mínimo confirmado: condición de compra. Formato: off / signal / filter.
+- `momentum_buy_cross_ema_up`: Cruce alcista MOM/EMA-MOM: condición de compra. Formato: off / signal / filter.
+- `momentum_buy_above_ema`: MOM superior a EMA-MOM: condición de compra. Formato: off / signal / filter.
+- `momentum_buy_ema_positive`: EMA-MOM positiva: condición de compra. Formato: off / signal / filter.
+- `momentum_buy_ema_ascending`: EMA-MOM ascendente: condición de compra. Formato: off / signal / filter.
+- `momentum_sell_cross_zero_down`: Cruce bajista de cero: condición de venta. Formato: off / signal / filter.
+- `momentum_sell_negative`: MOM negativo: condición de venta. Formato: off / signal / filter.
+- `momentum_sell_descending`: MOM descendente: condición de venta. Formato: off / signal / filter.
+- `momentum_sell_maximum`: Máximo confirmado: condición de venta. Formato: off / signal / filter.
+- `momentum_sell_cross_ema_down`: Cruce bajista MOM/EMA-MOM: condición de venta. Formato: off / signal / filter.
+- `momentum_sell_below_ema`: MOM inferior a EMA-MOM: condición de venta. Formato: off / signal / filter.
+- `momentum_sell_ema_negative`: EMA-MOM negativa: condición de venta. Formato: off / signal / filter.
+- `momentum_sell_ema_descending`: EMA-MOM descendente: condición de venta. Formato: off / signal / filter.
+- `momentum_global_positive`: MOM positivo: filtro global de compra. Formato: Booleano.
+- `momentum_global_ascending`: MOM ascendente: filtro global de compra. Formato: Booleano.
+- `momentum_global_above_ema`: MOM superior a EMA-MOM: filtro global de compra. Formato: Booleano.
+- `momentum_global_ema_ascending`: EMA-MOM ascendente: filtro global de compra. Formato: Booleano.
 
 Los campos vacíos significan ausencia de un valor almacenado o calculable, no cero. Para las columnas originales no se garantiza la fecha ni precio efectivos de ejecución, ni una escala homogénea de retornos históricos. No deduzca PnL absoluto restando precios sin considerar tamaño y costes.
 

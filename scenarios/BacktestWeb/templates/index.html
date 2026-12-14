@@ -155,6 +155,7 @@
                     <button type="button" class="nav-link" id="tab-ema" data-bs-toggle="pill" data-bs-target="#sub-ema">EMA</button>
                     <button type="button" class="nav-link" id="tab-rsi" data-bs-toggle="pill" data-bs-target="#sub-rsi">RSI</button>
                     <button type="button" class="nav-link" id="tab-macd" data-bs-toggle="pill" data-bs-target="#sub-macd">MACD</button>
+                    <button type="button" class="nav-link" id="tab-momentum" data-bs-toggle="pill" data-bs-target="#sub-momentum">Momentum</button>
                     <button type="button" class="nav-link" id="tab-atr" data-bs-toggle="pill" data-bs-target="#sub-atr">ATR</button>
                     <button type="button" class="nav-link" id="tab-stoch" data-bs-toggle="pill" data-bs-target="#sub-stoch">Estocástico</button>
                     <button type="button" class="nav-link" id="tab-bb" data-bs-toggle="pill" data-bs-target="#sub-bb">Bollinger</button>
@@ -165,6 +166,7 @@
                     <div class="tab-pane" id="sub-ema">{% include '_tab_ema.html' %}</div>
                     <div class="tab-pane" id="sub-rsi">{% include '_tab_rsi.html' %}</div>
                     <div class="tab-pane" id="sub-macd">{% include '_tab_macd.html' %}</div>
+                    <div class="tab-pane" id="sub-momentum">{% include '_tab_momentum.html' %}</div>
                     <div class="tab-pane" id="sub-atr">{% include '_tab_atr.html' %}</div>
                     <div class="tab-pane" id="sub-stoch">{% include '_tab_stoch.html' %}</div>
                     <div class="tab-pane" id="sub-bb">{% include '_tab_bb.html' %}</div>
@@ -601,6 +603,7 @@
         if (hasChecked('macd')) activeIndicators.push('MACD');
         if (hasChecked('stoch_fast') || hasChecked('stoch_mid') || hasChecked('stoch_slow')) activeIndicators.push('STOCH');
         if (hasChecked('bb_active')) activeIndicators.push('BB');
+        if (hasChecked('momentum_active')) activeIndicators.push('MOM');
 
         if (hasChecked('breakeven_enabled')) riskFlags.push('BE');
         if (hasChecked('stoploss_swing_enabled')) riskFlags.push('SWING');

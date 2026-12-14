@@ -1,4 +1,4 @@
-<p>Los 271 nombres corresponden a la muestra de 297 columnas del 03/12/2026, no a un esquema fijo. Se exportan valores almacenados por resultado, no mediciones por vela. Una clave puede estar presente aun desactivada; un vacío puede significar clave ausente, nulo o cadena vacía, no cero, False ni valor predeterminado. Las unidades y ejemplos describen el código revisado, no garantizan la escala de cada configuración antigua. No inferir efectos de claves no acreditadas ni de versiones distintas. Si aparece una clave nueva, consultar al administrador. No compartir datos personales ni configuraciones ajenas.</p>
+<p>Los 271 nombres anteriores a MOM-01 corresponden a la muestra de 297 columnas del 03/12/2026, no a un esquema fijo. Se exportan valores almacenados por resultado, no mediciones por vela. Una clave puede estar presente aun desactivada; un vacío puede significar clave ausente, nulo o cadena vacía, no cero, False ni valor predeterminado. Las unidades y ejemplos describen el código revisado, no garantizan la escala de cada configuración antigua. No inferir efectos de claves no acreditadas ni de versiones distintas. Se documentan además las 23 claves Momentum; el número total exportado depende de los resultados almacenados. Si aparece una clave nueva, consultar al administrador. No compartir datos personales ni configuraciones ajenas.</p>
 <p>En EMA v2 se exigen todas las condiciones activas de cada lado (AND); en v3 al menos una señal activa verdadera y todos los filtros activos verdaderos del mismo bloque. Los filtros internos no vetan por sí solos otras vías de compra. Separación con signo S = 100 × (rápida − lenta) / |lenta|; absoluta = |S|. Ejemplo: 105 y 100 dan +5 % y 5 %. Si lenta es cero o faltan datos no hay separación válida. Los extremos se confirman en la tercera vela; no se anticipan. La presencia de un rol no activa la condición. Para tendencia, cambio relativo = 100 × |actual − anterior| / |anterior|; para distancia, diferencia de separaciones absolutas en pp. El modo per_bar de tendencia compara cada par separado por lookback desplazado una vela; en distancia compara tramos separados por lookback. cumulative comprueba los tramos y el cambio total.</p>
 <details class="mb-2"><summary><strong>Global y operativo (20)</strong></summary><div class="table-responsive"><table class="table table-sm table-bordered"><thead><tr><th>Parámetro</th><th>Clasificación</th><th>Interpretación</th><th>Unidad / formato</th><th>Ejemplo</th></tr></thead><tbody>
 <tr><th scope="row"><code>END_DATE</code></th><td>Interno / operativo</td><td>Clave alternativa de fecha final; end_date tiene prioridad cuando contiene valor.</td><td>Fecha</td><td>2025-06-15</td></tr>
@@ -294,4 +294,30 @@
 <tr><th scope="row"><code>volume_period</code></th><td>Vigente</td><td>Ventana de V-SMA y mínimo/máximo de referencia.</td><td>Velas</td><td>20</td></tr>
 <tr><th scope="row"><code>volumen_max_entrada</code></th><td>No acreditado</td><td>Límite de volumen declarado; aplicación efectiva no acreditada.</td><td>No acreditada</td><td>0 (ilustrativo)</td></tr>
 <tr><th scope="row"><code>volumen_min_entrada</code></th><td>No acreditado</td><td>Límite de volumen declarado; aplicación efectiva no acreditada.</td><td>No acreditada</td><td>0 (ilustrativo)</td></tr>
+</tbody></table></div></details>
+
+<details class="mb-2"><summary><strong>Momentum (23)</strong></summary><p>Los roles signal se combinan con OR y los filter con AND dentro de cada bloque. Los filtros globales de compra se combinan con AND. Las preferencias no intervienen si Momentum está desactivado.</p><div class="table-responsive"><table class="table table-sm table-bordered"><thead><tr><th>Parámetro</th><th>Interpretación</th><th>Formato</th></tr></thead><tbody>
+<tr><th scope="row"><code>momentum_active</code></th><td>Activa la intervención operativa del indicador.</td><td>Booleano</td></tr>
+<tr><th scope="row"><code>momentum_period</code></th><td>Periodo ROC (14 por defecto).</td><td>Velas</td></tr>
+<tr><th scope="row"><code>momentum_ema_period</code></th><td>Periodo EMA-MOM (9 por defecto).</td><td>Velas</td></tr>
+<tr><th scope="row"><code>momentum_buy_cross_zero_up</code></th><td>Cruce alcista de cero: condición de compra.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_buy_positive</code></th><td>MOM positivo: condición de compra.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_buy_ascending</code></th><td>MOM ascendente: condición de compra.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_buy_minimum</code></th><td>Mínimo confirmado: condición de compra.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_buy_cross_ema_up</code></th><td>Cruce alcista MOM/EMA-MOM: condición de compra.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_buy_above_ema</code></th><td>MOM superior a EMA-MOM: condición de compra.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_buy_ema_positive</code></th><td>EMA-MOM positiva: condición de compra.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_buy_ema_ascending</code></th><td>EMA-MOM ascendente: condición de compra.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_sell_cross_zero_down</code></th><td>Cruce bajista de cero: condición de venta.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_sell_negative</code></th><td>MOM negativo: condición de venta.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_sell_descending</code></th><td>MOM descendente: condición de venta.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_sell_maximum</code></th><td>Máximo confirmado: condición de venta.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_sell_cross_ema_down</code></th><td>Cruce bajista MOM/EMA-MOM: condición de venta.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_sell_below_ema</code></th><td>MOM inferior a EMA-MOM: condición de venta.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_sell_ema_negative</code></th><td>EMA-MOM negativa: condición de venta.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_sell_ema_descending</code></th><td>EMA-MOM descendente: condición de venta.</td><td>off / signal / filter</td></tr>
+<tr><th scope="row"><code>momentum_global_positive</code></th><td>MOM positivo: filtro global de compra.</td><td>Booleano</td></tr>
+<tr><th scope="row"><code>momentum_global_ascending</code></th><td>MOM ascendente: filtro global de compra.</td><td>Booleano</td></tr>
+<tr><th scope="row"><code>momentum_global_above_ema</code></th><td>MOM superior a EMA-MOM: filtro global de compra.</td><td>Booleano</td></tr>
+<tr><th scope="row"><code>momentum_global_ema_ascending</code></th><td>EMA-MOM ascendente: filtro global de compra.</td><td>Booleano</td></tr>
 </tbody></table></div></details>

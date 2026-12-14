@@ -14,6 +14,7 @@ import shutil
 # Importamos db
 from trading_engine.core.database_pg import db, DATABASE_URL
 from .system_param_snapshot import extract_system_parameters
+from trading_engine.indicators.Filtro_Momentum import BUY_CONDITIONS, SELL_CONDITIONS, GLOBAL_CONDITIONS
 from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validate_execution_model
 
 
@@ -188,6 +189,30 @@ def configurar_clase_estrategia(config_data: dict, System):
     System.filtro_fundamental = get_param('filtro_fundamental', False, bool)
     System.enviar_mail = get_param('enviar_mail', False, bool)
     System.destinatario_email = get_param('destinatario_email', '', str)
+
+    # Momentum: parametros escalares para snapshots y restauracion historica.
+    System.momentum_active = get_param('momentum_active', False, bool)
+    for key, default in [('momentum_period', 14), ('momentum_ema_period', 9)]:
+        raw = config_data.get(key, default)
+        if raw is None or raw == '':
+            raw = default
+        try:
+            value = int(str(raw).strip())
+            if value < 1:
+                raise ValueError
+        except (ValueError, TypeError):
+            raise ValueError(f'{key}: expected a positive integer') from None
+        setattr(System, key, value)
+    for side, conditions in [('buy', BUY_CONDITIONS), ('sell', SELL_CONDITIONS)]:
+        for condition in conditions:
+            key = f'momentum_{side}_{condition}'
+            role = get_param(key, 'off')
+            if role not in ('off', 'signal', 'filter'):
+                raise ValueError(f'{key}: invalid role')
+            setattr(System, key, role)
+    for condition in GLOBAL_CONDITIONS:
+        key = f'momentum_global_{condition}'
+        setattr(System, key, get_param(key, False, bool))
 
     # --- 2. EMA ---
     System.ema_cruce_signal = get_param('ema_cruce_signal', False, bool)

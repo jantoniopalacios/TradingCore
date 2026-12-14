@@ -27,6 +27,10 @@ from trading_engine.indicators.Filtro_BollingerBands import update_bb_state, che
 
 # 🟡 NUEVA IMPORTACIÓN: Filtro ATR (Volatilidad)
 from trading_engine.indicators.Filtro_ATR import apply_atr_range_filter
+from trading_engine.indicators.Filtro_Momentum import (
+    BUY_CONDITIONS, SELL_CONDITIONS, GLOBAL_CONDITIONS,
+    momentum_conditions, evaluate_momentum_block, evaluate_momentum_global,
+)
 
 # Importación para tipado (asumiendo que System es la clase que se usa como self)
 from typing import TYPE_CHECKING
@@ -115,6 +119,44 @@ def _stoch_has_sell_signal_enabled(strategy_self: 'StrategySelf', prefix: str) -
         f"{prefix}_descendente",
     }
 
+def _momentum_roles(strategy, side):
+    conditions = BUY_CONDITIONS if side == 'buy' else SELL_CONDITIONS
+    return {key: getattr(strategy, f'momentum_{side}_{key}', 'off') for key in conditions}
+
+
+def _momentum_has_signal(strategy, side):
+    return _as_bool(getattr(strategy, 'momentum_active', False)) and 'signal' in _momentum_roles(strategy, side).values()
+
+
+def _momentum_window(strategy):
+    # Arrays precalculados en init; nunca consultar valores posteriores a next.
+    end = len(strategy.data.Close)
+    start = max(0, end - 3)
+    a = getattr(strategy, '_momentum_values', None)
+    b = getattr(strategy, '_momentum_ema_values', None)
+    if a is None or b is None:
+        return [], []
+    return a[start:end], b[start:end]
+
+
+def _momentum_states(strategy):
+    return momentum_conditions(*_momentum_window(strategy))
+
+
+def _momentum_signal(strategy, side):
+    if not _momentum_has_signal(strategy, side):
+        return False, None
+    passed, reasons = evaluate_momentum_block(_momentum_states(strategy), _momentum_roles(strategy, side), side)
+    return passed, ('Momentum: ' + ', '.join(reasons)) if passed else None
+
+
+def _momentum_global_permits(strategy):
+    if not _as_bool(getattr(strategy, 'momentum_active', False)):
+        return True
+    filters = {key: _as_bool(getattr(strategy, f'momentum_global_{key}', False)) for key in GLOBAL_CONDITIONS}
+    return evaluate_momentum_global(_momentum_states(strategy), filters) if any(filters.values()) else True
+
+
 def _has_technical_buy_signals_enabled(strategy_self: 'StrategySelf') -> bool:
     """Determina si existe alguna vía técnica de compra que desplace el fallback B&H."""
     rsi_tiene_switches_compra = (
@@ -131,6 +173,7 @@ def _has_technical_buy_signals_enabled(strategy_self: 'StrategySelf') -> bool:
         ema_buy_active = getattr(strategy_self, 'ema_cruce_signal', False)
     return bool(
         ema_buy_active or
+        _momentum_has_signal(strategy_self, "buy") or
         rsi_tiene_switches_compra or
         _macd_has_buy_signal_enabled(strategy_self) or
         _stoch_has_buy_signal_enabled(strategy_self, 'stoch_fast') or
@@ -230,6 +273,22 @@ def _build_signal_context(strategy_self: 'StrategySelf', trigger_indicators: dic
             'mid':   _last(getattr(strategy_self, 'bb_mid_band_series', None)),
             'window': getattr(strategy_self, 'bb_window', None),
             'num_std': _safe_float(getattr(strategy_self, 'bb_num_std', None)),
+        }
+
+    if _as_bool(getattr(strategy_self, 'momentum_active', False)):
+        a, b = _momentum_window(strategy_self)
+        def finite_at(series, offset):
+            return float(series[-offset]) if len(series) >= offset and np.isfinite(series[-offset]) else None
+        x, y = finite_at(a, 1), finite_at(b, 1)
+        p, q = finite_at(a, 2), finite_at(b, 2)
+        indicadores['Momentum'] = {
+            'valor': x, 'ema': y,
+            'diferencia': x-y if x is not None and y is not None else None,
+            'variacion': x-p if x is not None and p is not None else None,
+            'ema_variacion': y-q if y is not None and q is not None else None,
+            'periodo': strategy_self.momentum_period,
+            'periodo_ema': strategy_self.momentum_ema_period,
+            'fecha_referencia': str(strategy_self.data.index[-1]),
         }
 
     # --- Precio de cierre y Stop Loss ---
@@ -467,6 +526,11 @@ def check_buy_signal(strategy_self: 'StrategySelf') -> None:
             technical_reasons['BB'] = log_reason_bb
 
 
+    mom_buy, mom_reason = _momentum_signal(strategy_self, 'buy')
+    if mom_buy:
+        condicion_base_tecnica = True
+        technical_reasons['Momentum'] = mom_reason
+
     # ----------------------------------------------------------------------
     # --- 2. FILTRO GLOBAL EMA LENTA (Condición AND) ---
     # ----------------------------------------------------------------------
@@ -486,6 +550,9 @@ def check_buy_signal(strategy_self: 'StrategySelf') -> None:
             condicion_base_tecnica = strategy_self.ema_slow_minimo_STATE or strategy_self.ema_slow_ascendente_STATE
             if condicion_base_tecnica:
                 technical_reasons['B&H'] = "B&H Mínimo"
+
+    if not _momentum_global_permits(strategy_self):
+        return
 
     # ----------------------------------------------------------------------
     # --- 4. FILTRO GLOBAL RSI FUERZA PURA (Condición AND) ---
@@ -701,26 +768,32 @@ def manage_existing_position(strategy_self: 'StrategySelf') -> None:
                 close_position = True
                 descripcion_cierre = desc_bb
             
-        # ----------------------------------------------------------------------
-        # --- CIERRE Y REGISTRO TÉCNICO ---
-        # ----------------------------------------------------------------------
+    if not close_position:
+        mom_sell, mom_reason = _momentum_signal(strategy_self, 'sell')
+        if mom_sell:
+            close_position = True
+            descripcion_cierre = mom_reason
+
+    # ----------------------------------------------------------------------
+    # --- CIERRE Y REGISTRO TÉCNICO ---
+    # ----------------------------------------------------------------------
+
+    if close_position:
+        # La orden de cierre no es una ejecucion; el broker la confirma.
+        strategy_self._execution_journal.request_exit(strategy_self, {
+            "Symbol": strategy_self.ticker,
+            "Descripcion": descripcion_cierre,
+            "Fecha": strategy_self.data.index[-1].strftime('%Y-%m-%d %H:%M:%S'),
+            "Stop_Loss_Inicial": round(final_stop_loss, 2) if final_stop_loss is not None else "N/A",
+            "Signal_Context": _build_signal_context(
+                strategy_self,
+                trigger_indicators={('Momentum' if descripcion_cierre.startswith('Momentum: ') else 'cierre_tecnico'): descripcion_cierre},
+                precio_close=strategy_self.data.Close[-1],
+                stop_loss=final_stop_loss,
+            ),
+        })
+        return
         
-        if close_position:
-            # La orden de cierre no es una ejecucion; el broker la confirma.
-            strategy_self._execution_journal.request_exit(strategy_self, {
-                "Symbol": strategy_self.ticker,
-                "Descripcion": descripcion_cierre,
-                "Fecha": strategy_self.data.index[-1].strftime('%Y-%m-%d %H:%M:%S'),
-                "Stop_Loss_Inicial": round(final_stop_loss, 2) if final_stop_loss is not None else "N/A",
-                "Signal_Context": _build_signal_context(
-                    strategy_self,
-                    trigger_indicators={'cierre_tecnico': descripcion_cierre},
-                    precio_close=strategy_self.data.Close[-1],
-                    stop_loss=final_stop_loss,
-                ),
-            })
-            return
-            
     # ----------------------------------------------------------------------
     # --- GESTIÓN DE STOP LOSS DINÁMICO (Trailing Stop) ---
     # ----------------------------------------------------------------------

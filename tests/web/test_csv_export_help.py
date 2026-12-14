@@ -6,10 +6,14 @@ import pytest
 TEMPLATES = Path(__file__).resolve().parents[2] / "scenarios" / "BacktestWeb" / "templates"
 COLUMNS = ['Activo', 'Tipo', 'Fecha', 'Entrada', 'Salida', 'PnL_Abs', 'Retorno_Pct', 'Trigger', 'Signal_Context', 'EPS_Diluido', 'LTM_EPS', 'LTM_EPS_Pct', 'PER', 'PER_M5Y', 'PER_vs_M5Y_Pct', 'MoS', 'Full_Ratio', 'Fund_Fecha_Publicacion', 'Fund_Proveedor', 'Fund_Antiguedad_Dias', 'Fund_Estado', 'Fund_Observaciones', 'Fund_Precio_Referencia', 'Fund_Fecha_Precio']
 
+COLUMNS += ['Momentum', 'Momentum_EMA', 'Momentum_Diferencia', 'Momentum_Variacion', 'Momentum_EMA_Variacion', 'Momentum_Periodo', 'Momentum_EMA_Periodo', 'Momentum_Fecha_Referencia', 'Momentum_Origen']
+
 @pytest.mark.parametrize("user", ["alice", "admin"])
 def test_csv_help_columns_and_role(user):
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
     rendered = env.get_template("_help_csv_exports.html").render(session={"user_mode": user})
+    assert "35 columnas fijas" in rendered
+    assert "26 columnas fijas" not in rendered
     assert rendered.count('id="csvIndividualHelpModal"') == 1
     assert ('id="csvGlobalHelpModal"' in rendered) == (user == "admin")
     assert ("destinatario_email" in rendered) == (user == "admin")
@@ -312,6 +316,8 @@ volumen_max_entrada
 volumen_min_entrada
 """.split()
 
+DYNAMIC_SAMPLE_COLUMNS += ['momentum_active', 'momentum_period', 'momentum_ema_period', 'momentum_buy_cross_zero_up', 'momentum_buy_positive', 'momentum_buy_ascending', 'momentum_buy_minimum', 'momentum_buy_cross_ema_up', 'momentum_buy_above_ema', 'momentum_buy_ema_positive', 'momentum_buy_ema_ascending', 'momentum_sell_cross_zero_down', 'momentum_sell_negative', 'momentum_sell_descending', 'momentum_sell_maximum', 'momentum_sell_cross_ema_down', 'momentum_sell_below_ema', 'momentum_sell_ema_negative', 'momentum_sell_ema_descending', 'momentum_global_positive', 'momentum_global_ascending', 'momentum_global_above_ema', 'momentum_global_ema_ascending']
+
 def test_dynamic_dictionary_coverage_and_roles():
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
     admin = env.get_template("_help_csv_exports.html").render(session={"user_mode": "admin"})
@@ -319,7 +325,7 @@ def test_dynamic_dictionary_coverage_and_roles():
     import re
     dictionary = env.get_template("_help_csv_dynamic.html").render()
     names = re.findall(r"<code>([^<]+)</code>", dictionary)
-    assert len(names) == len(set(names)) == 271
+    assert len(names) == len(set(names)) == 294
     assert set(names) == set(DYNAMIC_SAMPLE_COLUMNS)
     for name in names:
         assert admin.count(f"<code>{name}</code>") == 1

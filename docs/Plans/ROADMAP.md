@@ -6,7 +6,7 @@ FUND-01A.5 cerrado y consolidado en `eb67bed`, según confirmación del responsa
 
 | Orden | ID | Entrega prevista |
 |---:|---|---|
-| 1 | MOM-01 | Incorporar Momentum como indicador técnico (prioridad urgente). |
+| 1 | MOM-01 | Validación funcional concluida en ENVY; documentación y consolidación Git pendientes. |
 | 2 | HIST-01 | Revisar utilidad y presentación del historial SQL y operaciones detalladas. |
 | 3 | FUND-02 | Cobertura, continuidad, vigencia y suficiencia EPS. |
 | 4 | DATOS-01 | Diagnóstico de calidad OHLCV. |
@@ -26,7 +26,8 @@ Orden flexible, acordado como planificación general, no como aprobación de imp
 
 ### Nuevos bloques
 
-- **MOM-01:** diseñar Momentum, evaluar variantes de cálculo, señales, filtros y combinación con indicadores existentes. Revisar configuración, persistencia, motor, gráficos, historial, exportaciones, Scheduler y documentación. Preservar causalidad, OR/AND, Buy & Hold y compatibilidad cuando esté desactivado. Fórmula, parámetros, alcance y entorno se decidirán tras revisar el código vigente; no se presupone migración SQL.
+- **MOM-01:** ROC del cierre y EMA del ROC, 14/9 configurables, señales y filtros, interfaz, gráficos y CSV. Validado en ENVY con 654 pruebas y tandas diarias/semanales. No ampliar reconstrucción de históricos antiguos. Pendiente consolidación; sin despliegue. Variantes de fuente, múltiples instancias y umbrales avanzados aplazados.
+- **WARM-01 (futura, prioridad por acordar):** calentamiento previo opcional de indicadores con velas anteriores al inicio operativo. Determinar necesidades por indicador y temporalidad, separar cálculo de operativa y métricas (incluido B&H), preservar configuraciones anteriores, causalidad y trazabilidad en gráficos, CSV y Scheduler. Coordinar con DATOS-01; no implementado.
 - **HIST-01:** revisar utilidad, significado y disponibilidad de columnas del resumen y detalle SQL; estudiar métricas adicionales, formato y agrupación/filtrado de ACT_SL. Los eventos de gestión no son operaciones económicas. No autorizar borrado de eventos ni modificación del historial por este acuerdo. Posible división en diagnóstico, resumen y detalle, pendiente de concretar. Preservar trazabilidad, permisos y exportaciones.
 
 ### Entornos y forma de trabajo
@@ -35,7 +36,7 @@ Elegir ENVY o servidor al iniciar cada incremento según riesgo funcional y oper
 
 Una conversación independiente por incremento; precisar requisitos allí, agrupar comprobaciones independientes en PowerShell y solicitar confirmación solo ante decisiones relevantes o acciones que requieran autorización. Actualizar handoff, roadmap, arquitectura cuando cambien contratos, manual e impacto funcional según corresponda.
 
-**Siguiente conversación: MOM-01 — Diseño e integración del indicador Momentum.** Comenzar por diagnóstico y diseño funcional, sin modificaciones de código hasta acordar el alcance.
+**Siguiente conversación tras consolidar MOM-01: HIST-01 — Rediseño del historial SQL y operaciones detalladas.** Comenzar por diagnóstico y alcance; no borrar ni reescribir históricos.
 
 
 ## Estado vigente - FUND-01A.5 cerrado (14/12/2026)

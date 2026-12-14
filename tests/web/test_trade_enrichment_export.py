@@ -20,6 +20,9 @@ CSV_COLUMNS = [
     "Fund_Proveedor", "Fund_Antiguedad_Dias", "Fund_Estado",
     "Fund_Observaciones", "Fund_Precio_Referencia", "Fund_Fecha_Precio",
 ]
+MOM_COLUMNS = ["Momentum", "Momentum_EMA", "Momentum_Diferencia", "Momentum_Variacion",
+               "Momentum_EMA_Variacion", "Momentum_Periodo", "Momentum_EMA_Periodo",
+               "Momentum_Fecha_Referencia", "Momentum_Origen"]
 DAY = "2025-06-15"
 SIGNAL = '{"trigger":"RSI; prueba", "nota":"señal"}'
 
@@ -111,8 +114,8 @@ def test_individual_preserves_original_values_and_enriches_both_sides(export_cli
     client, instances = export_client
     login(client, "alice")
     header, *data = rows(client.get("/export_tanda/7"), "Mi_Tanda_7.csv")
-    assert header == INDIVIDUAL + CSV_COLUMNS
-    assert len(header) == 26
+    assert header == INDIVIDUAL + CSV_COLUMNS + MOM_COLUMNS
+    assert len(header) == 35
     assert len(data) == 2
     by_side = {r[3]: r for r in data}
     assert by_side["COMPRA"][:11] == ["alice", "7", "AAPL", "COMPRA", DAY, "100.0", "", "", "", "RSI; prueba", SIGNAL]
@@ -121,6 +124,8 @@ def test_individual_preserves_original_values_and_enriches_both_sides(export_cli
         assert len(r) == len(header)
         d = dict(zip(header, r))
         assert d["EPS_Diluido"] == "2.0"
+        assert d["Momentum_Origen"] == "NO_DISPONIBLE"
+        assert d["Momentum"] == ""
         assert d["Fund_Fecha_Publicacion"] == "2025-04-30"
         assert d["Fund_Estado"] == "RECONSTRUIDO_PARCIAL"
         assert d["PER"] == ""
@@ -151,14 +156,14 @@ def test_individual_isolation_admin_and_new_instance(export_client):
 def test_empty_individual(export_client):
     client, _ = export_client
     login(client, "alice")
-    assert rows(client.get("/export_tanda/999"), "Mi_Tanda_999.csv") == [INDIVIDUAL + CSV_COLUMNS]
+    assert rows(client.get("/export_tanda/999"), "Mi_Tanda_999.csv") == [INDIVIDUAL + CSV_COLUMNS + MOM_COLUMNS]
 
 
 def test_global_keeps_dynamic_parameters_and_all_users(export_client):
     client, instances = export_client
     login(client, "admin")
     header, *data = rows(client.get("/export_todo_admin"), "HISTORIAL_GLOBAL_SISTEMA.csv")
-    assert header == GLOBAL + PARAMS + CSV_COLUMNS
+    assert header == GLOBAL + PARAMS + CSV_COLUMNS + MOM_COLUMNS
     assert len(data) == 4
     assert all(len(r) == len(header) for r in data)
     assert {r[0] for r in data} == {"alice", "bob", "admin"}
@@ -180,7 +185,7 @@ def test_empty_global(export_client):
     Trade.query.delete()
     db.session.flush()
     try:
-        assert rows(client.get("/export_todo_admin"), "HISTORIAL_GLOBAL_SISTEMA.csv") == [GLOBAL + CSV_COLUMNS]
+        assert rows(client.get("/export_todo_admin"), "HISTORIAL_GLOBAL_SISTEMA.csv") == [GLOBAL + CSV_COLUMNS + MOM_COLUMNS]
     finally:
         db.session.rollback()
 

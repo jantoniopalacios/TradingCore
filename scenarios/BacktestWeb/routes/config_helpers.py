@@ -3,6 +3,41 @@ from datetime import datetime
 
 from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validate_execution_model
 from ..execution_metadata import EXECUTION_STATE_KEY
+from trading_engine.indicators.Filtro_Momentum import BUY_CONDITIONS, SELL_CONDITIONS, GLOBAL_CONDITIONS
+
+MOMENTUM_BOOLEAN_FIELDS = ('momentum_active',) + tuple(
+    f'momentum_global_{name}' for name in GLOBAL_CONDITIONS
+)
+
+
+def _normalize_momentum_config(config):
+    """Normalize only Momentum fields; missing keys are inactive legacy defaults."""
+    result = {}
+    for key, default in [('momentum_period', 14), ('momentum_ema_period', 9)]:
+        raw = config.get(key, default)
+        if raw is None or raw == '':
+            raw = default
+        try:
+            value = int(str(raw).strip())
+            if value < 1:
+                raise ValueError
+        except (ValueError, TypeError):
+            raise ValueError(f'{key}: debe ser un entero positivo') from None
+        result[key] = value
+    for side, conditions in [('buy', BUY_CONDITIONS), ('sell', SELL_CONDITIONS)]:
+        for name in conditions:
+            key = f'momentum_{side}_{name}'
+            role = config.get(key, 'off')
+            if role not in ('off', 'signal', 'filter'):
+                raise ValueError(f'{key}: rol no valido')
+            result[key] = role
+    for key in MOMENTUM_BOOLEAN_FIELDS:
+        raw = str(config.get(key, False)).strip().lower()
+        if raw not in ('true', 'on', '1', 'yes', 'false', 'off', '0', 'no', ''):
+            raise ValueError(f'{key}: valor booleano no valido')
+        result[key] = 'True' if raw in ('true', 'on', '1', 'yes') else 'False'
+    return result
+
 from .helpers import (
     _build_strategy_short_title_from_params,
     _normalize_symbol_token,
@@ -82,6 +117,8 @@ def _build_config_params_from_form_data(form_data, boolean_fields, include_dates
 
     for field in boolean_fields:
         config_params[field] = 'True' if field in form_data else 'False'
+
+    config_params.update(_normalize_momentum_config(config_params))
 
     if include_dates:
         end_date_value = form_data.get('end_date') or form_data.get('fecha_fin')

@@ -17,6 +17,7 @@ from backtesting.lib import crossover
 # Si el escenario se ejecuta desde la raíz o si trading_engine está instalado, funciona:
 from trading_engine.core.Logica_Trading import check_buy_signal, manage_existing_position
 from trading_engine.core.execution_journal import ExecutionJournal
+from trading_engine.indicators.Filtro_Momentum import momentum_roc, momentum_ema
 
 # 🎯 IMPORTACIÓN DE INDICADORES: El StochHelper se traslada a la carpeta 'indicators'
 from trading_engine.indicators.Filtro_Stochastic import StochHelper 
@@ -97,6 +98,30 @@ class System(Strategy):
 
     # MEDIAS MÓVILES (EMA)
     # MODIFICACIÓN: 'ema_cruce_signal' añadido para coincidir con .env
+    momentum_active = False
+    momentum_period = 14
+    momentum_ema_period = 9
+    momentum_buy_cross_zero_up = 'off'
+    momentum_buy_positive = 'off'
+    momentum_buy_ascending = 'off'
+    momentum_buy_minimum = 'off'
+    momentum_buy_cross_ema_up = 'off'
+    momentum_buy_above_ema = 'off'
+    momentum_buy_ema_positive = 'off'
+    momentum_buy_ema_ascending = 'off'
+    momentum_sell_cross_zero_down = 'off'
+    momentum_sell_negative = 'off'
+    momentum_sell_descending = 'off'
+    momentum_sell_maximum = 'off'
+    momentum_sell_cross_ema_down = 'off'
+    momentum_sell_below_ema = 'off'
+    momentum_sell_ema_negative = 'off'
+    momentum_sell_ema_descending = 'off'
+    momentum_global_positive = False
+    momentum_global_ascending = False
+    momentum_global_above_ema = False
+    momentum_global_ema_ascending = False
+
     ema_cruce_signal = False
     posicion_inicial_diagnostico = False
     ema_config_version = 1
@@ -275,6 +300,13 @@ class System(Strategy):
         # 🟢 Inicialización de Indicadores (I) - BLOQUE COMPLETO 🟢
         # -------------------------------------------------------------
         
+        # Series causales privadas: no alteran el warm-up de backtesting.py.
+        # El consumidor debe limitar el acceso a len(self.data.Close).
+        self._momentum_values = self._momentum_ema_values = None
+        if self.momentum_active:
+            self._momentum_values = momentum_roc(self.data.Close, self.momentum_period)
+            self._momentum_ema_values = momentum_ema(self._momentum_values, self.momentum_ema_period)
+
         # --- 1. MEDIAS MÓVILES (EMA) ---
         # Forzamos la creación de la serie siempre que los periodos estén definidos,
         # independientemente de los interruptores de señal.

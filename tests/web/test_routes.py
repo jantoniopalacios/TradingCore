@@ -282,6 +282,7 @@ def test_render_native_backtest_html_returns_html_and_cleans_temp_file():
     assert 'Posicion abierta (valoracion)' not in html
     assert 'Senal pendiente VENTA' not in html
     assert 'Equity' in html
+    assert 'Momentum (14) / EMA-MOM (9)' in html
     assert 'Stop Loss' in html
     assert 'Swing' in html
     assert '100.1234' in html
@@ -335,6 +336,56 @@ def test_stop_segments_connect_all_consecutive_updates():
     segments = _stop_segments(strategy, pd.date_range('2026-01-01', periods=8))
     assert [(r['x0'], r['y0'], r['y1']) for r in segments if r['y0'] != r['y1']] == [
         (3.5, 95, 100), (5.5, 100, 105), (6.5, 105, 107)]
+
+
+def test_momentum_panel_with_closed_trade(monkeypatch):
+    import pandas as pd
+    from backtesting import Backtest, Strategy
+    from scenarios.BacktestWeb.routes.graph_render import _render_native_backtest_html
+
+    class Probe(Strategy):
+        momentum_period = 3
+        momentum_ema_period = 2
+
+        def init(self):
+            pass
+
+        def next(self):
+            if len(self.data) == 2:
+                self.buy(size=1)
+            if len(self.data) == 5:
+                self.position.close()
+
+    prices = list(range(100, 120))
+    data = pd.DataFrame(dict(Open=prices, High=[p+2 for p in prices],
+                             Low=[p-2 for p in prices], Close=prices, Volume=1000),
+                        index=pd.date_range('2026-01-01', periods=len(prices)))
+    bt = Backtest(data, Probe, cash=10000)
+    stats = bt.run()
+    assert len(stats['_trades']) == 1
+    from scenarios.BacktestWeb.routes import graph_render
+    original_file_html = graph_render.file_html
+
+    def inspect_layout(layout, *args, **kwargs):
+        price, _ = graph_render._native_price_panel(layout)
+        panel = next(child for child, *_ in layout.children
+                     if getattr(getattr(child, 'title', None), 'text', '') ==
+                     'Momentum (3) / EMA-MOM (2)')
+        assert panel.x_range is price.x_range
+        assert panel.width == price.width
+        assert panel.sizing_mode == (price.sizing_mode or 'stretch_width')
+        assert panel.toolbar_location is None
+        assert panel.min_border_left == price.min_border_left
+        assert panel.min_border_right == price.min_border_right
+        assert panel.xaxis[0].visible
+        assert all(not axis.visible for child, *_ in layout.children
+                   if child is not panel for axis in getattr(child, 'xaxis', ()))
+        return original_file_html(layout, *args, **kwargs)
+
+    monkeypatch.setattr(graph_render, 'file_html', inspect_layout)
+    html = _render_native_backtest_html(bt, 124)
+    assert 'Momentum (3) / EMA-MOM (2)' in html
+    assert 'Equity' in html
 
 
 def test_render_native_backtest_html_cleans_temp_file_when_plot_fails():

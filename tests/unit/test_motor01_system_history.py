@@ -292,3 +292,34 @@ def test_multi_symbol_execution_snapshot_is_per_symbol_and_marked_to_market():
     assert position['market_value'] == 9900
     assert position['unrealized_pnl_gross'] == 0
     json.dumps(state, allow_nan=False)
+
+
+def test_momentum_real_broker_signal_and_execution():
+    prices = [100, 101, 103, 105, 104, 102, 100, 99]
+    stats, history, _ = run(
+        prices, prices, [p-1 for p in prices], stop_pct=0.5,
+        strategy_params=dict(posicion_inicial_diagnostico=False,
+                             momentum_active=True, momentum_period=1,
+                             momentum_ema_period=2,
+                             momentum_buy_positive='signal',
+                             momentum_sell_negative='signal'))
+    buy, sell = [row for row in history if row['Tipo'] in ('COMPRA', 'VENTA')]
+    assert buy['Tipo'] == 'COMPRA' and sell['Tipo'] == 'VENTA'
+    assert buy['Precio_Entrada'] == 103
+    assert sell['Precio_Salida'] == 102
+    assert sell['Descripcion'] == 'Momentum: negative'
+    ctx = json.loads(buy['Signal_Context'])['indicadores']['Momentum']
+    assert ctx['valor'] == pytest.approx(1.0)
+    assert ctx['fecha_referencia'] == '2026-01-02 00:00:00'
+
+
+def test_momentum_analysis_only_preserves_native_economics():
+    prices = [100, 101, 103, 105, 104, 102, 100, 99]
+    args = (prices, prices, [p-1 for p in prices])
+    base, _, _ = run(*args, stop_pct=0.5, strategy_params=dict(momentum_active=False))
+    analysis, _, _ = run(*args, stop_pct=0.5,
+                         strategy_params=dict(momentum_active=True, momentum_period=200,
+                                              momentum_ema_period=100))
+    pd.testing.assert_frame_equal(base['_trades'], analysis['_trades'])
+    assert base['Equity Final [$]'] == analysis['Equity Final [$]']
+    assert base['Start'] == analysis['Start']

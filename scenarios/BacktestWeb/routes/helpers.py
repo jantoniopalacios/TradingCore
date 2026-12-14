@@ -52,6 +52,9 @@ def _build_strategy_short_title(result_row):
     if _is_enabled(params.get('bb_active')):
         indicators.append('BB')
 
+    if _is_enabled(params.get('momentum_active')):
+        indicators.append('MOM')
+
     risk_flags = []
     if _is_enabled(params.get('breakeven_enabled')):
         risk_flags.append('BE')

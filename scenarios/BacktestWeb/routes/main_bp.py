@@ -48,6 +48,8 @@ from .config_helpers import (
     _build_config_params_from_form_data,
     _build_default_snapshot_filename,
     _build_effective_graph_config,
+    _normalize_momentum_config,
+    MOMENTUM_BOOLEAN_FIELDS,
 )
 from .backtest_status import (
     BACKTEST_STATUS_BY_USER,
@@ -100,7 +102,7 @@ SAVEABLE_BOOLEAN_FIELDS = [
     'stoch_fast', 'stoch_mid', 'stoch_slow',
     'breakeven_enabled', 'stoploss_swing_enabled',
     'posicion_inicial_diagnostico'
-] + [f'ema_v{version}_{side}_{name}' for version in (2, 3) for side in ('buy', 'sell') for name in EMA_V2_BOOLEAN_CONDITIONS]
+] + [f'ema_v{version}_{side}_{name}' for version in (2, 3) for side in ('buy', 'sell') for name in EMA_V2_BOOLEAN_CONDITIONS] + list(MOMENTUM_BOOLEAN_FIELDS)
 
 
 def _user_config_snapshot_dir(username):
@@ -759,6 +761,9 @@ def launch_strategy():
                 config_web[s] = False
 
         config_web['execution_model'] = saved_config['execution_model']
+        # Use the same normalized Momentum values as the persisted configuration.
+        for key, value in _normalize_momentum_config(saved_config).items():
+            config_web[key] = (value == 'True') if key in MOMENTUM_BOOLEAN_FIELDS else value
 
         # 5. Fallback backend obligatorio para end_date (ayer)
         end_date_raw = (form_data.get('end_date') or '').strip()
@@ -1285,6 +1290,8 @@ def get_trades(backtest_id):
         return jsonify([]), 500
 
 # Proyeccion de usuario: el modulo conserva toda la trazabilidad interna.
+from trading_engine.indicators.momentum_export import MomentumExport, MOMENTUM_COLUMNS
+
 CSV_FUNDAMENTAL_COLUMNS = EXPORT_COLUMNS
 
 
@@ -1349,6 +1356,7 @@ def export_tanda(tanda_id):
         output = io.StringIO()
         writer = csv.writer(output, delimiter=';')
         enricher = _new_trade_enricher()
+        momentum = MomentumExport(DATA_FILES_BASE_PATH)
         writer.writerow([
             'Usuario',
             'Tanda',
@@ -1362,6 +1370,7 @@ def export_tanda(tanda_id):
             'Trigger',
             'Signal_Context',
             *CSV_FUNDAMENTAL_COLUMNS,
+            *MOMENTUM_COLUMNS,
         ])
 
         for t in trades:
@@ -1387,6 +1396,7 @@ def export_tanda(tanda_id):
                 signal_context.get('trigger', ''),
                 t.signal_context or '',
                 *_trade_enrichment_values(enricher, t.backtest.symbol, t.fecha),
+                *momentum.values(t.backtest, t, signal_context),
             ])
 
         output.seek(0)
@@ -1449,6 +1459,7 @@ def export_todo_admin():
         output = io.StringIO()
         writer = csv.writer(output, delimiter=';')
         enricher = _new_trade_enricher()
+        momentum = MomentumExport(DATA_FILES_BASE_PATH)
         writer.writerow([
             'Usuario Propietario',
             'ID Tanda',
@@ -1463,6 +1474,7 @@ def export_todo_admin():
             'Signal_Context',
             *ordered_param_keys,
             *CSV_FUNDAMENTAL_COLUMNS,
+            *MOMENTUM_COLUMNS,
         ])
 
         for t in trades:
@@ -1486,6 +1498,7 @@ def export_todo_admin():
                 t.signal_context or '',
                 *[params_row.get(k, '') for k in ordered_param_keys],
                 *_trade_enrichment_values(enricher, bt.symbol if bt else '', t.fecha),
+                *momentum.values(bt, t, signal_context),
             ])
 
         output.seek(0)
@@ -1670,6 +1683,7 @@ def load_config_file():
         config_data['execution_model'] = validate_execution_model(
             config_data.get('execution_model', EXECUTION_MODEL_DEFAULT)
         )
+        config_data.update(_normalize_momentum_config(config_data))
         activos = data.get('activos') or []
 
         runtime_config = dict(config_data)
@@ -1801,6 +1815,9 @@ def ver_grafico_completo(reg_id):
             active_indicators.append(f"StochSlow({_p('stoch_slow_period')}/{_p('stoch_slow_smooth')})")
         if _is_enabled(_p('bb_active', default=False)):
             active_indicators.append(f"BB({_p('bb_window')},{_p('bb_num_std')})")
+
+        if _is_enabled(_p('momentum_active', default=False)):
+            active_indicators.append(f"Momentum({_p('momentum_period', default=14)}) / EMA-MOM({_p('momentum_ema_period', default=9)})")
 
         indicators_txt = ' | '.join(active_indicators) if active_indicators else 'Ninguno'
 
