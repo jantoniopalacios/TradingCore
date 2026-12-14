@@ -1,8 +1,29 @@
 # TradingCore - Handoff de continuidad
 
-## MOM-01 — Validación funcional concluida; consolidación pendiente (14/12/2026)
+## MOM-01 - Despliegue en TradingCorePro (14/12/2026)
 
-Esta sección prevalece sobre la planificación anterior. ENVY-JUANTXU, rama `feature/momentum` creada desde `0b8224b`, Python 3.13.7 (.venv). Dos stashes preexistentes preservados al inicio. Sin commits, push ni despliegue de MOM-01; comprobar nuevamente Git antes de consolidar. Último estado comunicado: 12 archivos funcionales modificados y 8 nuevos.
+- MOM-01 finalizado y validado en produccion.
+- Commit funcional: 864e86b.
+- ENVY, GitHub y TradingCorePro sincronizados.
+- ENVY: 654 passed, 17 warnings.
+- TradingCorePro: 653 passed, 1 skipped, 17 warnings.
+- Pruebas adicionales de retencion: 2 passed.
+- Motivo de la prueba omitida no identificado.
+- Validacion funcional de BacktestWeb y Momentum correcta.
+- PostgreSQL operativo durante todo el despliegue.
+- Scheduler permanece deshabilitado.
+- Lanzadores locales y stashes preservados.
+- Commit anterior del servidor: e6c0faf.
+- Sin migraciones SQL ni nuevas dependencias.
+- Limitaciones de exportacion historica aceptadas.
+- WARM-01 aplazado como mejora independiente.
+- Siguiente funcionalidad: HIST-01.
+- Abrir una nueva conversacion para HIST-01.
+
+
+## MOM-01 — Referencia histórica previa a la consolidación (14/12/2026)
+
+Esta sección documenta el estado previo al despliegue y queda supersedida por la sección de cierre anterior. ENVY-JUANTXU, rama `feature/momentum` creada desde `0b8224b`, Python 3.13.7 (.venv). Dos stashes preexistentes preservados al inicio. Sin commits, push ni despliegue de MOM-01; comprobar nuevamente Git antes de consolidar. Último estado comunicado: 12 archivos funcionales modificados y 8 nuevos.
 
 - MOM-01.2 a 01.5 y correcciones 01.6A/B/C aplicadas en ENVY. ROC porcentual del cierre y EMA del ROC (14/9 configurables), una instancia, desactivada por defecto. Ocho condiciones simétricas por lado, roles OFF/señal/filtro, cuatro filtros globales de compra. Sin migración SQL.
 - Cálculo causal, sin modificar el calentamiento automático del motor; se conserva la lógica anterior, las excepciones Buy & Hold y posición inicial de diagnóstico y los stops nativos. No hay calentamiento previo adicional.
