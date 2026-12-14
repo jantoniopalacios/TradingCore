@@ -1,5 +1,30 @@
 # Hoja de ruta de TradingCore
 
+## Estado vigente - FUND-01A.5 cerrado (14/12/2026)
+
+FUND-01A.5: validacion integral completada satisfactoriamente.
+
+Este estado prevalece sobre los checkpoints historicos de retorno
+a FUND-01A.5 D.3.3 y los bloques posteriores.
+
+- 83480 registros conciliados con SQL.
+- 13627 reconstrucciones independientes.
+- 206881 comprobaciones matematicas.
+- 149 registros MOTOR-01 validados.
+- Cero discrepancias fundamentales y SQL.
+- Regresion de referencia: 600 pruebas superadas.
+- Sin cambios funcionales ni despliegues adicionales.
+
+Las limitaciones y decisiones de aceptacion se encuentran en
+PROJECT_HANDOFF.md.
+
+Se mantienen los bloques pendientes y las prioridades originales.
+La escritura atomica y concurrencia de archivos fundamentales
+se trataran como mejora independiente, coordinada con FUND-07.
+
+Siguiente paso: revisar las prioridades de desarrollo pendientes
+y seleccionar el siguiente bloque en una conversacion independiente.
+
 ## Estado vigente - INC-GRAF-01 validado (08/12/2026)
 
 INC-GRAF-01 implementado, validado y consolidado en desarrollo: `264f1b5`. 600 pruebas superadas; validación ZTS 7/8/9 y nueva
@@ -163,7 +188,7 @@ inferiores sin eliminar ni sustituir las prioridades acordadas.
 
 | ID | Estado actual | Próximo paso y aceptación |
 |---|---|---|
-| FUND-01A.5 | Pausado, no cerrado | D.3.3 y bloques pendientes; validar contrato CSV sin alterar fórmulas ni filas. |
+| FUND-01A.5 | Cerrado tecnicamente | Validacion integral satisfactoria el 14/12/2026. Cero discrepancias fundamentales y SQL. |
 | MOTOR-01 | Próxima conversación | Tests offline con OHLC válidos: señal, vela, precio ejecutado, trades y métricas coherentes; gaps y causalidad. |
 | MOTOR-02 / MOTOR-03 | Pendientes | Coordinar costes, stops, posición inicial, cierres finales y regresiones con MOTOR-01; no cambiar modelo de ejecución sin aprobación. |
 | INC-GRAF-01 | Diagnóstico avanzado, en pausa | Reejecutar estrategia guardada con parámetros fieles, gráfico nativo completo, sin HTML en SQL ni modificación del historial al visualizar. No exigir compatibilidad gráfica retroactiva; no borrar datos existentes. Distinguir recalculado de histórico; aviso y retirada de nuevos snapshots pendientes de diseño. |

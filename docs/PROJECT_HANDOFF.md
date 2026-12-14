@@ -1,5 +1,109 @@
 # TradingCore - Handoff de continuidad
 
+## FUND-01A.5 - Validacion integral cerrada (14/12/2026)
+
+Estado vigente: FUND-01A.5 cerrado tecnicamente.
+Esta seccion prevalece sobre los checkpoints historicos anteriores.
+
+### Entorno y alcance
+
+- ENVY, rama feature/deduplicacion-tandas, referencia 3ba7397.
+- Regresion: 600 passed, 14 warnings in 22.44s.
+- Dos stashes preexistentes preservados.
+- Algoritmo fundamental sin cambios respecto a 43f7f13.
+- Sin cambios funcionales, nuevos backtests, actualizaciones de
+  fundamentales, intervenciones en Scheduler ni despliegues.
+
+### Evidencia historica
+
+- Tandas 61 y 96: 4864 registros contrastados sin discrepancias.
+- CSV global anterior: 83647 registros, 374 activos, 297 columnas,
+  13541 reconstrucciones independientes, cero discrepancias.
+- CSV historico no localizado posteriormente en Descargas.
+  Evidencia anterior conservada y complementada con el CSV actual.
+
+### Validacion integral actual
+
+- Archivo: HISTORIAL_GLOBAL_SISTEMA.csv.
+- Tamano: 154446592 bytes.
+- SHA256:
+  6d95cec29afa051443951a02c0926a28ed7bd4a8f2fdbf945e68243c89d3cf59
+- 83480 registros, 374 activos y 300 columnas.
+- 11 columnas originales, 274 dinamicas y 15 fundamentales.
+- Cero cabeceras duplicadas o vacias.
+- 42431 compras, 40926 ventas y 123 eventos ACT_SL.
+- 48082 reconstrucciones completas, 19812 parciales,
+  15586 sin datos y cero errores de fuente.
+- 206881 comprobaciones matematicas, cero incidencias.
+- 13627 reconstrucciones independientes por activo y fecha.
+- Ocho metricas y seis campos de trazabilidad y estado contrastados
+  sin importar TradeEnricher, con cero discrepancias.
+- 67894 fechas de publicacion y 62635 fechas de precio verificadas.
+- Cero incumplimientos del corte temporal operativo.
+
+### Conciliacion SQL
+
+- PostgreSQL local trading_db, puerto 5433, directorio data_pg de ENVY.
+- Transaccion READ ONLY, aislamiento REPEATABLE READ.
+- 14 usuarios, 646 simbolos, 5661 resultados y 83480 trades.
+- Cero trades huerfanos y cero trades sin propietario.
+- Coincidencia exacta de multiplicidad y contenido de las columnas
+  originales y dinamicas mediante huellas SHA256.
+- 274 claves dinamicas coincidentes y correctamente ordenadas.
+- Cero filas omitidas, adicionales o diferentes.
+
+### Compatibilidad con MOTOR-01
+
+- 149 registros acreditados con version motor01_native_v1.
+- 42 close_close y 107 close_open.
+- 83331 registros historicos sin modelo acreditado.
+- Cero discrepancias fundamentales o de metadatos.
+- 123 eventos ACT_SL, de los que 77 disponen de fundamentales.
+- 12 ventas por stop nativo verificadas.
+- 21 registros con fecha de senal anterior a la de ejecucion;
+  128 del mismo dia.
+- 16 referencias de precio iguales o posteriores al dia de senal,
+  pero estrictamente anteriores al dia de ejecucion.
+- El corte fundamental se refiere a la fecha efectiva del registro,
+  no necesariamente a la fecha de decision.
+- Los ACT_SL reciben fundamentales, pero no constituyen nuevas
+  operaciones economicas.
+- _execution_state excluido del CSV global y disponible mediante
+  exportacion JSON complementaria.
+- La diferencia neta de -167 registros respecto al CSV anterior
+  es compatible con 316 registros historicos menos y 149 nuevos.
+  No se acredita la identidad individual de los registros eliminados.
+
+### Aceptacion y limitaciones
+
+- A/B/C/D: superados mediante evidencia directa.
+- E/F: aceptados mediante pruebas automatizadas y evidencia anterior,
+  sin nueva auditoria exhaustiva de seguridad del servidor.
+- G: aceptado para el uso manual previsto.
+- H: aceptado con reservas operativas previamente acordadas.
+- Referencias anteriores de rendimiento: tanda 96 entre 8 y 20
+  segundos y CSV global aproximadamente 60 segundos.
+- Sin pruebas de estres ni medicion exhaustiva de memoria.
+- Reconstruccion con fuentes locales disponibles actualmente, no
+  instantaneas historicas originales certificadas.
+- No interpretar los fundamentales de ejecucion como informacion
+  necesariamente disponible en la fecha de senal.
+- Fund_Observaciones no contrastado literalmente por el verificador.
+- Pendiente independiente: escritura atomica y concurrencia de
+  archivos fundamentales, coordinada con FUND-07.
+- Pendiente independiente: grupos historicos de resultados
+  potencialmente repetidos. No eliminar ni deduplicar sin auditoria.
+
+### Continuidad
+
+- FUND-01A.5 tecnicamente cerrado, sin cambios de codigo.
+- Registrar el cierre documental mediante commit especifico,
+  previa revision y autorizacion.
+- Revisar las prioridades originales de ROADMAP y seleccionar
+  la siguiente funcionalidad en una conversacion independiente.
+- Mantener separados desarrollo, produccion y Scheduler.
+- No activar servicios ni desplegar sin autorizacion expresa.
+
 ## INC-GRAF-01 - cierre funcional en desarrollo (08/12/2026)
 
 Esta referencia prevalece sobre los próximos pasos históricos inferiores.
@@ -36,10 +140,10 @@ SLR.MC/SAB.MC no revalidados específicamente; rendimiento intradiario extenso
  y reconstrucción fundamental real pendientes de validación específica.
 Scheduler real y correo no probados aquí; producción no intervenida.
 
-Siguiente paso: retomar FUND-01A.5
-D.3.3 (verificador CSV global de referencia de 83647 filas, no asumir que el
-SQL actual reproduce ese conjunto), D.4-D.7, E, F, G, H. DATOS-01 y CARTERA
-preservados. No activar Scheduler ni desplegar sin autorización.
+Siguiente paso historico: retomar FUND-01A.5 D.3.3 y los bloques
+restantes. Completado el 14/12/2026; consultar el cierre vigente al
+inicio de este documento. DATOS-01 y CARTERA preservados.
+No activar Scheduler ni desplegar sin autorizacion.
 
 ## MOTOR-01 - cierre funcional y continuidad (08/12/2026)
 
