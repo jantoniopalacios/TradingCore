@@ -1,5 +1,15 @@
 # TradingCore - Handoff de continuidad
 
+## HIST-01 — Inicio y seguridad del historial (22/12/2026)
+
+- ENVY: rama `feature/hist-01`, base `efda212`, commit funcional `e6f5bbb`. Sin push ni despliegue de HIST-01 comunicados. Dos stashes preexistentes preservados.
+- Diagnóstico SQL de solo lectura en ENVY: 200 resultados recientes, 34 con modelo explícito; 7.861 eventos, 2.061 con `trade_tag` (520 compras, 516 ventas, 1.025 ACT_SL). Sortino y Expectancy nulos en toda la muestra. No se ha comprobado el emparejamiento individual de operaciones.
+- Diseño acordado: tandas compactas desplegables, listado de activos con resumen general visible, modal de detalle con Resumen, Operaciones, Posición final, Diario y Configuración. Gráficos en pestañas independientes del navegador, accesibles desde listado y modal; identificar por activo, tanda y estrategia. Conservar funcionalidades existentes.
+- Históricos antiguos: compatibilidad básica, sin reconstrucción ni reescritura. Priorizar nuevos resultados. No confundir agregación de simulaciones independientes con cartera compartida.
+- Primer incremento: control de acceso a operaciones, orden determinista y diferenciación de errores de consulta. Tres archivos, seis pruebas nuevas. ENVY: 660 passed, 17 warnings in 26.52s (referencia inicial 654 passed, 17 warnings). Diff comprobado sin errores. Sin migración SQL.
+- Pendiente: optimización de consultas y carga bajo demanda; verificar contrato de métricas, unidades y persistencia (bloque versionado propuesto, no implementado); consolidación por backtest_id y trade_tag; interfaz, validación funcional, documentación y despliegue autorizado en TradingCorePro. Mantener reglas del motor y Scheduler sin cambios; verificar estado real antes de desplegar.
+
+
 ## MOM-01 - Despliegue en TradingCorePro (14/12/2026)
 
 - MOM-01 finalizado y validado en produccion.
