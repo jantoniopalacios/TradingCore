@@ -76,8 +76,8 @@ from .graph_data import _load_graph_market_data, _run_graph_backtest, _graph_com
 from ..database import db, ResultadoBacktest, Trade, Usuario, Simbolo # Importa tus modelos
 from ..system_param_snapshot import extract_system_parameters
 from ..historial_retention import borrar_resultados_en_sesion
-from sqlalchemy import func
-from sqlalchemy.orm import joinedload
+from sqlalchemy import func, tuple_
+from sqlalchemy.orm import joinedload, defer
 from sqlalchemy.exc import ResourceClosedError
 
 from werkzeug.exceptions import HTTPException
@@ -412,39 +412,30 @@ def index():
             func.max(ResultadoBacktest.fecha_ejecucion).desc()
         ).limit(tandas_limit).all()
 
+        # Una consulta para los activos de todas las tandas visibles.
         todos = []
-        if user_mode == 'admin':
-            for tanda in tandas_rows:
-                tanda_rows = ResultadoBacktest.query.options(
-                    joinedload(ResultadoBacktest.propietario)
-                ).filter(
-                    ResultadoBacktest.usuario_id == tanda.usuario_id,
-                    ResultadoBacktest.id_estrategia == tanda.id_estrategia,
-                ).order_by(
-                    ResultadoBacktest.fecha_ejecucion.desc()
-                ).all()
-                todos.extend(tanda_rows)
-        else:
-            if u:
-                for tanda in tandas_rows:
-                    tanda_rows = ResultadoBacktest.query.options(
-                        joinedload(ResultadoBacktest.propietario)
-                    ).filter(
-                        ResultadoBacktest.usuario_id == u.id,
-                        ResultadoBacktest.id_estrategia == tanda.id_estrategia,
-                    ).order_by(
-                        ResultadoBacktest.fecha_ejecucion.desc()
-                    ).all()
-                    todos.extend(tanda_rows)
+        tanda_keys = [(t.usuario_id, t.id_estrategia) for t in tandas_rows]
+        if tanda_keys:
+            todos = ResultadoBacktest.query.options(
+                joinedload(ResultadoBacktest.propietario),
+                defer(ResultadoBacktest.grafico_html),
+            ).filter(
+                tuple_(ResultadoBacktest.usuario_id, ResultadoBacktest.id_estrategia).in_(tanda_keys)
+            ).order_by(
+                ResultadoBacktest.fecha_ejecucion.desc(), ResultadoBacktest.id.desc()
+            ).all()
 
-        # Para todos: cargar trades en una sola consulta
+        # Recuperar solo el ultimo evento de cada resultado, sin cargar su contexto.
         todos_ids = [r.id for r in todos]
         all_trades_dict = {}
         if todos_ids:
-            trades_batch = Trade.query.filter(Trade.backtest_id.in_(todos_ids)).all()
-            for trade in trades_batch:
-                if trade.backtest_id not in all_trades_dict or trade.id > all_trades_dict[trade.backtest_id].id:
-                    all_trades_dict[trade.backtest_id] = trade
+            last_ids = db.session.query(func.max(Trade.id)).filter(
+                Trade.backtest_id.in_(todos_ids)
+            ).group_by(Trade.backtest_id)
+            trades_batch = db.session.query(Trade.backtest_id, Trade.fecha, Trade.tipo).filter(
+                Trade.id.in_(last_ids)
+            ).all()
+            all_trades_dict = {trade.backtest_id: trade for trade in trades_batch}
 
         # 2. Agrupamos manteniendo el orden de aparición (que ya viene ordenado por fecha)
         for r in todos:
