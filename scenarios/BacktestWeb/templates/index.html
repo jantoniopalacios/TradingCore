@@ -823,7 +823,10 @@
 
     // Llamada a la API de Flask
     fetch(`/get_trades/${backtestId}`)
-        .then(res => res.json())
+        .then(res => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        })
         .then(trades => {
             if (trades.length === 0) {
                 displayArea.innerHTML = '<div class="alert alert-warning m-3">No hay operaciones registradas para este activo.</div>';

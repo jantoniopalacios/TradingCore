@@ -1254,8 +1254,17 @@ def get_trades(backtest_id):
         return jsonify([]), 401
     
     try:
-        # Buscamos los trades asociados al ID único del ResultadoBacktest
-        trades = Trade.query.filter_by(backtest_id=backtest_id).all()
+        usuario = Usuario.query.filter_by(username=session.get('user_mode')).first()
+        if usuario is None:
+            return jsonify([]), 403
+        resultado = db.session.get(ResultadoBacktest, backtest_id)
+        if resultado is None:
+            return jsonify([]), 404
+        if usuario.username != 'admin' and resultado.usuario_id != usuario.id:
+            return jsonify([]), 403
+
+        trades = (Trade.query.filter_by(backtest_id=backtest_id)
+                  .order_by(Trade.fecha.asc().nulls_last(), Trade.id.asc()).all())
 
         def _to_number(value):
             try:
