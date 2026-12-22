@@ -292,3 +292,39 @@ def test_new_results_never_persist_graphs(dbstore, graph_args):
     result, = [x for x in session.added if isinstance(x, FakeResult)]
     assert result.grafico_html is None
     assert session.commits == 1
+
+
+
+def test_history_metrics_persist_per_asset_in_existing_transaction(dbstore):
+    import json
+    from trading_engine.core.history_metrics import capture_history_metrics, stored_history_metrics
+
+    module, session = dbstore
+    first, second = entry('AAPL'), entry('MSFT')
+    first['config_dict']['_history_metrics'] = 'untrusted'
+    first['history_metrics'] = capture_history_metrics({
+        'Buy & Hold Return [%]': 4.123456, 'Sortino Ratio': 1.234, 'Expectancy [%]': 0,
+    })
+    second['history_metrics'] = capture_history_metrics({'Sortino Ratio': float('nan')})
+    module.save_backtest_batch([first, second])
+    a, b = session.added
+    assert session.commits == 1
+    assert stored_history_metrics(json.loads(a.params_tecnicos)) == first['history_metrics']
+    assert stored_history_metrics(json.loads(b.params_tecnicos)) == second['history_metrics']
+    assert a.sortino_ratio == 1.234 and a.expectancy == 0
+    assert b.sortino_ratio is None and b.expectancy is None
+    assert first['config_dict']['_history_metrics'] == 'untrusted'
+
+
+def test_history_metrics_cannot_be_injected_or_persisted_with_invalid_schema(dbstore):
+    import json
+    module, session = dbstore
+    args = entry('AAPL')
+    args['config_dict']['_history_metrics'] = 'fake'
+    module.save_backtest_run(**args)
+    result, = session.added
+    assert '_history_metrics' not in json.loads(result.params_tecnicos)
+    assert result.sortino_ratio is None and result.expectancy is None
+    with pytest.raises(ValueError, match='metricas historicas invalida'):
+        module.save_backtest_run(**args, history_metrics={'schema_version': 999})
+    assert session.rollbacks == 1

@@ -3,6 +3,7 @@ from datetime import datetime
 
 from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validate_execution_model
 from ..execution_metadata import EXECUTION_STATE_KEY
+from trading_engine.core.history_metrics import HISTORY_METRICS_KEY
 from trading_engine.indicators.Filtro_Momentum import BUY_CONDITIONS, SELL_CONDITIONS, GLOBAL_CONDITIONS
 
 MOMENTUM_BOOLEAN_FIELDS = ('momentum_active',) + tuple(
@@ -54,7 +55,7 @@ def _extract_symbols_from_form_data(form_data):
 
 def _build_config_params_from_form_data(form_data, boolean_fields, include_dates=False):
     excluded = {'symbols_content', 'action', 'config_file_name', 'ema_legacy_conversion_confirmed',
-                EXECUTION_STATE_KEY, 'execution_model_version'}
+                EXECUTION_STATE_KEY, HISTORY_METRICS_KEY, 'execution_model_version'}
     if not include_dates:
         excluded.update({'end_date', 'fecha_fin'})
 
@@ -150,6 +151,7 @@ def _build_effective_graph_config(resultado):
     config_final = dict(params)
     # Los metadatos de un resultado nunca son parametros ejecutables.
     config_final.pop(EXECUTION_STATE_KEY, None)
+    config_final.pop(HISTORY_METRICS_KEY, None)
 
     start_date = resultado.fecha_inicio_datos or config_final.get('start_date') or config_final.get('START_DATE')
     end_date = resultado.fecha_fin_datos or config_final.get('end_date') or config_final.get('END_DATE')

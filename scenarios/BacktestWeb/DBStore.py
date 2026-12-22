@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from .database import db, ResultadoBacktest, Trade
 from .execution_metadata import EXECUTION_STATE_KEY, stored_execution_state
+from trading_engine.core.history_metrics import HISTORY_METRICS_KEY, stored_history_metrics
 
 logger = logging.getLogger(__name__)
 GRAPH_SNAPSHOT_PREFIX = "__GRAPH_SNAPSHOT_JSON__:"
@@ -69,7 +70,7 @@ def _trade_date(row):
     return None if isinstance(row.name, (int, np.integer)) else str(row.name)
 
 
-def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None, graph_snapshot_payload=None, notes=None, *, execution_state=None, commit=True):
+def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None, graph_snapshot_payload=None, notes=None, *, execution_state=None, history_metrics=None, commit=True):
     """
     Gestiona la persistencia de un backtest completo en PostgreSQL.
     Normaliza los datos de entrada para asegurar compatibilidad con el esquema.
@@ -80,7 +81,7 @@ def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None,
         # Solo guardamos tipos primitivos para evitar errores de serialización
         serializable_config = {
             str(k): v for k, v in config_dict.items() 
-            if k != EXECUTION_STATE_KEY and isinstance(v, (int, float, str, bool))
+            if k not in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY) and isinstance(v, (int, float, str, bool))
         }
         if execution_state is not None:
             # Estos valores proceden del motor, no del formulario del usuario.
@@ -98,6 +99,15 @@ def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None,
             # Un snapshot no debe guardar NaN/Inf ni objetos no serializables.
             json.dumps(execution_state, allow_nan=False)
 
+        # Metadatos de resultado: proceden del runner, nunca de la configuracion.
+        native_metrics = {}
+        if history_metrics is not None:
+            serializable_config[HISTORY_METRICS_KEY] = history_metrics
+            if stored_history_metrics(serializable_config) is None:
+                raise ValueError("Instantanea de metricas historicas invalida")
+            json.dumps(history_metrics, allow_nan=False)
+            native_metrics = history_metrics["metrics"]
+
         # 2. Creación del registro maestro (Resultado)
         # Usamos nombres de columnas estándar de backtesting.py con limpieza integrada
         # Los argumentos graficos legacy se aceptan por compatibilidad,
@@ -114,6 +124,8 @@ def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None,
             profit_factor=_clean_value(stats.get('Profit Factor')),
             total_trades=_clean_value(stats.get('# Trades', stats.get('Total Trades')), 0, int),
             win_rate=_clean_value(stats.get('Win Rate [%]')),
+            sortino_ratio=native_metrics.get('sortino_ratio'),
+            expectancy=native_metrics.get('expectancy_pct'),
             
             # Configuración de la ejecución
             fecha_inicio_datos=str(config_dict.get('START_DATE', config_dict.get('start_date'))),

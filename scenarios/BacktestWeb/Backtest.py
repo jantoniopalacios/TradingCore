@@ -448,6 +448,7 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
                         "stats": row.to_dict(),
                         "config_dict": config_final,
                         "execution_state": resultados_df.attrs.get('execution_states', {}).get(ticker),
+                        "history_metrics": resultados_df.attrs.get('history_metrics', {}).get(ticker),
                         "trades_df": trades_df[trades_df['Symbol'] == ticker] if not trades_df.empty else None,
                         "notes": batch_notes,
                     })

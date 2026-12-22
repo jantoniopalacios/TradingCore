@@ -14,6 +14,7 @@ from trading_engine.core.constants import REQUIRED_COLS # Si tienes esta constan
 
 logger = logging.getLogger("Backtest_Runner")
 StrategySelf = Type[Strategy]
+from trading_engine.core.history_metrics import capture_history_metrics
 from trading_engine.core.execution_model import (
     EXECUTION_MODEL_DEFAULT, EXECUTION_MODEL_VERSION, EXECUTION_STATE_SCHEMA,
     validate_execution_model as _execution_model,
@@ -164,6 +165,7 @@ def run_multi_symbol_backtest(
     pending_signals = {}
     open_positions = {}
     execution_states = {}
+    history_metrics = {}
     symbol_diagnostics = []
     # Almacena los objetos Backtest (bt) por símbolo
     backtest_objects = {} 
@@ -248,6 +250,7 @@ def run_multi_symbol_backtest(
         execution_states[symbol] = _execution_snapshot(
             stats_dict, strategy, open_positions[symbol], pending_signals[symbol], cash, commission,
         )
+        history_metrics[symbol] = capture_history_metrics(stats_dict)
         backtest_objects[symbol] = bt_obj
         symbol_diagnostics.append({
             "symbol": symbol,
@@ -284,6 +287,7 @@ def run_multi_symbol_backtest(
     resultados_df.attrs['pending_signals'] = pending_signals
     resultados_df.attrs['open_positions'] = open_positions
     resultados_df.attrs['execution_states'] = execution_states
+    resultados_df.attrs['history_metrics'] = history_metrics
     resultados_df.attrs['execution_model'] = execution_model
     resultados_df.attrs['execution_model_version'] = EXECUTION_MODEL_VERSION
     resultados_df.attrs['symbol_diagnostics'] = symbol_diagnostics

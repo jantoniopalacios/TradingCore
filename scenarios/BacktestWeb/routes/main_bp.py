@@ -27,6 +27,7 @@ from ..configuracion import (
 ) 
 from trading_engine.core.constants import VARIABLE_COMMENTS
 from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validate_execution_model
+from trading_engine.core.history_metrics import HISTORY_METRICS_KEY
 from ..execution_metadata import (
     EXECUTION_STATE_KEY, stored_params, stored_execution_state,
     execution_model_label, execution_export_item,
@@ -556,7 +557,7 @@ def get_strategy_params(reg_id):
         raw_data = json.loads(res.params_tecnicos)
         # Filtramos solo lo que sea legible (números, texto, booleanos)
         clean_params = {k: v for k, v in raw_data.items() 
-                        if isinstance(v, (str, int, float, bool)) or v is None}
+                        if k != HISTORY_METRICS_KEY and (isinstance(v, (str, int, float, bool)) or v is None)}
         
         # Añadimos los valores fijos de la tabla para que la vista sea completa
         clean_params.update({
@@ -728,7 +729,7 @@ def launch_strategy():
 
         # 3. PROCESAR EL FORMULARIO
         for key, value in form_data.items():
-            if key in (EXECUTION_STATE_KEY, 'execution_model_version', 'execution_model'):
+            if key in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY, 'execution_model_version', 'execution_model'):
                 continue
             if key in switches:
                 config_web[key] = True  # Si llegó en el POST, es que estaba ON
@@ -1450,7 +1451,7 @@ def export_todo_admin():
                     params = {}
 
             # El estado final tiene su propia exportacion; no es parametro de estrategia.
-            scalar_params = {str(k): _to_scalar_csv(v) for k, v in params.items() if k != EXECUTION_STATE_KEY}
+            scalar_params = {str(k): _to_scalar_csv(v) for k, v in params.items() if k not in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY)}
             params_by_backtest[bt_id] = scalar_params
             param_keys.update(scalar_params.keys())
 
@@ -1679,6 +1680,7 @@ def load_config_file():
         # Los ficheros no transfieren autorizaciones de borrado de historial.
         config_data.pop('historial_retencion_autorizada', None)
         config_data.pop(EXECUTION_STATE_KEY, None)
+        config_data.pop(HISTORY_METRICS_KEY, None)
         config_data.pop('execution_model_version', None)
         config_data['execution_model'] = validate_execution_model(
             config_data.get('execution_model', EXECUTION_MODEL_DEFAULT)

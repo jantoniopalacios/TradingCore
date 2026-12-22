@@ -323,3 +323,28 @@ def test_momentum_analysis_only_preserves_native_economics():
     pd.testing.assert_frame_equal(base['_trades'], analysis['_trades'])
     assert base['Equity Final [$]'] == analysis['Equity Final [$]']
     assert base['Start'] == analysis['Start']
+
+
+
+def test_history_metrics_match_native_stats_per_symbol():
+    from trading_engine.core.history_metrics import capture_history_metrics
+
+    stocks = {
+        'FLAT': candles([100]*6, [100]*6, [99]*6),
+        'FALL': candles([100,100,100,88,82,85], [100,100,98,84,85,86], [99,99,97,80,81,84]),
+    }
+    results, _, objects = run_multi_symbol_backtest(
+        stocks, audit_strategy(),
+        {'cash': 10000, 'commission': .002, 'stoploss_percentage_below_close': .05},
+        list(stocks), 2, logging.getLogger(__name__),
+    )
+    snapshots = results.attrs['history_metrics']
+    assert set(snapshots) == set(stocks)
+    for symbol, bt in objects.items():
+        native = bt._results
+        snapshot = snapshots[symbol]
+        assert snapshot == capture_history_metrics(native)
+        assert snapshot['metrics']['buy_hold_return_pct'] == pytest.approx(native['Buy & Hold Return [%]'])
+        json.dumps(snapshot, allow_nan=False)
+    assert snapshots['FLAT']['metrics']['expectancy_pct'] is None
+    assert snapshots['FALL']['metrics']['expectancy_pct'] is not None

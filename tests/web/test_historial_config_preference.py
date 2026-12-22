@@ -35,10 +35,11 @@ def test_historial_template_keeps_actions_and_count():
 def test_execution_model_selected_and_runtime_metadata_not_user_config():
     result = _build_config_params_from_form_data({
         'execution_model': 'close_close', '_execution_state': 'fake',
-        'execution_model_version': 'fake',
+        'execution_model_version': 'fake', '_history_metrics': 'fake',
     }, [])
     assert result['execution_model'] == 'close_close'
     assert '_execution_state' not in result and 'execution_model_version' not in result
+    assert '_history_metrics' not in result
     assert _build_config_params_from_form_data({}, [])['execution_model'] == 'close_open'
     with pytest.raises(ValueError, match='Modelo de ejecucion'):
         _build_config_params_from_form_data({'execution_model': 'invalid'}, [])

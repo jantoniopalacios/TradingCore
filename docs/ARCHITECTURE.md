@@ -1,5 +1,12 @@
 # Arquitectura de TradingCore
 
+## HIST-01 — Instantánea de métricas (validada en ENVY)
+
+- `trading_engine/core/history_metrics.py`: proyección de estadísticas nativas por símbolo antes del resumen redondeado. Contrato `_history_metrics` esquema 1, fuente `backtesting.py`, objeto `metrics`; sufijos `_pct` en porcentaje (5 representa 5 %), ratios adimensionales, `avg_trade_duration_seconds` en segundos de duración nativa. Valores no finitos o ausentes son null, no cero.
+- Incluye Return, Buy & Hold, Return anualizada, drawdown, Sharpe, Sortino, Calmar, Profit Factor, Win Rate, Expectancy, mejor/peor/media de trade y exposición nativa (según biblioteca; no implica incluir todas las posiciones abiertas). Patrimonio y PnL latente bruto siguen en `_execution_state`; PnL y comisión de cierres en diario confirmado. No duplicar contabilidad ni descontar comisiones dos veces.
+- El runner conserva el resumen legado y transporta el snapshot por símbolo en `DataFrame.attrs['history_metrics']`. BacktestWeb lo pasa a DBStore dentro de la misma transacción de tanda; se guarda en `params_tecnicos` sin migrar SQL. Sortino y Expectancy (%) también se rellenan en columnas existentes. El snapshot no es configuración ejecutable, se excluye de formularios, importación de configuración, regeneración y CSV global.
+- No reconstruir históricos: ausencia del snapshot significa no disponible. Las columnas antiguas mantienen sus convenciones hasta rediseñar los consumidores; el nuevo resumen deberá preferir las métricas acreditadas. Sin cambios en señales ni ejecución nativa.
+
 ## MOM-01 — Indicador Momentum (14/12/2026)
 
 `trading_engine/indicators/Filtro_Momentum.py` contiene ROC = 100 × (Close[t] / Close[t-n] − 1) y EMA del ROC con `adjust=False`, `min_periods=m`, reinicio tras valores no finitos. Precios no positivos o no finitos no son utilizables. Periodos enteros positivos, valores iniciales 14/9. Las condiciones utilizan exclusivamente observaciones disponibles; extremos estrictos de tres velas confirmados en la tercera.
