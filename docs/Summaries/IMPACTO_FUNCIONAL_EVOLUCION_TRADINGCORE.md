@@ -10,7 +10,7 @@ Se mejora la consulta de tandas y activos, incorporando métricas nativas guarda
 
 **Sin impacto esperado sobre las señales, ejecuciones ni resultados del motor.** Los nuevos backtests guardan la instantánea de estadísticas y rellenan Sortino y Expectancy en las columnas SQL existentes. La presentación puede diferir en precisión o disponibilidad de métricas; las medias de simulaciones independientes no equivalen a una cartera. Los históricos antiguos no se modifican ni se reconstruyen. No es necesario repetirlos por este rediseño; para disponer de los nuevos datos se pueden ejecutar nuevos backtests si interesa. No cambia el esquema CSV ni se requiere migración SQL.
 
-Validación ENVY: tanda 9 con 34 activos; AENA.MC (cerradas y abierta), ACS.MC (ninguna operación), ACX.MC (solo cerradas), carga y filtro del diario, gráfico, retorno desde configuración y ordenación del listado confirmados. Regresión general confirmada sin errores. Integración y despliegue pendientes; ver handoff.
+Validación ENVY: tanda 9 con 34 activos; AENA.MC (cerradas y abierta), ACS.MC (ninguna operación), ACX.MC (solo cerradas), carga y filtro del diario, gráfico, retorno desde configuración y ordenación del listado confirmados. Regresión ENVY: 684 pruebas y 18 advertencias. Desplegado en TradingCorePro el 22/12/2026, commit funcional `d106f3b`; 683 pruebas superadas, una omitida por configuración de conexión mediante entorno y 18 advertencias. Históricos anteriores consultados correctamente y nuevo resultado AENA.MC (tanda 62) con métricas y estado final válidos, una operación abierta y 113 ACT_SL agrupados. No implica una mejora de rentabilidad ni altera los resultados históricos; ver handoff.
 
 ## MOM-01 — Momentum (14/12/2026)
 

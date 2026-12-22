@@ -2,12 +2,12 @@
 
 ## Planificación vigente acordada (14/12/2026; estado actualizado 22/12/2026)
 
-FUND-01A.5 cerrado y consolidado en `eb67bed`, según confirmación del responsable. La referencia de validación previa permanece en el handoff. Esta planificación prevalece sobre los órdenes y próximos pasos históricos, sin eliminar sus evidencias ni los pendientes residuales. MOM-01 desplegado; HIST-01 validado en ENVY y pendiente de integración y despliegue.
+FUND-01A.5 cerrado y consolidado en `eb67bed`, según confirmación del responsable. La referencia de validación previa permanece en el handoff. Esta planificación prevalece sobre los órdenes y próximos pasos históricos, sin eliminar sus evidencias ni los pendientes residuales. MOM-01 e HIST-01 finalizados y desplegados en TradingCorePro.
 
 | Orden | ID | Entrega prevista |
 |---:|---|---|
 | 1 | MOM-01 | Finalizado y desplegado en TradingCorePro; referencia de cierre `efda212`. |
-| 2 | HIST-01 | Rediseño de historial SQL y operaciones detalladas validado en ENVY; integración y despliegue pendientes. |
+| 2 | HIST-01 | Finalizado y desplegado en TradingCorePro (22/12/2026, `d106f3b`); métricas, listado y detalle validados. |
 | 3 | FUND-02 | Cobertura, continuidad, vigencia y suficiencia EPS. |
 | 4 | DATOS-01 | Diagnóstico de calidad OHLCV. |
 | 5 | FUND-03 | Contrato de datos y evaluación de proveedores. |
@@ -28,7 +28,7 @@ Orden flexible, acordado como planificación general, no como aprobación de imp
 
 - **MOM-01:** ROC del cierre y EMA del ROC, 14/9 configurables, señales y filtros, interfaz, gráficos y CSV. Validado en ENVY con 654 pruebas y tandas diarias/semanales. No ampliar reconstrucción de históricos antiguos. Consolidado y desplegado (14/12/2026, `efda212`). Variantes de fuente, múltiples instancias y umbrales avanzados aplazados.
 - **WARM-01 (futura, prioridad por acordar):** calentamiento previo opcional de indicadores con velas anteriores al inicio operativo. Determinar necesidades por indicador y temporalidad, separar cálculo de operativa y métricas (incluido B&H), preservar configuraciones anteriores, causalidad y trazabilidad en gráficos, CSV y Scheduler. Coordinar con DATOS-01; no implementado.
-- **HIST-01:** diagnóstico y optimización SQL, métricas nativas persistidas por activo, listado ordenable compacto con resumen fijo, modal de cinco pestañas, agrupación por trade_tag, filtro ACT_SL, posición final, configuración y gráfico independiente. Validados en ENVY; no se reescriben históricos ni cambian reglas de trading. Integración y despliegue en TradingCorePro pendientes; preservar trazabilidad, permisos y exportaciones.
+- **HIST-01:** diagnóstico y optimización SQL, métricas nativas persistidas por activo, listado ordenable compacto con resumen fijo, modal de cinco pestañas, agrupación por trade_tag, filtro ACT_SL, posición final, configuración y gráfico independiente. Validados en ENVY y TradingCorePro (commit funcional `d106f3b`); no se reescriben históricos ni cambian reglas de trading. Se preservan trazabilidad, permisos y exportaciones. Validación y respaldo registrados en PROJECT_HANDOFF.md.
 
 ### Entornos y forma de trabajo
 
@@ -36,7 +36,7 @@ Elegir ENVY o servidor al iniciar cada incremento según riesgo funcional y oper
 
 Una conversación independiente por incremento; precisar requisitos allí, agrupar comprobaciones independientes en PowerShell y solicitar confirmación solo ante decisiones relevantes o acciones que requieran autorización. Actualizar handoff, roadmap, arquitectura cuando cambien contratos, manual e impacto funcional según corresponda.
 
-**Siguiente paso:** consolidar y desplegar HIST-01 en TradingCorePro. Tras verificar producción, abrir FUND-02 en una nueva conversación, salvo cambio de prioridad acordado. No borrar ni reescribir históricos.
+**Siguiente funcionalidad: FUND-02 — Cobertura, continuidad, vigencia y suficiencia EPS.** Abrir una conversación nueva, consultar el handoff actualizado y comprobar el estado de Git, salvo cambio de prioridad acordado.
 
 
 ## Estado vigente - FUND-01A.5 cerrado (14/12/2026)
