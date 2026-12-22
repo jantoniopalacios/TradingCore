@@ -254,9 +254,9 @@ function ejecutarLimpiezaDatos() {
                                 <tbody data-history-rows>
                                     {% for r in datos.activos|sort(attribute='symbol') %}
                                     {% set h = r.history_summary %}
-                                    <tr class="history-asset-row" data-result-id="{{ r.id }}" data-symbol="{{ r.symbol }}" onclick="openHistoryAsset(event, this)">
+                                    <tr class="history-asset-row" data-result-id="{{ r.id }}" data-symbol="{{ r.symbol }}" data-detail-url="{{ url_for('main.history_detail', reg_id=r.id) }}" onclick="openHistoryAsset(event, this)">
                                         <td data-sort="{{ r.symbol }}">
-                                            <button type="button" class="btn btn-link fw-bold text-decoration-none p-0 history-symbol" onclick="verTrades({{ r.id }}, this.closest('tr').dataset.symbol)" title="Ver operaciones de {{ r.symbol }}">{{ r.symbol }}</button>
+                                            <button type="button" class="btn btn-link fw-bold text-decoration-none p-0 history-symbol" onclick="openHistoryDetail(this.closest('tr'))" title="Ver detalle de {{ r.symbol }}">{{ r.symbol }}</button>
                                             {% if not h.accredited %}<span class="text-muted" title="Histórico sin instantánea de métricas">*</span>{% endif %}
                                             {% if model_labels|length != 1 %}<div class="text-muted small">{{ r.execution_model_label|default('Modelo no registrado', true) }}</div>{% endif %}
                                         </td>
@@ -307,7 +307,7 @@ function ejecutarLimpiezaDatos() {
 <script>
 function openHistoryAsset(event, row) {
     if (event.target.closest('button, a')) return;
-    verTrades(Number(row.dataset.resultId), row.dataset.symbol);
+    openHistoryDetail(row);
 }
 function sortHistoryAssets(button, column, kind) {
     const th = button.closest('th');
@@ -334,6 +334,117 @@ function sortHistoryAssets(button, column, kind) {
 }
 </script>
 
+<style>
+#historyDetailBody .history-detail-table .text-end { white-space: nowrap; }
+#historyDetailBody .history-context-json {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 18rem;
+    overflow: auto;
+}
+#historyDetailBody .history-context-row[hidden],
+#historyDetailBody tr[data-history-kind][hidden] { display: none; }
+</style>
+<div class="modal fade" id="historyDetailModal" tabindex="-1" aria-labelledby="historyDetailTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content shadow">
+            <div class="modal-header bg-dark text-white py-2">
+                <h5 class="modal-title fs-6" id="historyDetailTitle">Detalle del activo</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div id="historyDetailBody" class="modal-body bg-light"></div>
+            <div class="modal-footer py-2"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button></div>
+        </div>
+    </div>
+</div>
+<script>
+let historyDetailController = null;
+let historyDetailRow = null;
+const historyDetailModal = document.getElementById('historyDetailModal');
+const historyDetailBody = document.getElementById('historyDetailBody');
+
+function historyLoading(element) {
+    element.innerHTML = '<div class="text-center p-4" role="status"><span class="spinner-border spinner-border-sm text-primary me-2"></span>Cargando datos SQL…</div>';
+}
+async function loadHistoryFragment(url, target, controller) {
+    historyLoading(target);
+    try {
+        const response = await fetch(url, {signal: controller.signal, cache: 'no-store'});
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const fragment = await response.text();
+        if (controller.signal.aborted || controller !== historyDetailController) return false;
+        target.innerHTML = fragment;
+        return true;
+    } catch (error) {
+        if (controller.signal.aborted || controller !== historyDetailController) return false;
+        const message = document.createElement('div');
+        message.className = 'alert alert-danger';
+        message.textContent = 'No se pudo cargar el detalle: ' + error.message;
+        target.replaceChildren(message);
+        return false;
+    }
+}
+async function openHistoryDetail(row, initialTab = 'summary') {
+    if (historyDetailController) historyDetailController.abort();
+    const controller = new AbortController();
+    historyDetailController = controller;
+    historyDetailRow = row;
+    document.getElementById('historyDetailTitle').textContent = 'Detalle · ' + row.dataset.symbol;
+    historyDetailBody.scrollTop = 0;
+    bootstrap.Modal.getOrCreateInstance(historyDetailModal).show();
+    const ok = await loadHistoryFragment(row.dataset.detailUrl, historyDetailBody, controller);
+    if (ok && controller === historyDetailController && initialTab !== 'summary') {
+        const tab = document.getElementById('detail-tab-' + initialTab);
+        if (tab) bootstrap.Tab.getOrCreateInstance(tab).show();
+    }
+}
+historyDetailModal.addEventListener('hide.bs.modal', () => {
+    if (historyDetailController) historyDetailController.abort();
+    historyDetailController = null;
+});
+historyDetailModal.addEventListener('hidden.bs.modal', () => {
+    if (!historyDetailController) historyDetailBody.replaceChildren();
+});
+historyDetailModal.addEventListener('shown.bs.tab', async event => {
+    historyDetailBody.scrollTop = 0;
+    const button = event.target;
+    if (!button.dataset.historyUrl || !historyDetailController) return;
+    const target = document.querySelector(button.dataset.bsTarget);
+    if (!target || target.dataset.loaded || target.dataset.loading) return;
+    target.dataset.loading = 'true';
+    const ok = await loadHistoryFragment(button.dataset.historyUrl, target, historyDetailController);
+    delete target.dataset.loading;
+    if (ok) target.dataset.loaded = 'true';
+});
+function toggleHistoryEventContext(button) {
+    const row = document.getElementById(button.getAttribute('aria-controls'));
+    if (!row) return;
+    const expanded = button.getAttribute('aria-expanded') === 'true';
+    row.hidden = expanded;
+    button.setAttribute('aria-expanded', String(!expanded));
+    button.textContent = expanded ? 'Ver contexto' : 'Ocultar contexto';
+}
+function filterHistoryJournal(select) {
+    const rows = select.closest('.tab-pane').querySelectorAll('[data-history-kind]');
+    rows.forEach(row => {
+        const kind = row.dataset.historyKind;
+        row.hidden = !(select.value === 'all' || kind === select.value ||
+            (select.value === 'executions' && ['COMPRA', 'VENTA'].includes(kind)));
+        const button = row.querySelector('[data-context-toggle]');
+        if (row.hidden && button && button.getAttribute('aria-expanded') === 'true') {
+            toggleHistoryEventContext(button);
+        }
+    });
+}
+function historyDetailConfig(tandaId, regId) {
+    const row = historyDetailRow;
+    historyDetailModal.addEventListener('hidden.bs.modal', () => {
+        verConfiguracion(tandaId, regId, row ? () => openHistoryDetail(row, 'config') : null);
+    }, {once: true});
+    bootstrap.Modal.getOrCreateInstance(historyDetailModal).hide();
+}
+</script>
+
 <div class="modal fade" id="modalConfig" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable"> <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-dark text-white py-2">
@@ -343,6 +454,9 @@ function sortHistoryAssets(button, column, kind) {
             <div id="bodyConfig" class="modal-body" style="background: #f1f5f9;">
                 </div>
             <div class="modal-footer bg-white p-2">
+                <button type="button" id="historyConfigBack" class="btn btn-outline-secondary btn-sm me-auto" onclick="returnToHistoryDetail()" hidden>
+                    <i class="bi bi-arrow-left me-1"></i>Volver al detalle
+                </button>
                 <button type="button" class="btn btn-primary btn-sm px-4 fw-bold" onclick="cargarEstrategia()">
                     <i class="bi bi-cloud-arrow-down-fill me-1"></i> CARGAR ESTA CONFIGURACIÓN
                 </button>
@@ -353,20 +467,49 @@ function sortHistoryAssets(button, column, kind) {
 
 <script>
 var configModalInstance = null;
-var ultimaConfigCargada = null; 
+var ultimaConfigCargada = null;
+var configRequestSequence = 0;
+var configReturnToDetail = null;
+const configHistoryModal = document.getElementById('modalConfig');
+configHistoryModal.addEventListener('hidden.bs.modal', () => {
+    configRequestSequence++;
+    ultimaConfigCargada = null;
+    configReturnToDetail = null;
+    document.getElementById('historyConfigBack').hidden = true;
+});
+function returnToHistoryDetail() {
+    const callback = configReturnToDetail;
+    if (!callback) return;
+    configReturnToDetail = null;
+    configHistoryModal.addEventListener('hidden.bs.modal', callback, {once: true});
+    configModalInstance.hide();
+}
+function escapeHistoryConfig(value) {
+    const el = document.createElement("span");
+    el.textContent = value == null ? "N/D" : String(value);
+    return el.innerHTML;
+}
 
 // Ahora la función recibe directamente el regId
-function verConfiguracion(tandaId, regId) {
+function verConfiguracion(tandaId, regId, returnToDetail = null) {
     const el = document.getElementById('modalConfig');
     const body = document.getElementById('bodyConfig');
     if (!configModalInstance) configModalInstance = new bootstrap.Modal(el);
+    ultimaConfigCargada = null;
+    configReturnToDetail = returnToDetail;
+    document.getElementById('historyConfigBack').hidden = !returnToDetail;
+    const requestId = ++configRequestSequence;
     
     body.innerHTML = '<div class="text-center p-5"><div class="spinner-border text-primary"></div></div>';
     configModalInstance.show();
 
     fetch(`/get_strategy_params/${regId}`)
-        .then(res => res.json())
+        .then(res => {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+        })
         .then(data => {
+            if (requestId !== configRequestSequence) return;
             if (data.error) throw new Error(data.error);
             ultimaConfigCargada = data;
             
@@ -412,12 +555,12 @@ function verConfiguracion(tandaId, regId) {
                 params.forEach(p => {
                     let displayVal = p.val === true ? '<span class="badge bg-success-subtle text-success border border-success-subtle">ON</span>' : 
                                      p.val === false ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">OFF</span>' : 
-                                     `<span class="fw-bold text-dark">${p.val}</span>`;
+                                     `<span class="fw-bold text-dark">${escapeHistoryConfig(p.val)}</span>`;
                     
                     html += `
                         <div class="col-6 col-md-4 col-lg-2">
                             <div class="p-2 bg-white border rounded shadow-sm h-100">
-                                <div class="text-muted text-uppercase mb-1" style="font-size: 8px; font-weight: 700;">${p.key.replace(/_/g, ' ')}</div>
+                                <div class="text-muted text-uppercase mb-1" style="font-size: 8px; font-weight: 700;">${escapeHistoryConfig(p.key.replace(/_/g, ' '))}</div>
                                 <div style="font-size: 11px;">${displayVal}</div>
                             </div>
                         </div>
@@ -430,7 +573,8 @@ function verConfiguracion(tandaId, regId) {
             body.innerHTML = html;
         })
         .catch(err => {
-            body.innerHTML = `<div class="alert alert-danger m-3">Error: ${err.message}</div>`;
+            if (requestId !== configRequestSequence) return;
+            body.innerHTML = `<div class="alert alert-danger m-3">Error: ${escapeHistoryConfig(err.message)}</div>`;
         });
 }
 function cargarEstrategia() {
@@ -440,7 +584,7 @@ function cargarEstrategia() {
     
     // 1. Inputs técnicos
     Object.keys(ultimaConfigCargada).forEach(key => {
-        const input = form.querySelector(`[name="${key}"]`);
+        const input = form.querySelector(`[name="${CSS.escape(key)}"]`);
         if (input) {
             if (input.type === 'checkbox') {
                 input.checked = (ultimaConfigCargada[key] === true || ultimaConfigCargada[key] === "True");

@@ -1,8 +1,16 @@
 # Impacto funcional de la evolución de TradingCore
 
-**Última actualización:** 14/12/2026
+**Última actualización:** 22/12/2026
 **Estado:** documento vivo
 **Audiencia:** propietario del sistema, administrador y cualquier persona que necesite entender cómo los cambios del plan pueden afectar a los resultados sin entrar en detalles de programación.
+
+## HIST-01 — Rediseño del historial SQL (22/12/2026)
+
+Se mejora la consulta de tandas y activos, incorporando métricas nativas guardadas con precisión original, un resumen fijo por tanda y cinco pestañas de detalle (Resumen, Operaciones, Posición final, Diario y Configuración). Los eventos ACT_SL se mantienen y no se contabilizan como operaciones económicas. El gráfico sigue siendo independiente. Se refuerza el control de acceso a operaciones y parámetros del resultado.
+
+**Sin impacto esperado sobre las señales, ejecuciones ni resultados del motor.** Los nuevos backtests guardan la instantánea de estadísticas y rellenan Sortino y Expectancy en las columnas SQL existentes. La presentación puede diferir en precisión o disponibilidad de métricas; las medias de simulaciones independientes no equivalen a una cartera. Los históricos antiguos no se modifican ni se reconstruyen. No es necesario repetirlos por este rediseño; para disponer de los nuevos datos se pueden ejecutar nuevos backtests si interesa. No cambia el esquema CSV ni se requiere migración SQL.
+
+Validación ENVY: tanda 9 con 34 activos; AENA.MC (cerradas y abierta), ACS.MC (ninguna operación), ACX.MC (solo cerradas), carga y filtro del diario, gráfico, retorno desde configuración y ordenación del listado confirmados. Regresión general confirmada sin errores. Integración y despliegue pendientes; ver handoff.
 
 ## MOM-01 — Momentum (14/12/2026)
 

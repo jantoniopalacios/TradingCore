@@ -1,0 +1,67 @@
+{% import '_history_detail_macros.html' as h %}
+{% if view == 'operations' %}
+    {% if unmatched %}<div class="alert alert-warning py-2 small">{{ unmatched }} eventos no se pueden agrupar con garantías. Permanecen disponibles en Diario.</div>{% endif %}
+    {% if not groups %}<p class="text-muted">No hay operaciones agrupables acreditadas.</p>{% else %}
+    <div class="small text-muted mb-2">{{ groups|length }} operaciones identificadas. Los ACT_SL son actualizaciones de protección, no operaciones independientes.</div>
+    <div class="table-responsive"><table class="table table-sm table-hover align-middle small history-detail-table">
+        <thead class="table-light"><tr><th>ID / Estado</th><th>Entrada</th><th class="text-end">Precio</th><th>Salida</th><th class="text-end">Precio</th><th class="text-end">Uds.</th><th class="text-end">PnL neto</th><th class="text-end">Rent.</th><th class="text-end">Comisión total</th><th class="ps-3">Duración</th><th class="text-end text-nowrap" title="Último nivel registrado en cerradas; nivel vigente acreditado en abiertas">Último SL</th></tr></thead>
+        <tbody>
+        {% for op in groups %}
+        <tr>
+            <td><span class="fw-bold text-nowrap">{{ op.tag }}</span><div><span class="badge {{ 'bg-secondary' if op.sell else 'bg-success' }}">{{ 'Cerrada' if op.sell else 'Abierta' }}</span></div></td>
+            <td><span class="text-nowrap">{{ h.date(op.buy.date, interval) }}</span><div class="text-muted">{{ op.buy.description or '—' }}</div></td>
+            <td class="text-end">{{ h.num(op.buy.entry) }}</td>
+            <td>{% if op.sell %}<span class="text-nowrap">{{ h.date(op.sell.date, interval) }}</span><div class="text-muted">{{ op.sell.description or '—' }}</div>{% else %}—{% endif %}</td>
+            <td class="text-end">{{ h.num(op.sell.exit if op.sell else none) }}</td>
+            <td class="text-end">{{ h.num(op.buy.size, decimals=0) }}</td>
+            <td class="text-end {{ 'text-success' if op.sell and op.sell.pnl is not none and op.sell.pnl > 0 else 'text-danger' if op.sell and op.sell.pnl is not none and op.sell.pnl < 0 else '' }}">{{ h.num(op.sell.pnl if op.sell else none, signed=true) }}</td>
+            <td class="text-end">{{ h.num(op.sell.return_pct if op.sell else none, '%', signed=true) }}</td>
+            <td class="text-end">{{ h.num(op.sell.commission if op.sell else none) }}</td>
+            <td class="ps-3 text-nowrap">{{ h.duration(op.duration) }}</td><td class="text-end">{{ h.num(op.last_stop) }}</td>
+        </tr>
+        <tr><td colspan="11" class="pt-0">
+            <details>
+                <summary class="text-primary">Detalle de {{ op.tag }} · {{ op.updates|length }} {{ 'cambio' if op.updates|length == 1 else 'cambios' }} de SL</summary>
+                <div class="p-2 bg-light rounded mt-1">
+                    <div class="fw-semibold">Compra · SL inicial: {{ h.num(op.buy.stop) }}</div>{{ h.context(op.buy, interval) }}
+                    {% if op.sell %}<div class="fw-semibold mt-2">Venta</div>{{ h.context(op.sell, interval) }}{% endif %}
+                    {% if op.updates %}
+                    <table class="table table-sm mb-0 mt-2 history-detail-table">
+                        <thead><tr><th class="text-nowrap">Fecha</th><th class="text-end text-nowrap">SL anterior</th><th class="text-end text-nowrap">SL nuevo</th><th>Origen</th><th>Contexto</th></tr></thead>
+                        <tbody>{% for event in op.updates %}
+                        {% set target = 'history-stop-context-' ~ event.id %}
+                        <tr><td class="text-nowrap">{{ h.date(event.date, interval) }}</td><td class="text-end">{{ h.num(event.previous_stop) }}</td><td class="text-end">{{ h.num(event.stop) }}</td><td>{{ event.stop_source or event.description or '—' }}</td><td>{{ h.context_button(event, target) }}</td></tr>
+                        {% if event.context %}<tr id="{{ target }}" class="history-context-row" hidden><td colspan="5"><div class="border rounded p-2 bg-white">{{ h.context_content(event, interval) }}</div></td></tr>{% endif %}
+                        {% endfor %}</tbody>
+                    </table>{% endif %}
+                </div>
+            </details>
+        </td></tr>
+        {% endfor %}
+        </tbody>
+    </table></div>{% endif %}
+{% else %}
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+        <span class="small text-muted">{{ events|length }} eventos registrados en SQL</span>
+        <label for="history-journal-filter" class="small ms-auto">Mostrar:</label>
+        <select id="history-journal-filter" class="form-select form-select-sm w-auto" onchange="filterHistoryJournal(this)">
+            <option value="all">Todos los eventos</option><option value="executions">Compras y ventas</option><option value="ACT_SL">Cambios de SL</option>
+        </select>
+    </div>
+    {% if not events %}<p class="text-muted">No hay eventos registrados.</p>{% else %}
+    <div class="table-responsive"><table class="table table-sm table-hover align-middle small history-detail-table">
+        <thead class="table-light"><tr><th>Fecha</th><th>Tipo</th><th>ID</th><th>Motivo</th><th class="text-end">Entrada</th><th class="text-end">Salida</th><th class="text-end">PnL</th><th class="text-end">Rent.</th><th class="text-end pe-3">SL</th><th>Contexto</th></tr></thead>
+        <tbody>{% for event in events %}
+            {% set target = 'history-journal-context-' ~ event.id %}
+            <tr data-history-kind="{{ event.kind or '' }}">
+                <td class="text-nowrap">{{ h.date(event.date, interval) }}</td><td class="text-nowrap">{{ event.kind or '—' }}</td><td class="text-nowrap">{{ event.tag or '—' }}</td>
+                <td>{{ event.description or '—' }}{% if event.trigger %}<div class="text-muted">{{ event.trigger }}</div>{% endif %}</td>
+                <td class="text-end">{{ h.num(event.entry) }}</td><td class="text-end">{{ h.num(event.exit) }}</td>
+                <td class="text-end">{{ h.num(event.pnl, signed=true) }}</td><td class="text-end">{{ h.num(event.return_pct, '%', signed=true) }}</td>
+                <td class="text-end text-nowrap pe-3">{% if event.kind == 'ACT_SL' %}{{ h.num(event.previous_stop) }} → {% endif %}{{ h.num(event.stop) }}</td>
+                <td>{{ h.context_button(event, target) }}</td>
+            </tr>
+            {% if event.context %}<tr id="{{ target }}" class="history-context-row" hidden><td colspan="10"><div class="border rounded p-2 bg-white">{{ h.context_content(event, interval) }}</div></td></tr>{% endif %}
+        {% endfor %}</tbody>
+    </table></div>{% endif %}
+{% endif %}

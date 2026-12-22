@@ -29,6 +29,8 @@ from trading_engine.core.constants import VARIABLE_COMMENTS
 from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validate_execution_model
 from trading_engine.core.history_metrics import HISTORY_METRICS_KEY
 from ..history_summary import asset_summary, batch_summary
+from ..history_detail import (configuration_values, detail_summary, event_detail,
+                              final_positions, operation_groups)
 from ..execution_metadata import (
     EXECUTION_STATE_KEY, stored_params, stored_execution_state,
     execution_model_label, execution_export_item,
@@ -549,32 +551,69 @@ def index():
 
 # --- ACCIONES Y VISOR (Todas las funciones restauradas) ---
 
-#-- RUTA PARA OBTENER PARÁMETROS DE LA ESTRATEGIA EN FORMATO JSON --
+# Los fragmentos de detalle no cargan el HTML historico ni regeneran graficos.
+def _history_result(reg_id):
+    if not session.get('logged_in'):
+        abort(401)
+    usuario = Usuario.query.filter_by(username=session.get('user_mode')).first()
+    if usuario is None:
+        abort(403)
+    result = ResultadoBacktest.query.options(defer(ResultadoBacktest.grafico_html)).filter_by(id=reg_id).first()
+    if result is None:
+        abort(404)
+    if usuario.username != 'admin' and result.usuario_id != usuario.id:
+        abort(403)
+    return result
+
+
 @main_bp.route('/get_strategy_params/<int:reg_id>')
 def get_strategy_params(reg_id):
-
-    
-    res = db.get_or_404(ResultadoBacktest, reg_id)
-    if not res.params_tecnicos:
-        return jsonify({"error": "Sin parámetros"}), 404
-    
     try:
-        raw_data = json.loads(res.params_tecnicos)
-        # Filtramos solo lo que sea legible (números, texto, booleanos)
-        clean_params = {k: v for k, v in raw_data.items() 
-                        if k != HISTORY_METRICS_KEY and (isinstance(v, (str, int, float, bool)) or v is None)}
-        
-        # Añadimos los valores fijos de la tabla para que la vista sea completa
-        clean_params.update({
-            "Cash_Inicial": res.cash_inicial,
-            "Comision": res.comision,
-            "Fecha_Inicio": res.fecha_inicio_datos,
-            "Fecha_Fin": res.fecha_fin_datos,
-            "Intervalo": res.intervalo
-        })
-        return jsonify(clean_params)
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        result = _history_result(reg_id)
+    except HTTPException as exc:
+        return jsonify(error=exc.name), exc.code
+    params = stored_params(result.params_tecnicos)
+    if not params:
+        return jsonify(error="Sin parámetros"), 404
+    response = jsonify(configuration_values(result, params))
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@main_bp.route('/history_detail/<int:reg_id>')
+def history_detail(reg_id):
+    result = _history_result(reg_id)
+    params = stored_params(result.params_tecnicos)
+    state = stored_execution_state(params)
+    # Solo cierres para importes realizados; el diario completo se consulta bajo demanda.
+    sales = Trade.query.filter_by(backtest_id=reg_id, tipo='VENTA').all() if state is not None else []
+    response = Response(render_template(
+        '_history_detail.html', result=result, strategy=_build_strategy_short_title_from_params({**params, 'intervalo': result.intervalo}),
+        model=execution_model_label(params), state=state,
+        detail=detail_summary(result, params, state, [event_detail(row) for row in sales]),
+        positions=final_positions(state), config=configuration_values(result, params) if params else {},
+    ), mimetype='text/html')
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@main_bp.route('/history_detail/<int:reg_id>/<view>')
+def history_detail_events(reg_id, view):
+    result = _history_result(reg_id)
+    if view not in ('operations', 'journal'):
+        abort(404)
+    params = stored_params(result.params_tecnicos)
+    state = stored_execution_state(params)
+    events = [event_detail(row) for row in Trade.query.filter_by(backtest_id=reg_id)
+              .order_by(Trade.fecha.asc().nulls_last(), Trade.id.asc()).all()]
+    groups, unmatched = operation_groups(events, params, state) if view == 'operations' else ([], 0)
+    response = Response(render_template(
+        '_history_events.html', view=view, events=events, groups=groups,
+        unmatched=unmatched, interval=result.intervalo,
+    ), mimetype='text/html')
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
 
 #-- FUNCIÓN PARA EJECUTAR BACKTEST EN HILO SEPARADO --
 def run_backtest_and_save(app_instance, config_web, user_mode):

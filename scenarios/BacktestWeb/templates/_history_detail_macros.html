@@ -1,0 +1,69 @@
+{% macro num(value, suffix='', decimals=2, signed=false) -%}
+    {%- if value is none or value is undefined -%}<span class="text-muted">N/D</span>
+    {%- else -%}<span title="{{ value }}">{{ ('{:+,.{}f}' if signed else '{:,.{}f}').format(value, decimals)|replace(',', '\u202f') }}{{ suffix }}</span>{%- endif -%}
+{%- endmacro %}
+{% macro date(value, interval) -%}
+    {%- if not value -%}—{%- elif interval in ('1d','1wk','1mo','5d','3mo') and value|string|length == 19 and (value|string)[10:] in (' 00:00:00','T00:00:00') -%}{{ (value|string)[:10] }}
+    {%- else -%}{{ value }}{%- endif -%}
+{%- endmacro %}
+{% macro duration(seconds) -%}
+    {%- if seconds is none or seconds is undefined or seconds < 0 -%}N/D
+    {%- else -%}
+        {%- set days = (seconds // 86400)|int -%}
+        {%- set hours = ((seconds % 86400) // 3600)|int -%}
+        {%- set minutes = ((seconds % 3600) // 60)|int -%}
+        {%- set secs = (seconds % 60)|int -%}
+        {%- if days and not hours and not minutes and not secs -%}{{ days }} {{ 'día' if days == 1 else 'días' }}
+        {%- else -%}
+            {%- set parts = ([days ~ ' d'] if days else []) + ([hours ~ ' h'] if hours else []) + ([minutes ~ ' min'] if minutes else []) + ([secs ~ ' s'] if secs else []) -%}
+            {{- parts|join(' ') if parts else '0 min' -}}
+        {%- endif -%}
+    {%- endif -%}
+{%- endmacro %}
+{% macro item(label, value, suffix='', decimals=2, signed=false) %}
+<div class="col-6 col-md-3">
+    <div class="border rounded p-2 h-100 bg-white">
+        <div class="small text-muted">{{ label }}</div>
+        <div class="fw-semibold {{ 'text-success' if signed and value is not none and value > 0 else 'text-danger' if signed and value is not none and value < 0 else '' }}">{{ num(value, suffix, decimals, signed) }}</div>
+    </div>
+</div>
+{% endmacro %}
+{% macro context_content(event, interval) %}
+{% if event.context %}
+<div class="small">
+    <div class="d-flex flex-wrap gap-3 mb-2">
+        {% if event.signal_date %}<span><strong>Fecha señal:</strong> {{ date(event.signal_date, interval) }}</span>{% endif %}
+        {% if event.size is not none %}<span><strong>Cantidad:</strong> {{ num(event.size|abs, decimals=0) }}</span>{% endif %}
+        {% if event.commission is not none %}<span><strong>Comisión total:</strong> {{ num(event.commission, decimals=4) }}</span>{% endif %}
+        {% if event.close is not none %}<span><strong>Cierre:</strong> {{ num(event.close) }}</span>{% endif %}
+        {% if event.previous_stop is not none %}<span><strong>SL anterior:</strong> {{ num(event.previous_stop) }}</span>{% endif %}
+        {% if event.stop is not none %}<span><strong>SL:</strong> {{ num(event.stop) }}</span>{% endif %}
+        {% if event.stop_source %}<span><strong>Origen:</strong> {{ event.stop_source }}</span>{% endif %}
+    </div>
+    {% for name,fields in event.indicator_values.items() if fields %}
+        <div class="d-flex flex-wrap gap-2 mb-1"><strong>{{ name }}:</strong>
+            {% for key,value in fields.items() %}
+                <span>{{ key|replace('_',' ') }}: {{ value }}</span>
+            {% endfor %}
+        </div>
+    {% endfor %}
+    <details class="mt-1">
+        <summary class="text-primary">JSON completo</summary>
+        <pre class="small bg-light border rounded p-2 mt-1 mb-1 history-context-json">{{ event.context|tojson(indent=2) }}</pre>
+    </details>
+</div>
+{% else %}<span class="text-muted">Sin contexto registrado</span>{% endif %}
+{% endmacro %}
+{% macro context(event, interval) %}
+{% if event.context %}
+<details class="small">
+    <summary class="text-primary">Contexto de señal</summary>
+    {{ context_content(event, interval) }}
+</details>
+{% else %}<span class="text-muted">Sin contexto registrado</span>{% endif %}
+{% endmacro %}
+{% macro context_button(event, target) %}
+{% if event.context %}
+<button type="button" class="btn btn-link btn-sm p-0 text-nowrap" aria-expanded="false" aria-controls="{{ target }}" data-context-toggle onclick="toggleHistoryEventContext(this)">Ver contexto</button>
+{% else %}<span class="text-muted">—</span>{% endif %}
+{% endmacro %}

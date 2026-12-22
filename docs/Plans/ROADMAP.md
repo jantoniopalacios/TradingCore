@@ -1,13 +1,13 @@
 # Hoja de ruta de TradingCore
 
-## Planificación vigente acordada (14/12/2026)
+## Planificación vigente acordada (14/12/2026; estado actualizado 22/12/2026)
 
-FUND-01A.5 cerrado y consolidado en `eb67bed`, según confirmación del responsable. La referencia de validación previa permanece en el handoff. Esta planificación prevalece sobre los órdenes y próximos pasos históricos, sin eliminar sus evidencias ni los pendientes residuales. Estado Git local y producción pendientes de reconfirmación.
+FUND-01A.5 cerrado y consolidado en `eb67bed`, según confirmación del responsable. La referencia de validación previa permanece en el handoff. Esta planificación prevalece sobre los órdenes y próximos pasos históricos, sin eliminar sus evidencias ni los pendientes residuales. MOM-01 desplegado; HIST-01 validado en ENVY y pendiente de integración y despliegue.
 
 | Orden | ID | Entrega prevista |
 |---:|---|---|
-| 1 | MOM-01 | Validación funcional concluida en ENVY; documentación y consolidación Git pendientes. |
-| 2 | HIST-01 | Revisar utilidad y presentación del historial SQL y operaciones detalladas. |
+| 1 | MOM-01 | Finalizado y desplegado en TradingCorePro; referencia de cierre `efda212`. |
+| 2 | HIST-01 | Rediseño de historial SQL y operaciones detalladas validado en ENVY; integración y despliegue pendientes. |
 | 3 | FUND-02 | Cobertura, continuidad, vigencia y suficiencia EPS. |
 | 4 | DATOS-01 | Diagnóstico de calidad OHLCV. |
 | 5 | FUND-03 | Contrato de datos y evaluación de proveedores. |
@@ -26,9 +26,9 @@ Orden flexible, acordado como planificación general, no como aprobación de imp
 
 ### Nuevos bloques
 
-- **MOM-01:** ROC del cierre y EMA del ROC, 14/9 configurables, señales y filtros, interfaz, gráficos y CSV. Validado en ENVY con 654 pruebas y tandas diarias/semanales. No ampliar reconstrucción de históricos antiguos. Pendiente consolidación; sin despliegue. Variantes de fuente, múltiples instancias y umbrales avanzados aplazados.
+- **MOM-01:** ROC del cierre y EMA del ROC, 14/9 configurables, señales y filtros, interfaz, gráficos y CSV. Validado en ENVY con 654 pruebas y tandas diarias/semanales. No ampliar reconstrucción de históricos antiguos. Consolidado y desplegado (14/12/2026, `efda212`). Variantes de fuente, múltiples instancias y umbrales avanzados aplazados.
 - **WARM-01 (futura, prioridad por acordar):** calentamiento previo opcional de indicadores con velas anteriores al inicio operativo. Determinar necesidades por indicador y temporalidad, separar cálculo de operativa y métricas (incluido B&H), preservar configuraciones anteriores, causalidad y trazabilidad en gráficos, CSV y Scheduler. Coordinar con DATOS-01; no implementado.
-- **HIST-01:** revisar utilidad, significado y disponibilidad de columnas del resumen y detalle SQL; estudiar métricas adicionales, formato y agrupación/filtrado de ACT_SL. Los eventos de gestión no son operaciones económicas. No autorizar borrado de eventos ni modificación del historial por este acuerdo. Posible división en diagnóstico, resumen y detalle, pendiente de concretar. Preservar trazabilidad, permisos y exportaciones.
+- **HIST-01:** diagnóstico y optimización SQL, métricas nativas persistidas por activo, listado ordenable compacto con resumen fijo, modal de cinco pestañas, agrupación por trade_tag, filtro ACT_SL, posición final, configuración y gráfico independiente. Validados en ENVY; no se reescriben históricos ni cambian reglas de trading. Integración y despliegue en TradingCorePro pendientes; preservar trazabilidad, permisos y exportaciones.
 
 ### Entornos y forma de trabajo
 
@@ -36,7 +36,7 @@ Elegir ENVY o servidor al iniciar cada incremento según riesgo funcional y oper
 
 Una conversación independiente por incremento; precisar requisitos allí, agrupar comprobaciones independientes en PowerShell y solicitar confirmación solo ante decisiones relevantes o acciones que requieran autorización. Actualizar handoff, roadmap, arquitectura cuando cambien contratos, manual e impacto funcional según corresponda.
 
-**Siguiente conversación tras consolidar MOM-01: HIST-01 — Rediseño del historial SQL y operaciones detalladas.** Comenzar por diagnóstico y alcance; no borrar ni reescribir históricos.
+**Siguiente paso:** consolidar y desplegar HIST-01 en TradingCorePro. Tras verificar producción, abrir FUND-02 en una nueva conversación, salvo cambio de prioridad acordado. No borrar ni reescribir históricos.
 
 
 ## Estado vigente - FUND-01A.5 cerrado (14/12/2026)

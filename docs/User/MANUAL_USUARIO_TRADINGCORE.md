@@ -495,6 +495,21 @@ Utilícela para:
 
 Cuando compare dos backtests, compruebe que símbolos, fechas, intervalo, capital, comisiones e indicadores sean comparables.
 
+### Consultar una tanda y el detalle de un activo
+
+Pulse la fila de la tanda para desplegar sus activos. Las cabeceras permiten ordenar el listado en sentido ascendente o descendente; el resumen inferior permanece visible y no varía al cambiar el orden. La rentabilidad y Buy & Hold (B&H) del resumen son medias por activo con cobertura completa, no la rentabilidad de una cartera compartida. Δ B&H expresa la diferencia en puntos porcentuales. Win Rate agregado pondera por operaciones cerradas acreditadas. N/D indica un dato no disponible o no definido, no un cero.
+
+Pulse el símbolo o la fila de un activo para abrir su ventana de detalle:
+
+- **Resumen:** rentabilidad, B&H, patrimonio, PnL neto realizado, latente bruto, comisiones de cierres y estadísticas de la estrategia. El PnL neto de las ventas ya incluye sus comisiones; el latente es bruto. No sumar ambos como una conciliación garantizada de patrimonio.
+- **Operaciones:** una fila por operación identificada de compra y venta o posición abierta acreditada. El Último SL muestra el último nivel registrado para una operación cerrada o el stop vigente simulado para una abierta. Despliegue el detalle para revisar las señales, el SL inicial y sus actualizaciones.
+- **Posición final:** estado simulado a fecha del último dato, cantidad de unidades, precio, stop, valor de mercado, rentabilidad latente y señales pendientes no ejecutadas. No representa posiciones de una cuenta real.
+- **Diario:** registros cronológicos SQL; filtre todos, compras y ventas o cambios de SL. Los ACT_SL son eventos de gestión, no operaciones económicas adicionales. El contexto muestra los valores registrados y permite desplegar el JSON completo.
+- **Configuración:** parámetros guardados del resultado. Ver por categorías permite consultar y cargar la configuración en el formulario; Volver al detalle recupera la misma pestaña y activo sin cargarla. Cargar una configuración no ejecuta por sí solo un nuevo backtest.
+
+El gráfico se abre en una pestaña independiente desde el listado o el detalle, de modo que se pueden comparar estrategias. Los históricos anteriores a la captura de métricas o estado final conservan los datos SQL disponibles y su diario, sin reconstrucción de operaciones ni atribución de datos no acreditados. Las descargas y reglas de retención se mantienen.
+
+
 ---
 
 ### 24.1 Exportaciones CSV de operaciones
