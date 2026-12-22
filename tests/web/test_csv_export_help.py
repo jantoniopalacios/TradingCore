@@ -31,15 +31,56 @@ def test_historial_help_and_download_links(user):
     record = dict(id=1, symbol="AAPL", return_pct=1, sharpe_ratio=1, max_drawdown=1,
                   win_rate=50, ultima_operacion_fecha=None, ultima_operacion_tipo=None,
                   total_trades=2, graph_available=False)
-    tanda = dict(activos=[record], fecha="2025-06-15", titulo_estrategia="EMA",
+    from types import SimpleNamespace
+    from scenarios.BacktestWeb.history_summary import asset_summary, batch_summary
+    record['profit_factor'] = 1.5
+    record['history_summary'] = asset_summary(SimpleNamespace(**record), {}, None)
+    tanda = dict(activos=[record], summary=batch_summary([record['history_summary']]), fecha="2025-06-15", titulo_estrategia="EMA",
                  usuario_nombre=user, id_tanda=7, usuario_id=2, diagnostico_lote=None)
     rendered = env.get_template("_tab_historial.html").render(
         session={"user_mode": user}, registros={7: tanda})
+    assert 'history-assets-scroll' in rendered
+    assert 'data-history-rows' in rendered
+    assert 'N/D' in rendered
+    assert 'target="_blank" rel="noopener"' in rendered
     assert 'href="/main.export_tanda"' in rendered
     assert 'aria-label="Ayuda CSV individual"' in rendered
     assert rendered.count('id="csvIndividualHelpModal"') == 1
     assert ('href="/main.export_todo_admin"' in rendered) == (user == "admin")
     assert ('data-bs-target="#csvGlobalHelpModal"' in rendered) == (user == "admin")
+
+
+
+def test_history_compact_display_preserves_stop_and_intraday_time():
+    from types import SimpleNamespace
+    from scenarios.BacktestWeb.history_summary import asset_summary, batch_summary
+    env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
+    env.globals["url_for"] = lambda endpoint, **kwargs: "/" + endpoint
+    assets = []
+    for id_, symbol, interval, date in [(1, 'ZZZ', '1d', '2026-12-15 00:00:00'),
+                                         (2, 'AAA', '1h', '2026-12-16 00:00:00')]:
+        state = {'open_positions': [{'size': 2812, 'stop': 4.1453999999999995}], 'pending_signals': []}
+        r = dict(id=id_, symbol=symbol, intervalo=interval, return_pct=1, sharpe_ratio=1,
+                 max_drawdown=-1, win_rate=50, total_trades=2, profit_factor=2,
+                 ultima_operacion_fecha=date, ultima_operacion_tipo='Dentro',
+                 execution_model_label='Close/Open (test)', execution_state=state)
+        r['history_summary'] = asset_summary(SimpleNamespace(**r), {}, state)
+        assets.append(r)
+    tanda = dict(activos=assets, summary=batch_summary([r['history_summary'] for r in assets]),
+                 fecha='2026-12-22', titulo_estrategia='EMA', usuario_nombre='alice',
+                 id_tanda=9, usuario_id=1, diagnostico_lote=None)
+    template = env.get_template('_tab_historial.html')
+    rendered = template.render(session={'user_mode': 'alice'}, registros={9:tanda})
+    assert rendered.count('Close/Open (test)') == 1
+    assert rendered.count('Estado final simulado') == 1
+    assert 'SL 4.15</span>' in rendered and 'SL registrado: 4.1453999999999995' in rendered
+    assert 'class="small text-muted text-end history-date-col"' in rendered
+    assert 'class="text-end history-date-col"' in rendered
+    assert '>2026-12-15</td>' in rendered and '>2026-12-16 00:00:00</td>' in rendered
+    assert rendered.index('data-symbol="AAA"') < rendered.index('data-symbol="ZZZ"')
+    assets[0]['execution_model_label'] = 'Close/Close (test)'
+    rendered = template.render(session={'user_mode': 'alice'}, registros={9:tanda})
+    assert 'Close/Open (test)' in rendered and 'Close/Close (test)' in rendered
 
 
 DYNAMIC_SAMPLE_COLUMNS = """

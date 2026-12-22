@@ -108,6 +108,40 @@ function ejecutarLimpiezaDatos() {
 </script>
 {% endif %}
 
+{% macro hist_num(value, suffix='', decimals=2, signed=false) -%}
+    {%- if value is none -%}<span class="text-muted">N/D</span>
+    {%- else -%}{{ '+' if signed and value > 0 else '' }}{{ (('%.' ~ decimals ~ 'f')|format(value)).replace('-0.00','0.00') }}{{ suffix }}
+    {%- endif -%}
+{%- endmacro %}
+{% macro hist_date(value, intervalo) -%}
+    {%- if not value or value == '-' -%}—
+    {%- elif intervalo in ['1d', '1wk', '1mo', '3mo'] and (value.endswith(' 00:00:00') or value.endswith('T00:00:00')) -%}
+        {{ value[:10] }}
+    {%- else -%}{{ value }}
+    {%- endif -%}
+{%- endmacro %}
+{% macro hist_stop(value) -%}
+    {%- if value is none -%}sin stop
+    {%- elif value is number -%}<span title="SL registrado: {{ value }}">SL {{ '%.2f'|format(value) }}</span>
+    {%- else -%}SL N/D
+    {%- endif -%}
+{%- endmacro %}
+{% macro hist_color(value) -%}
+    {{ 'text-muted' if value is none or value == 0 else ('text-success' if value > 0 else 'text-danger') }}
+{%- endmacro %}
+<style>
+    .history-assets-scroll { max-height: 55vh; overflow: auto; }
+    .history-assets { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 12px; }
+    .history-assets thead th { position: sticky; top: 0; z-index: 2; background: #e9ecef; }
+    .history-assets tfoot td { position: sticky; bottom: 0; z-index: 2; background: #e9ecef; }
+    .history-assets .history-asset-row { cursor: pointer; }
+    .history-sort { border: 0; background: transparent; padding: 0; font-size: inherit; font-weight: 600; }
+    .history-sort:focus-visible { outline: 2px solid #0d6efd; }
+    .history-assets th[aria-sort="ascending"] .history-sort,
+    .history-assets th[aria-sort="descending"] .history-sort { color: #0d6efd; }
+    .history-assets .history-symbol { font-size: 13px; }
+    .history-assets .history-date-col { min-width: 10rem; padding-left: 1.25rem !important; padding-right: 1rem !important; }
+</style>
 <div class="table-responsive">
     <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
         <thead class="table-dark">
@@ -117,18 +151,20 @@ function ejecutarLimpiezaDatos() {
                 <th>ESTRATEGIA</th>
                 {% if session.get('user_mode') == 'admin' %}<th>USUARIO</th>{% endif %}
                 <th>ACTIVOS</th>
-                <th>RENDIMIENTO PROM.</th>
+                <th class="text-end" title="Media aritmética de simulaciones independientes">RENT. MEDIA</th>
+                <th class="text-end" title="Media Buy &amp; Hold de los mismos activos">B&amp;H MEDIA</th>
                 <th class="text-end" style="width: 160px;">ACCIONES</th>
             </tr>
         </thead>
         <tbody>
             {% for tanda_id, datos in registros.items() %}
             {% set num_activos = datos.activos|count %}
-            {% set avg_return = (datos.activos|map(attribute='return_pct')|sum / num_activos) if num_activos > 0 else 0 %}
+            {% set avg_return = datos.summary.return_pct %}
+            {% set model_labels = datos.activos|map(attribute='execution_model_label', default='Modelo no registrado')|unique|list %}
             
             <tr class="bg-light shadow-sm" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#bt-{{ tanda_id }}">
                 <td class="text-center"><i class="bi bi-chevron-right toggle-icon"></i></td>
-                <td class="fw-medium text-dark">{{ datos.fecha }}</td>
+                <td class="fw-medium text-dark">{{ datos.fecha }} <span class="text-muted small">#{{ datos.id_tanda }}</span></td>
                 <td>
                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle" title="{{ datos.titulo_estrategia }}">
                         {{ datos.titulo_estrategia }}
@@ -148,11 +184,8 @@ function ejecutarLimpiezaDatos() {
                     </span>
                 </td>
                 
-                <td>
-                    <span class="fw-bold {{ 'text-success' if avg_return > 0 else 'text-danger' }}">
-                        {{ avg_return|round(2) }}%
-                    </span>
-                </td>
+                <td class="text-end fw-bold {{ hist_color(avg_return) }}">{{ hist_num(avg_return, '%', signed=true) }}</td>
+                <td class="text-end">{{ hist_num(datos.summary.buy_hold_return_pct, '%', signed=true) }}</td>
 
                 <td class="text-end">
                     <div class="btn-group">
@@ -185,99 +218,84 @@ function ejecutarLimpiezaDatos() {
             </tr>
 
             <tr class="collapse" id="bt-{{ tanda_id }}">
-                <td colspan="{{ 7 if session.get('user_mode') == 'admin' else 6 }}" class="p-0">
-                    <div class="bg-white p-4 border-start border-primary border-4">
-                        <table class="table table-sm table-bordered mb-0">
-                            <thead class="table-light" style="font-size: 11px;">
-                                <tr>
-                                    <th>SÍMBOLO</th>
-                                    <th>RETORNO</th>
-                                    <th>SHARPE</th>
-                                    <th>MAX DD</th>
-                                    <th>WIN RATE</th>
-                                    <th>ÚLTIMO CAMBIO</th>
-                                    <th>ESTADO</th>
-                                    <th>OPERACIONES / GRÁFICO</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% if datos.diagnostico_lote %}
-                                <tr>
-                                    <td colspan="8">
-                                        <div class="alert alert-warning py-2 px-3 mb-2 small">
-                                            <strong>Activos omitidos en la ejecución:</strong> {{ datos.diagnostico_lote }}
-                                        </div>
-                                    </td>
-                                </tr>
-                                {% endif %}
-                                {% for r in datos.activos %}
-                                <tr>
-                                    <td class="fw-bold text-primary">{{ r.symbol }}<br>
-                                        <span class="small fw-normal text-muted">{{ r.execution_model_label|default('Modelo no registrado', true) }}</span>
-                                    </td>
-                                    <td class="{{ 'text-success' if r.return_pct > 0 else 'text-danger' }}">
-                                        {{ "%.2f"|format(r.return_pct|float) }}%
-                                    </td>
-                                    <td>{{ "%.2f"|format(r.sharpe_ratio|float) if r.sharpe_ratio else '0.00' }}</td>
-                                    <td class="fw-bold text-danger">
-                                        {{ "%.2f"|format(r.max_drawdown|float|abs) }}%
-                                    </td>
-                                    <td>
-                                        {% if r.total_trades == 0 %}
-                                        <span class="text-muted" title="Sin operaciones cerradas">N/D</span>
-                                        {% else %}
-                                        <div class="d-flex align-items-center">
-                                            {% set wr = r.win_rate if r.win_rate is not none else 0 %}
-                                            <div class="progress me-2" style="height: 8px; width: 60px;">
-                                                <div class="progress-bar {{ 'bg-success' if wr >= 50 else 'bg-danger' }}" 
-                                                     role="progressbar" style="width: {{ wr }}%"></div>
-                                            </div>
-                                            <span class="fw-bold">{{ wr }}%</span>
-                                        </div>
-                                        {% endif %}
-                                    </td>
-                                    <td class="text-center small text-muted">
-                                        {{ r.ultima_operacion_fecha if r.ultima_operacion_fecha else '-' }}
-                                    </td>
-                                    <td class="text-center">
-                                        {% if r.ultima_operacion_tipo and r.ultima_operacion_tipo != '-' %}
-                                            <span class="badge {{ 'bg-success' if r.ultima_operacion_tipo == 'Dentro' else 'bg-secondary' }}">
-                                                {{ r.ultima_operacion_tipo }}
-                                            </span>
-                                        {% else %}
-                                            <span class="text-muted">-</span>
-                                        {% endif %}
-                                        {% if r.execution_state %}
-                                            {% for position in r.execution_state.open_positions %}
-                                                <div class="small">{{ position.size }} uds. | SL {{ position.stop if position.stop is not none else 'sin stop' }}</div>
-                                            {% endfor %}
-                                            {% for signal in r.execution_state.pending_signals %}
-                                                <div class="small text-warning-emphasis">{{ signal.Tipo }} pendiente</div>
-                                            {% endfor %}
-                                            <div class="small text-muted">Simulado</div>
-                                        {% else %}
-                                            <div class="small text-muted">Sin estado final acreditado</div>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        <div class="d-flex align-items-center">
-                                            <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none" 
-                                                    onclick="verTrades({{ r.id }}, '{{ r.symbol }}')">
-                                                Ver ({{ r.total_trades }})
-                                            </button>
-                                            
-                                            <a href="{{ url_for('main.ver_grafico_completo', reg_id=r.id) }}"
-                                               target="_blank"
-                                               class="btn btn-sm {{ 'btn-outline-info' if r.graph_available else 'btn-outline-secondary' }} border-0 ms-auto"
-                                               title="{{ 'Ver grafico' if r.graph_available else 'No hay grafico persistido; intenta regenerar con una nueva ejecucion' }}">
-                                                <i class="bi bi-graph-up"></i>
-                                            </a>
-                                        </div>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
+                <td colspan="{{ 8 if session.get('user_mode') == 'admin' else 7 }}" class="p-0">
+                    <div class="bg-white p-3 border-start border-primary border-4">
+                        {% if datos.diagnostico_lote %}
+                        <div class="alert alert-warning py-2 px-3 mb-2 small">
+                            <strong>Activos omitidos en la ejecución:</strong> {{ datos.diagnostico_lote }}
+                        </div>
+                        {% endif %}
+                        <div class="d-flex flex-wrap gap-3 mb-2 align-items-center small">
+                            <strong>Tanda #{{ datos.id_tanda }}</strong>
+                            <span>Rentables: {{ hist_num(datos.summary.positive, decimals=0) }} / {{ num_activos }}</span>
+                            <span>Cerradas: {{ hist_num(datos.summary.closed, decimals=0) }}</span>
+                            <span>Abiertas: {{ hist_num(datos.summary.open_positions, decimals=0) }}</span>
+                            {% if model_labels|length == 1 %}<span class="text-muted">{{ model_labels[0] }}</span>{% endif %}
+                            {% if datos.summary.state_count == num_activos %}<span class="text-muted">Estado final simulado</span>{% endif %}
+                            {% if datos.summary.benchmark_count != num_activos %}
+                            <span class="text-muted">Cobertura B&amp;H: {{ datos.summary.benchmark_count }}/{{ num_activos }}</span>
+                            {% endif %}
+                            {% if datos.summary.state_count != num_activos %}
+                            <span class="text-muted">Estado acreditado: {{ datos.summary.state_count }}/{{ num_activos }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="history-assets-scroll">
+                            <table class="table table-sm table-hover align-middle history-assets mb-0">
+                                <thead>
+                                    <tr>
+                                        {% for label, kind in [('SÍMBOLO','text'),('RENT.','number'),('B&H','number'),('Δ B&H (pp)','number'),('SHARPE','number'),('MAX DD','number'),('PF','number'),('OPS.','number'),('WIN RATE','number'),('ÚLTIMO CAMBIO','text'),('ESTADO','text')] %}
+                                        <th scope="col" aria-sort="{{ 'ascending' if loop.first else 'none' }}" class="{{ 'text-end history-date-col' if label == 'ÚLTIMO CAMBIO' else ('text-end' if kind == 'number' else '') }}">
+                                            <button type="button" class="history-sort" onclick="sortHistoryAssets(this, {{ loop.index0 }}, '{{ kind }}')" title="Ordenar por {{ label }}">{{ label }} <i class="bi {{ 'bi-sort-alpha-down' if loop.first else 'bi-arrow-down-up' }} small" aria-hidden="true"></i></button>
+                                        </th>
+                                        {% endfor %}
+                                        <th scope="col" class="text-center">GRÁFICO</th>
+                                    </tr>
+                                </thead>
+                                <tbody data-history-rows>
+                                    {% for r in datos.activos|sort(attribute='symbol') %}
+                                    {% set h = r.history_summary %}
+                                    <tr class="history-asset-row" data-result-id="{{ r.id }}" data-symbol="{{ r.symbol }}" onclick="openHistoryAsset(event, this)">
+                                        <td data-sort="{{ r.symbol }}">
+                                            <button type="button" class="btn btn-link fw-bold text-decoration-none p-0 history-symbol" onclick="verTrades({{ r.id }}, this.closest('tr').dataset.symbol)" title="Ver operaciones de {{ r.symbol }}">{{ r.symbol }}</button>
+                                            {% if not h.accredited %}<span class="text-muted" title="Histórico sin instantánea de métricas">*</span>{% endif %}
+                                            {% if model_labels|length != 1 %}<div class="text-muted small">{{ r.execution_model_label|default('Modelo no registrado', true) }}</div>{% endif %}
+                                        </td>
+                                        {% for key, suffix, signed in [('return_pct','%',true),('buy_hold_return_pct','%',true),('difference_pp','',true),('sharpe_ratio','',false),('max_drawdown_pct','%',false),('profit_factor','',false),('closed','',false),('win_rate_pct','%',false)] %}
+                                        {% set value = h[key] %}
+                                        <td class="text-end {{ hist_color(value) if key in ['return_pct','difference_pp','max_drawdown_pct'] else '' }}" data-sort="{{ value if value is not none else '' }}">{{ hist_num(value, suffix, 0 if key == 'closed' else 2, signed) }}</td>
+                                        {% endfor %}
+                                        <td class="small text-muted text-end history-date-col" data-sort="{{ r.ultima_operacion_fecha if r.ultima_operacion_fecha and r.ultima_operacion_fecha != '-' else '' }}">{{ hist_date(r.ultima_operacion_fecha, r.intervalo|default('')) }}</td>
+                                        <td data-sort="{{ r.ultima_operacion_tipo if r.ultima_operacion_tipo and r.ultima_operacion_tipo != '-' else '' }}">
+                                            {% if r.ultima_operacion_tipo and r.ultima_operacion_tipo != '-' %}
+                                            <span class="badge {{ 'bg-success' if r.ultima_operacion_tipo == 'Dentro' else 'bg-secondary' }}">{{ r.ultima_operacion_tipo }}</span>
+                                            {% else %}<span class="text-muted">N/D</span>{% endif %}
+                                            {% if r.execution_state %}
+                                                {% for position in r.execution_state.open_positions %}<div class="small">{{ position.size }} uds. | {{ hist_stop(position.stop) }}</div>{% endfor %}
+                                                {% for signal in r.execution_state.pending_signals %}<div class="small text-warning-emphasis">{{ signal.Tipo }} pendiente</div>{% endfor %}
+                                                {% if datos.summary.state_count != num_activos %}<div class="small text-muted">Simulado</div>{% endif %}
+                                            {% else %}<div class="small text-muted">Sin estado final acreditado</div>{% endif %}
+                                        </td>
+                                        <td class="text-center">
+                                            <a href="{{ url_for('main.ver_grafico_completo', reg_id=r.id) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-info border-0" title="Abrir gráfico de {{ r.symbol }} en pestaña nueva" aria-label="Abrir gráfico de {{ r.symbol }} en pestaña nueva"><i class="bi bi-graph-up"></i></a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                                <tfoot class="fw-bold">
+                                    <tr>
+                                        <td>Resumen</td>
+                                        <td class="text-end {{ hist_color(datos.summary.return_pct) }}">{{ hist_num(datos.summary.return_pct, '%', signed=true) }}</td>
+                                        <td class="text-end">{{ hist_num(datos.summary.buy_hold_return_pct, '%', signed=true) }}</td>
+                                        <td class="text-end {{ hist_color(datos.summary.difference_pp) }}">{{ hist_num(datos.summary.difference_pp, signed=true) }}</td>
+                                        <td></td><td></td><td></td>
+                                        <td class="text-end">{{ hist_num(datos.summary.closed, decimals=0) }}</td>
+                                        <td class="text-end">{{ hist_num(datos.summary.win_rate_pct, '%') }}</td>
+                                        <td></td><td></td><td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                        <div class="text-muted small mt-2">Rentabilidad y B&amp;H: medias por activo. Win Rate: ponderado por operaciones cerradas acreditadas. * Histórico sin instantánea; métricas SQL originales. N/D: no disponible o no definido.</div>
                     </div>
                 </td>
             </tr>
@@ -285,6 +303,36 @@ function ejecutarLimpiezaDatos() {
         </tbody>
     </table>
 </div>
+
+<script>
+function openHistoryAsset(event, row) {
+    if (event.target.closest('button, a')) return;
+    verTrades(Number(row.dataset.resultId), row.dataset.symbol);
+}
+function sortHistoryAssets(button, column, kind) {
+    const th = button.closest('th');
+    const table = th.closest('table');
+    const ascending = th.getAttribute('aria-sort') !== 'ascending';
+    const body = table.querySelector('[data-history-rows]');
+    const rows = Array.from(body.rows);
+    rows.sort((a, b) => {
+        const x = a.cells[column].dataset.sort || '';
+        const y = b.cells[column].dataset.sort || '';
+        if (!x || !y) return x === y ? 0 : (!x ? 1 : -1);
+        const order = kind === 'number' ? Number(x) - Number(y) : x.localeCompare(y, 'es', {numeric: true});
+        return ascending ? order : -order;
+    });
+    rows.forEach(row => body.appendChild(row));
+    table.querySelectorAll('th[aria-sort]').forEach(header => {
+        header.setAttribute('aria-sort', 'none');
+        const icon = header.querySelector('.history-sort i');
+        if (icon) icon.className = 'bi bi-arrow-down-up small';
+    });
+    th.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
+    const icon = button.querySelector('i');
+    if (icon) icon.className = `bi ${ascending ? 'bi-sort-down-alt' : 'bi-sort-down'} small`;
+}
+</script>
 
 <div class="modal fade" id="modalConfig" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable"> <div class="modal-content border-0 shadow-lg">

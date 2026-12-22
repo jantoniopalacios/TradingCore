@@ -28,6 +28,7 @@ from ..configuracion import (
 from trading_engine.core.constants import VARIABLE_COMMENTS
 from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validate_execution_model
 from trading_engine.core.history_metrics import HISTORY_METRICS_KEY
+from ..history_summary import asset_summary, batch_summary
 from ..execution_metadata import (
     EXECUTION_STATE_KEY, stored_params, stored_execution_state,
     execution_model_label, execution_export_item,
@@ -426,12 +427,13 @@ def index():
                 ResultadoBacktest.fecha_ejecucion.desc(), ResultadoBacktest.id.desc()
             ).all()
 
-        # Recuperar solo el ultimo evento de cada resultado, sin cargar su contexto.
+        # Recuperar solo la ultima compra/venta de cada resultado, no ACT_SL.
         todos_ids = [r.id for r in todos]
         all_trades_dict = {}
         if todos_ids:
             last_ids = db.session.query(func.max(Trade.id)).filter(
-                Trade.backtest_id.in_(todos_ids)
+                Trade.backtest_id.in_(todos_ids),
+                func.upper(Trade.tipo).in_(("COMPRA", "VENTA", "BUY", "SELL"))
             ).group_by(Trade.backtest_id)
             trades_batch = db.session.query(Trade.backtest_id, Trade.fecha, Trade.tipo).filter(
                 Trade.id.in_(last_ids)
@@ -478,6 +480,9 @@ def index():
                 # El boton de grafico debe estar siempre disponible para regeneracion on-demand.
                 backtest.graph_available = True
                 backtest.has_graph = True
+                backtest.history_summary = asset_summary(backtest, params, backtest.execution_state)
+
+            tanda_data['summary'] = batch_summary([r.history_summary for r in tanda_data['activos']])
 
     except Exception as e:
         print(f"Error historial: {e}")

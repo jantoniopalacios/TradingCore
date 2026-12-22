@@ -817,7 +817,7 @@
     const modalElement = document.getElementById('csvViewerModal');
     const modalInstance = bootstrap.Modal.getOrCreateInstance(modalElement);
     
-    document.getElementById('csvViewerTitle').innerHTML = `<i class="bi bi-database"></i> Operaciones Detalladas: ${symbol}`;
+    document.getElementById('csvViewerTitle').textContent = `Operaciones Detalladas: ${symbol}`;
     displayArea.innerHTML = '<div class="p-5 text-center"><div class="spinner-border text-primary"></div><p>Cargando trades desde SQL...</p></div>';
     modalInstance.show();
 

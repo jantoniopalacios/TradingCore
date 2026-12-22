@@ -7,6 +7,12 @@
 - El runner conserva el resumen legado y transporta el snapshot por símbolo en `DataFrame.attrs['history_metrics']`. BacktestWeb lo pasa a DBStore dentro de la misma transacción de tanda; se guarda en `params_tecnicos` sin migrar SQL. Sortino y Expectancy (%) también se rellenan en columnas existentes. El snapshot no es configuración ejecutable, se excluye de formularios, importación de configuración, regeneración y CSV global.
 - No reconstruir históricos: ausencia del snapshot significa no disponible. Las columnas antiguas mantienen sus convenciones hasta rediseñar los consumidores; el nuevo resumen deberá preferir las métricas acreditadas. Sin cambios en señales ni ejecución nativa.
 
+## HIST-01 — Resumen por tanda y activo (presentación validada en ENVY)
+
+- `history_summary.py` proyecta métricas acreditadas con preferencia al snapshot nativo; fallback SQL mínimo sin reconstrucción. Medias de rentabilidad y B&H sólo con cobertura completa; diferencia en puntos porcentuales. Suma de operaciones y Win Rate ponderado por número de cierres si los datos están acreditados. No agregar Sharpe, Drawdown ni Profit Factor como cartera.
+- `_tab_historial.html`: tandas compactas, listado ordenable de activos con cabecera y resumen inferior fijos durante scroll interno, última compra/venta (no ACT_SL), gráficos en pestañas independientes. PnL sigue siendo simulado. Los ajustes de formato no modifican datos SQL: modelo común en cabecera, fechas de medianoche no intradiarias simplificadas, SL con 2 decimales (solo presentación) y valor original en tooltip; columna de último cambio alineada a la derecha y separada de Win Rate.
+- Se mantiene por ahora el visor de operaciones existente y la recuperación conjunta de activos. Presentación del listado aprobada por el usuario (tanda 9, 22/12/2026); regresión ENVY: 670 passed, 18 warnings. El modal de cinco pestañas, la carga bajo demanda y la validación de las interacciones quedan pendientes.
+
 ## MOM-01 — Indicador Momentum (14/12/2026)
 
 `trading_engine/indicators/Filtro_Momentum.py` contiene ROC = 100 × (Close[t] / Close[t-n] − 1) y EMA del ROC con `adjust=False`, `min_periods=m`, reinicio tras valores no finitos. Precios no positivos o no finitos no son utilizables. Periodos enteros positivos, valores iniciales 14/9. Las condiciones utilizan exclusivamente observaciones disponibles; extremos estrictos de tres velas confirmados en la tercera.
