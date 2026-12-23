@@ -1,5 +1,22 @@
 # TradingCore - Handoff de continuidad
 
+## Prioridades estratégicas acordadas (23/12/2026)
+
+Esta planificación prevalece sobre los órdenes y próximos pasos históricos. Se conservan todos los identificadores, alcances pendientes y evidencias anteriores.
+
+1. SCHED: utilización diaria de TradingCore para detectar oportunidades.
+2. CARTERA: evolución hacia selección, seguimiento y gestión de inversiones.
+3. DATOS-01, WARM-01 y MOTOR: fiabilidad de backtests.
+4. FUND: mejora de la selección fundamental de empresas.
+5. SQL: protección y recuperación de información.
+
+MANT y RET permanecen como líneas transversales. Las prioridades son estratégicas, no fases secuenciales obligatorias: se permiten incrementos parciales e intercalados según utilidad, dependencias y riesgos. Adelantar seguridad, recuperación SQL, concurrencia, calidad de datos o causalidad cuando el incremento lo requiera. Revisar prioridades tras cada entrega importante.
+
+**Siguiente incremento: SCHED-01 — Puesta en funcionamiento del Scheduler básico.** Revisar primero código, configuración, tareas Windows, estados, permisos, correo y mecanismos existentes; reutilizar lo validado. Coordinar SCHED-02/03 para ejecución fiable y notificaciones sin duplicados. Concretar requisitos antes de editar; distinguir señales simuladas de operaciones reales. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
+
+Estado comprobado en ENVY el 23/12/2026: main, HEAD y origin/main en `756ac58`, árbol limpio; dos stashes conservados (cambios locales inesperados tras handoff y rutas scheduler). Revisar el stash de rutas scheduler en solo lectura antes de decidir cualquier recuperación. Referencia anterior de pruebas: ENVY 684 superadas, 18 avisos; TradingCorePro 683 superadas, una omitida, 18 avisos. Scheduler de producción deshabilitado según cierre HIST-01; no se ha reconfirmado en esta sesión. No se han ejecutado nuevas pruebas ni modificado código. FUND-02 queda pendiente, sin perder su alcance.
+
+
 ## HIST-01 — Finalizado y desplegado en TradingCorePro (22/12/2026)
 
 - Desarrollo en rama `feature/hist-01` desde `efda212`: seguridad `e6f5bbb`, consultas `a28f9ed`, métricas `be9a411`, listado `5152839`, detalle final `d106f3b`. Fast-forward en main y push a GitHub autorizados y confirmados. ENVY, GitHub y TradingCorePro sincronizados en el commit funcional `d106f3b`; dos stashes de ENVY, stash y lanzadores locales de TradingCorePro preservados.
