@@ -42,7 +42,9 @@ jobs:
       # 3.6. 🌟 INSTALAR MÓDULO DEL MOTOR (Modo Editable) 🌟
       - name: Install Trading Engine Module
         run: pip install -e ./trading_engine
-
+      # Actualizar Pygments exclusivamente para la documentacion
+      - name: Install Documentation Compatibility Dependencies
+        run: python -m pip install Pygments==2.21.1
       # 4. Configuración del entorno de GitHub Pages
       - uses: actions/configure-pages@v4
 
