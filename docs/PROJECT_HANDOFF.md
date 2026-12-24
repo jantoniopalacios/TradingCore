@@ -1,5 +1,24 @@
 # TradingCore - Handoff de continuidad
 
+## SCHED-02.A - Inicio del desarrollo (24/12/2026)
+
+- SCHED-01.1 cerrado y consolidado en `0dc865d`.
+- Creada la rama `feature/sched-02-a` desde dicho commit.
+- Subdivisión aprobada:
+  - SCHED-02.A.1: activación independiente por usuario.
+  - SCHED-02.A.2: origen de tandas y persistencia de estados.
+  - SCHED-02.A.3: prevención de duplicidades y concurrencia.
+  - SCHED-02.A.4: retención independiente.
+- Primer incremento: parámetro `scheduler_activo` en la configuración JSON existente del usuario, desactivado por defecto.
+- Mantener independiente el envío de correo y preservar su comportamiento en backtests manuales.
+- Evitar que la recuperación de configuraciones históricas o ficheros de estrategia active involuntariamente el Scheduler.
+- Utilizar un criterio común de activación en APScheduler y BacktestWeb.
+- Línea base ENVY: 684 passed, 18 warnings.
+- ZIP 756ac58 válido como referencia funcional.
+- Sin cambios de código ni intervención en producción. Scheduler deshabilitado y stashes preservados.
+- Continuar en una nueva conversación dedicada a SCHED-02.A.
+
+
 ## SCHED-01.1 - Diagnóstico de TradingCorePro y cierre (24/12/2026)
 
 - SCHED-01.1 completado. Diagnóstico de ENVY y TradingCorePro realizado sin cambios funcionales.

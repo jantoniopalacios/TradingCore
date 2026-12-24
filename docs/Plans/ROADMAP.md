@@ -7,7 +7,7 @@ Especificación funcional acordada: [ESPECIFICACION_FUNCIONAL_SCHED_01.md](../ES
 | Incremento | Alcance | Estado |
 |---|---|---|
 | SCHED-01.1 | Diagnóstico y línea base | Completado |
-| SCHED-02.A | Activación y ejecución controlada | Siguiente |
+| SCHED-02.A | Activación y ejecución controlada | Iniciado |
 | SCHED-02.B | Datos cerrados y backtest automático | Pendiente |
 | SCHED-02.C | Detección de novedades y recuperación | Pendiente |
 | SCHED-03.A | Informe diario y transporte de correo | Pendiente |
