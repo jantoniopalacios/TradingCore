@@ -1,5 +1,39 @@
 # TradingCore - Handoff de continuidad
 
+## SCHED-01.1 - Diagnóstico de TradingCorePro y cierre (24/12/2026)
+
+- SCHED-01.1 completado. Diagnóstico de ENVY y TradingCorePro realizado sin cambios funcionales.
+- Tarea `TradingCore_BacktestScheduler` deshabilitada. Arranque de Windows con demora de dos minutos, inicio de sesión Password, privilegios limitados, IgnoreNew, StartWhenAvailable activo, sin límite temporal y sin reinicio automático ante fallo.
+- Lanzador `start_scheduler_unattended.ps1` revisado: utiliza el entorno virtual correcto, carga variables de entorno del usuario, comprueba rutas, espera a PostgreSQL, detecta otras instancias del Scheduler y verifica el código de salida. Reutilizarlo y revisar las protecciones necesarias durante SCHED-02/03.
+- Ningún proceso activo del Scheduler ni archivo PID detectado. Estado JSON y log heredados del 04/12/2026, preservados.
+- Variables TRADINGCORE_DB_PASS y FLASK_SECRET_KEY disponibles en el usuario de ejecución.
+- PostgreSQL de producción verificado mediante consulta de solo lectura: trading_db, puerto 5433.
+- Producción: 14 usuarios registrados, cuatro programables con el criterio actual, dos diarios y dos semanales. ENVY: 14 usuarios, tres programables, todos semanales.
+- Correo: configuración disponible en ENVY, sin envío real. En TradingCorePro no existe setup_mail.env en la ruta utilizada por Backtest.py; GMAIL_USER y GMAIL_PASS ausentes en Process, User y Machine. Resolver en SCHED-03.A antes de autorizar envíos reales.
+- Conservar la tarea, los lanzadores, los archivos operativos y los stashes. No aplicar el stash antiguo de rutas Scheduler.
+- Línea base ENVY: 684 passed, 18 warnings in 52.52s.
+- Producción sin cambios, Scheduler deshabilitado, ningún correo enviado.
+- Siguiente incremento: SCHED-02.A — Activación y ejecución controlada. Revisar configuración por usuario, persistencia, identificación del origen de tandas, retención y prevención de duplicidades antes de editar el código.
+
+
+## SCHED-01.1 - Diagnóstico de ENVY y línea base (24/12/2026)
+
+- ENVY: rama `main`, commit `9138c8c`.
+- Especificación funcional y orden de implementación aprobados y consolidados en un commit documental.
+- Comparación con el ZIP 756ac58: única diferencia fuera de docs en `.github/workflows/docs.yml`. El ZIP sigue siendo válido como referencia del código funcional.
+- Stash de rutas Scheduler revisado íntegramente: cinco archivos, 227 inserciones y 697 eliminaciones. Contiene código antiguo y regresiones potenciales en permisos, gráficos, PID, logging y pruebas. No recuperar; conservar intacto.
+- Tarea Windows `Backtest` deshabilitada, perteneciente a la instalación anterior. Inicio interactivo, privilegios limitados, IgnoreNew, sin reinicio automático y límite de 72 horas. Conservar deshabilitada.
+- Ningún proceso activo del Scheduler detectado en ENVY.
+- Lanzador `run_backtest_scheduler.bat` y entorno virtual disponibles. Lanzador `start_scheduler_unattended.ps1` no localizado en la raíz de ENVY.
+- Sin archivo PID. JSON y log persistente del 16/11/2026 conservados; estado running heredado, cinco jobs registrados y siete usuarios con ejecuciones registradas. No representan actividad actual.
+- PostgreSQL local inicialmente inaccesible; iniciado correctamente en el puerto 5433 mediante el lanzador existente.
+- Consulta SQL de solo lectura: 14 usuarios, tres programables según el criterio actual, todos con temporalidad semanal. Ningún usuario diario programable.
+- Archivo de configuración de correo existente, con GMAIL_USER y GMAIL_PASS configurados. Sin mostrar credenciales, conectar con SMTP ni enviar correos.
+- Regresión general: **684 passed, 18 warnings in 52.52s**. Sin variación en el número de pruebas ni advertencias respecto a la referencia anterior.
+- Sin modificaciones funcionales, aplicación de stashes, activación de tareas, notificaciones ni intervención en TradingCorePro durante el diagnóstico.
+- Siguiente paso: diagnóstico de solo lectura de la tarea Scheduler, lanzador desatendido, configuración y estado operativo de TradingCorePro.
+
+
 ## SCHED-01 - Definición funcional aprobada (24/12/2026)
 
 - Aprobados los siete bloques funcionales y el orden de implementación.
