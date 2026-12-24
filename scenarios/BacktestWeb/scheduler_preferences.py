@@ -1,5 +1,31 @@
 """Preferencias operativas del Scheduler: no son parámetros de estrategia."""
 import json
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+
+DAILY_SCHEDULER_HOUR = 23
+
+
+def ultimo_cierre_diario(now=None):
+    """Corte conservador para mercados del piloto: 23:00 Madrid, L-V.
+
+    No es un calendario bursátil universal. Si falta la vela de la fecha
+    objetivo, la descarga programada debe omitir el activo, no asumir cierre.
+    """
+    madrid = ZoneInfo('Europe/Madrid')
+    if now is None:
+        now = datetime.now(madrid)
+    elif now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError('La hora de referencia debe incluir zona horaria')
+    else:
+        now = now.astimezone(madrid)
+    cutoff = now.replace(hour=DAILY_SCHEDULER_HOUR, minute=0, second=0, microsecond=0)
+    if now < cutoff:
+        cutoff -= timedelta(days=1)
+    while cutoff.weekday() >= 5:
+        cutoff -= timedelta(days=1)
+    return cutoff
 
 
 def config_usuario(value):

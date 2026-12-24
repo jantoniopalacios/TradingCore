@@ -1,5 +1,6 @@
 import json
 from datetime import datetime
+from ..scheduler_preferences import DAILY_SCHEDULER_HOUR
 
 
 def _is_enabled(value):
@@ -136,9 +137,9 @@ def _scheduler_trigger_label(intervalo: str) -> str:
             return f"interval[{hours}:00:00]"
         return f"interval[0:{rem:02d}:00]"
     if v == '1d':
-        return "cron[mon-fri 22:00 Europe/Madrid]"
+        return f"cron[mon-fri {DAILY_SCHEDULER_HOUR:02d}:00 Europe/Madrid]"
     if v == '1wk':
         return "cron[mon 09:00 Europe/Madrid]"
     if v == '1mo':
         return "cron[day=1 09:00 Europe/Madrid]"
-    return "cron[mon-fri 22:00 Europe/Madrid]"
+    return f"cron[mon-fri {DAILY_SCHEDULER_HOUR:02d}:00 Europe/Madrid]"

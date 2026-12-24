@@ -5,7 +5,7 @@ Lee la configuración de cada usuario en la BD y programa la ejecución de su
 estrategia a la frecuencia que corresponde a su intervalo de datos:
 
   1m / 2m / 5m / 15m / 30m / 60m / 1h / 90m  → cada N minutos
-  1d                                            → lunes a viernes a las 22:00
+  1d                                            → lunes a viernes a las 23:00
   1wk                                           → cada lunes a las 09:00
   1mo                                           → el día 1 de cada mes a las 09:00
 
@@ -47,8 +47,11 @@ if str(project_root) not in sys.path:
 from scenarios.BacktestWeb.Backtest import ejecutar_backtest
 from scenarios.BacktestWeb.configuracion import BACKTESTING_BASE_DIR
 from scenarios.BacktestWeb.database import Usuario, db
-from scenarios.BacktestWeb.scheduler_preferences import config_usuario, scheduler_activo
+from scenarios.BacktestWeb.scheduler_preferences import (
+    DAILY_SCHEDULER_HOUR, config_usuario, scheduler_activo, ultimo_cierre_diario,
+)
 from trading_engine.core.database_pg import DATABASE_URL
+from scripts.scheduler.process_lock import SchedulerLockUnavailable, scheduler_process_lock
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -90,6 +93,7 @@ def _setup_logging():
 
 STATUS_FILE_PATH = project_root / "logs" / "backtest_scheduler_status.json"
 PID_FILE_PATH = project_root / "logs" / "backtest_scheduler.pid"
+LOCK_FILE_PATH = project_root / "logs" / "backtest_scheduler.lock"
 ACTIVE_SCHEDULER = None
 STATUS_STATE = {
     'scheduler': {
@@ -154,8 +158,10 @@ def _write_status_file() -> None:
         scheduler_state = dict(STATUS_STATE.get('scheduler', {}))
         jobs_state = list(STATUS_STATE.get('jobs', []))
     else:
-        scheduler_state = dict(existing.get('scheduler', {})) if isinstance(existing.get('scheduler'), dict) else dict(STATUS_STATE.get('scheduler', {}))
-        jobs_state = list(existing.get('jobs', [])) if isinstance(existing.get('jobs'), list) else list(STATUS_STATE.get('jobs', []))
+        # --ahora no tiene jobs APScheduler; conservar su estado propio,
+        # no el estado general heredado de una ejecución anterior.
+        scheduler_state = dict(STATUS_STATE.get('scheduler', {}))
+        jobs_state = list(STATUS_STATE.get('jobs', []))
 
     existing_runs = existing.get('runs', {}) if isinstance(existing.get('runs'), dict) else {}
     merged_runs = dict(existing_runs)
@@ -221,8 +227,8 @@ def _trigger_para_intervalo(intervalo: str):
         return IntervalTrigger(minutes=mapa_minutos[intervalo])
 
     if intervalo == '1d':
-        # Lunes a viernes a las 22:00 (tras el cierre de mercados EU/US)
-        return CronTrigger(day_of_week='mon-fri', hour=22, minute=0, timezone='Europe/Madrid')
+        # Corte conservador para el piloto diario de mercados ya cerrados.
+        return CronTrigger(day_of_week='mon-fri', hour=DAILY_SCHEDULER_HOUR, minute=0, timezone='Europe/Madrid')
 
     if intervalo == '1wk':
         # Cada lunes a las 09:00
@@ -232,8 +238,8 @@ def _trigger_para_intervalo(intervalo: str):
         # El día 1 de cada mes a las 09:00
         return CronTrigger(day=1, hour=9, minute=0, timezone='Europe/Madrid')
 
-    logger.warning(f"Intervalo desconocido '{intervalo}'; se usará trigger diario (22:00 L-V).")
-    return CronTrigger(day_of_week='mon-fri', hour=22, minute=0, timezone='Europe/Madrid')
+    logger.warning(f"Intervalo desconocido '{intervalo}'; se usará trigger diario (23:00 L-V).")
+    return CronTrigger(day_of_week='mon-fri', hour=DAILY_SCHEDULER_HOUR, minute=0, timezone='Europe/Madrid')
 
 
 # ---------------------------------------------------------------------------
@@ -273,12 +279,17 @@ def _ejecutar_para_usuario(username: str) -> None:
             last_error=None,
         )
         try:
+            opciones = {}
+            if intervalo == '1d':
+                cutoff = ultimo_cierre_diario()
+                opciones['daily_close_cutoff'] = cutoff
+                logger.info(f"[{username}] Corte diario: {cutoff.isoformat()}")
             resultados_df, trades_df, _ = ejecutar_backtest({
                 'user_mode':         username,
                 'enviar_mail':       enviar_mail,
                 'destinatario_email': destinatario,
-            })
-            if resultados_df is None:
+            }, **opciones)
+            if resultados_df is None or resultados_df.empty:
                 logger.error(f"[{username}] Backtest finalizado con error (sin resultados).")
                 _set_run_status(
                     username,
@@ -290,18 +301,19 @@ def _ejecutar_para_usuario(username: str) -> None:
                     last_error='Sin resultados',
                 )
             else:
+                omitidos = resultados_df.attrs.get('skipped_symbols_count', 0)
                 logger.info(
-                    f"[{username}] Backtest completado correctamente "
+                    f"[{username}] Backtest {'parcial' if omitidos else 'completado'} "
                     f"(resultados={len(resultados_df)}, trades={0 if trades_df is None else len(trades_df)})."
                 )
                 _set_run_status(
                     username,
-                    status='ok',
+                    status='partial' if omitidos else 'ok',
                     finished_at=_utc_now_iso(),
-                    message='Backtest completado correctamente',
+                    message='Backtest parcial' if omitidos else 'Backtest completado correctamente',
                     last_result_count=len(resultados_df),
                     last_trade_count=0 if trades_df is None else len(trades_df),
-                    last_error=None,
+                    last_error=f'{omitidos} activos omitidos; revisar log' if omitidos else None,
                 )
         except Exception as exc:
             logger.exception(f"[{username}] Error ejecutando backtest: {exc}")
@@ -320,7 +332,7 @@ def _ejecutar_para_usuario(username: str) -> None:
 # Registro / refresco de jobs
 # ---------------------------------------------------------------------------
 
-def registrar_jobs(scheduler: BlockingScheduler) -> None:
+def registrar_jobs(scheduler: BlockingScheduler, *, persist_status=True) -> None:
     """
     Lee todos los usuarios de la BD y crea (o actualiza) un job por cada uno
     que tenga scheduler_activo=True.
@@ -360,9 +372,10 @@ def registrar_jobs(scheduler: BlockingScheduler) -> None:
             usernames_activos.add(usuario.username)
 
     logger.info(f"Jobs activos tras registro: {len(usernames_activos)}")
-    STATUS_STATE['scheduler']['last_refresh_at'] = _utc_now_iso()
-    STATUS_STATE['scheduler']['message'] = f'Jobs activos: {len(usernames_activos)}'
-    _write_status_file()
+    if persist_status:
+        STATUS_STATE['scheduler']['last_refresh_at'] = _utc_now_iso()
+        STATUS_STATE['scheduler']['message'] = f'Jobs activos: {len(usernames_activos)}'
+        _write_status_file()
 
 
 def _refrescar_jobs(scheduler: BlockingScheduler) -> None:
@@ -395,7 +408,7 @@ def mostrar_estado_jobs() -> None:
     """Muestra por consola los jobs que quedarían programados en este momento."""
     logger.info("Modo --estado: construyendo jobs desde la configuración actual de BD.")
     scheduler = _crear_scheduler()
-    registrar_jobs(scheduler)
+    registrar_jobs(scheduler, persist_status=False)
 
     jobs = scheduler.get_jobs()
     print("\n=== ESTADO DEL SCHEDULER ===")
@@ -477,45 +490,14 @@ def ejecutar_todos_ahora() -> None:
 # Main
 # ---------------------------------------------------------------------------
 
-if __name__ == "__main__":
-    _setup_logging()
-    parser = argparse.ArgumentParser(description="Scheduler automático de backtests por usuario.")
-    parser.add_argument(
-        '--ahora', action='store_true',
-        help="Ejecuta el backtest de todos los usuarios elegibles de inmediato y termina."
-    )
-    parser.add_argument(
-        '--estado', action='store_true',
-        help="Muestra los jobs programados actualmente y termina."
-    )
-    parser.add_argument(
-        '--dashboard', action='store_true',
-        help="Muestra un cuadro de mando en vivo leyendo el estado del scheduler."
-    )
-    args = parser.parse_args()
-
-    if args.ahora:
-        ejecutar_todos_ahora()
-        sys.exit(0)
-
-    if args.estado:
-        mostrar_estado_jobs()
-        sys.exit(0)
-
-    if args.dashboard:
-        mostrar_dashboard()
-        sys.exit(0)
-
+def _run_continuo() -> None:
+    global ACTIVE_SCHEDULER
     logger.info("=== Iniciando backtest_scheduler (modo continuo) ===")
     scheduler = _crear_scheduler()
     ACTIVE_SCHEDULER = scheduler
-    _write_pid_file()
     _set_scheduler_status('starting', 'Arrancando scheduler')
-
-    # Registrar jobs según la config actual de la BD
     registrar_jobs(scheduler)
 
-    # Job de mantenimiento: refresca la config cada 6 horas
     scheduler.add_job(
         func=_refrescar_jobs,
         trigger=IntervalTrigger(hours=6),
@@ -524,20 +506,25 @@ if __name__ == "__main__":
         name='Refresco de configuración de usuarios',
     )
 
-    # Actualizar status a 'running' DESPUÉS de que APScheduler asigne next_run_time.
-    # APScheduler llama al listener 'scheduler_started' justo tras iniciar el bucle.
-    def _on_scheduler_started(event):  # noqa: E306
+    def _on_scheduler_started(event):
         _set_scheduler_status('running', 'Scheduler activo')
 
     from apscheduler.events import EVENT_SCHEDULER_STARTED
     scheduler.add_listener(_on_scheduler_started, EVENT_SCHEDULER_STARTED)
-
     logger.info("Scheduler activo. Ctrl+C para detener.")
-    # Nota: _set_scheduler_status se llama DESPUÉS de scheduler.start() para
-    # que _snapshot_job capture los next_run_time reales (no tentative).
+    scheduler.start()
+
+
+def _run_with_pid(immediate: bool) -> None:
+    """Solo se llama tras adquirir el bloqueo exclusivo de ejecución."""
+    global ACTIVE_SCHEDULER
     try:
-        scheduler.start()  # bloqueante — regresa sólo al detener
-        # scheduler.start() lanza el bucle; cuando termina el proceso sigue aquí
+        _write_pid_file()
+        if immediate:
+            _set_scheduler_status('running', 'Ejecución inmediata')
+            ejecutar_todos_ahora()
+        else:
+            _run_continuo()
         _set_scheduler_status('stopped', 'Scheduler detenido')
         logger.info("Scheduler detenido.")
     except (KeyboardInterrupt, SystemExit):
@@ -549,3 +536,38 @@ if __name__ == "__main__":
         raise
     finally:
         _remove_pid_file()
+        ACTIVE_SCHEDULER = None
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Scheduler automático de backtests por usuario.")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--ahora', action='store_true',
+                       help="Ejecuta los usuarios elegibles de inmediato y termina.")
+    modes.add_argument('--estado', action='store_true',
+                       help="Muestra los jobs previstos sin modificar el estado operativo.")
+    modes.add_argument('--dashboard', action='store_true',
+                       help="Lee el estado del scheduler.")
+    args = parser.parse_args(argv)
+
+    if args.estado:
+        mostrar_estado_jobs()
+        return 0
+    if args.dashboard:
+        mostrar_dashboard()
+        return 0
+
+    try:
+        # Continuo y --ahora comparten bloqueo; un competidor no toca PID,
+        # estado JSON ni archivos de log del proceso propietario.
+        with scheduler_process_lock(LOCK_FILE_PATH):
+            _setup_logging()
+            _run_with_pid(args.ahora)
+    except SchedulerLockUnavailable as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

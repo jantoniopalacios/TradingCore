@@ -4,6 +4,7 @@ import json
 from contextlib import nullcontext
 from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 
 from scenarios.BacktestWeb.scheduler_preferences import scheduler_activo
@@ -51,7 +52,7 @@ def test_seleccion_ejecucion_y_monitorizacion(monkeypatch):
 
     calls = []
     monkeypatch.setattr(scheduler, 'ejecutar_backtest',
-                        lambda config: (calls.append(config) or [], [], None))
+                        lambda config, **kwargs: (calls.append(config) or pd.DataFrame({'Symbol': ['TEST']}), [], None))
     # Construir jobs en memoria no arranca APScheduler.
     jobs = scheduler._crear_scheduler()
     scheduler.registrar_jobs(jobs)

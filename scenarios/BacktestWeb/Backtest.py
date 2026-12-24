@@ -234,7 +234,7 @@ def _build_graph_snapshot_payload(symbol: str, intervalo: str, market_df: pd.Dat
 
 # ----------------------------------------------------------------------
 
-def ejecutar_backtest(config_dict: dict, progress_callback=None):
+def ejecutar_backtest(config_dict: dict, progress_callback=None, *, daily_close_cutoff=None):
     """
     Versión profesional: utiliza el contexto de Flask y evita re-imports.
     Con manejo completo de excepciones y logging detallado.
@@ -255,6 +255,12 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
         logger.info(f"[1/9] Cargando configuración para usuario: {user_mode}")
         datos_base = cargar_y_asignar_configuracion(user_mode)
         config_final = {**datos_base, **config_dict}
+        if daily_close_cutoff is not None:
+            if config_final.get('intervalo', '1d') != '1d':
+                raise ValueError('El corte diario solo se aplica a 1d')
+            # Preferencia de ejecución, no configuración persistente del usuario.
+            fin = daily_close_cutoff.date().isoformat()
+            config_final.update(end_date=fin, END_DATE=fin)
         config_final['full_ratio_path'] = global_full_ratio_path()
         migrate_legacy_valuation_cache(
             config_final['full_ratio_path'],
@@ -307,7 +313,12 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
         # 5. Descarga y Procesamiento
         _progress(4, 11, 'Datos de mercado', 'Descargando historicos desde Yahoo Finance')
         logger.info("[4/9] Descargando datos históricos de Yahoo Finance")
-        stocks_data = descargar_datos_YF(simbolos_df, start_date, end_date, intervalo, data_files_path) 
+        opciones_descarga = {}
+        if daily_close_cutoff is not None:
+            opciones_descarga['daily_close_cutoff'] = daily_close_cutoff
+        stocks_data = descargar_datos_YF(
+            simbolos_df, start_date, end_date, intervalo, data_files_path, **opciones_descarga
+        )
         if stocks_data is None or stocks_data.empty:
             logger.error("❌ Sin datos históricos descargados")
             return None, None, {}
@@ -316,7 +327,8 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
         download_summary = summarize_download_diagnostics(download_diagnostics)
         if download_summary['warning_count']:
             logger.warning(
-                "⚠️ %s activos reutilizaron caché o respaldo por no haber una descarga mejor: %s",
+                ("⚠️ %s activos con incidencias de datos: %s" if daily_close_cutoff is not None
+                 else "⚠️ %s activos reutilizaron caché o respaldo por no haber una descarga mejor: %s"),
                 download_summary['warning_count'],
                 download_summary['summary_text'],
             )
@@ -576,7 +588,7 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
                 cache_block = ''
                 if download_summary['warning_count']:
                     cache_block = (
-                        f"\nActivos con caché conservada: {download_summary['warning_count']}\n"
+                        f"\n{'Activos con incidencias de datos' if daily_close_cutoff is not None else 'Activos con caché conservada'}: {download_summary['warning_count']}\n"
                         f"{download_summary['summary_text']}\n"
                     )
 
@@ -592,6 +604,11 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None):
         resultados_df.attrs['symbol_diagnostics'] = symbol_diagnostics
         resultados_df.attrs['processed_symbols_count'] = diagnostics_summary['processed_count']
         resultados_df.attrs['skipped_symbols_count'] = diagnostics_summary['skipped_count']
+        if daily_close_cutoff is not None:
+            skipped = {d.get('symbol') for d in symbol_diagnostics if d.get('status') != 'processed'}
+            skipped.update(d.get('symbol') for d in download_diagnostics if d.get('status') != 'ok')
+            skipped.discard(None)
+            resultados_df.attrs['skipped_symbols_count'] = len(skipped)
         return resultados_df, trades_df, diccionario_graficos_html
     
     except Exception as e:

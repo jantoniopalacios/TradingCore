@@ -971,83 +971,36 @@ def scheduler_start():
     if session.get('user_mode') != 'admin':
         return jsonify({"status": "error", "message": "No autorizado"}), 403
 
-    immediate = request.json.get('immediate', False) if request.is_json else request.args.get('immediate', False)
-
-    # Chequear por PID para saber si estaba corriendo
-    was_running = _is_scheduler_running_from_pid(SCHEDULER_PID_PATH)
-    
-    if was_running:
-        # Ya hay un proceso: si se solicita inmediato, simplemente ejecutar --ahora
+    payload = request.get_json(silent=True) if request.is_json else request.args
+    immediate = _is_enabled(payload.get('immediate', False)) if hasattr(payload, 'get') else False
+    if _is_scheduler_running_from_pid(SCHEDULER_PID_PATH):
         if immediate:
-            try:
-                log_path = PROJECT_ROOT / 'logs' / 'backtest_scheduler_web.log'
-                log_path.parent.mkdir(parents=True, exist_ok=True)
-                with open(log_path, 'a', encoding='utf-8') as log_file:
-                    subprocess.Popen(
-                        [sys.executable, str(SCHEDULER_SCRIPT_PATH), '--ahora'],
-                        cwd=str(PROJECT_ROOT),
-                        stdout=log_file,
-                        stderr=log_file,
-                        stdin=subprocess.DEVNULL,
-                        close_fds=False,
-                    )
-                return jsonify({"status": "success", "message": "Scheduler ya estaba en ejecución. Ejecución inmediata lanzada."})
-            except Exception as e:
-                return jsonify({"status": "error", "message": f"Scheduler estaba corriendo pero no se pudo ejecutar --ahora: {e}"}), 500
-        else:
-            return jsonify({"status": "ok", "message": "Scheduler ya estaba en ejecución."})
+            return jsonify({"status": "error", "message": "Scheduler ya en ejecución. No se permite una ejecución inmediata simultánea."}), 409
+        return jsonify({"status": "ok", "message": "Scheduler ya estaba en ejecución."})
 
     if not SCHEDULER_SCRIPT_PATH.exists():
         return jsonify({"status": "error", "message": f"No existe script: {SCHEDULER_SCRIPT_PATH}"}), 500
 
     try:
-        status_data = _read_scheduler_status_file(SCHEDULER_STATUS_PATH)
-        if not isinstance(status_data, dict):
-            status_data = {}
-        status_data.setdefault('scheduler', {})
-        status_data.setdefault('jobs', [])
-        status_data.setdefault('runs', {})
-        status_data['scheduler']['status'] = 'starting'
-        status_data['scheduler']['message'] = 'Arrancando scheduler desde web'
-        status_data['scheduler']['updated_at'] = datetime.now(timezone.utc).isoformat()
-        SCHEDULER_STATUS_PATH.parent.mkdir(parents=True, exist_ok=True)
-        SCHEDULER_STATUS_PATH.write_text(
-            json.dumps(status_data, indent=2, ensure_ascii=False),
-            encoding='utf-8'
-        )
-
         creationflags = 0
         if os.name == 'nt':
             creationflags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
-
         log_path = PROJECT_ROOT / 'logs' / 'backtest_scheduler_web.log'
         log_path.parent.mkdir(parents=True, exist_ok=True)
+        args = [sys.executable, str(SCHEDULER_SCRIPT_PATH)]
+        if immediate:
+            args.append('--ahora')
         with open(log_path, 'a', encoding='utf-8') as log_file:
             subprocess.Popen(
-                [sys.executable, str(SCHEDULER_SCRIPT_PATH)],
-                cwd=str(PROJECT_ROOT),
-                stdout=log_file,
-                stderr=log_file,
-                stdin=subprocess.DEVNULL,
-                close_fds=False,
-                creationflags=creationflags,
+                args, cwd=str(PROJECT_ROOT), stdout=log_file, stderr=log_file,
+                stdin=subprocess.DEVNULL, close_fds=False, creationflags=creationflags,
             )
-
-            # Si se solicita ejecución inmediata, lanzar --ahora en paralelo.
-            if immediate:
-                subprocess.Popen(
-                    [sys.executable, str(SCHEDULER_SCRIPT_PATH), '--ahora'],
-                    cwd=str(PROJECT_ROOT),
-                    stdout=log_file,
-                    stderr=log_file,
-                    stdin=subprocess.DEVNULL,
-                    close_fds=False,
-                    creationflags=creationflags,
-                )
-
-        return jsonify({"status": "success", "message": "Scheduler arrancado." + (" Ejecución inmediata lanzada." if immediate else "")})
+        # El proceso escribe su estado únicamente después de adquirir el bloqueo.
+        # Una carrera entre dos peticiones no implica que ambas hayan arrancado.
+        mode = 'inmediata' if immediate else 'continua'
+        return jsonify({"status": "success", "message": f"Solicitud de ejecución {mode} lanzada. Consulte el estado y los logs."})
     except Exception as e:
-        return jsonify({"status": "error", "message": f"No se pudo arrancar el scheduler: {e}"}), 500
+        return jsonify({"status": "error", "message": f"No se pudo lanzar el scheduler: {e}"}), 500
 
 
 @main_bp.route('/scheduler/stop', methods=['POST'])
@@ -1057,76 +1010,10 @@ def scheduler_stop():
     if session.get('user_mode') != 'admin':
         return jsonify({"status": "error", "message": "No autorizado"}), 403
 
-    if not SCHEDULER_PID_PATH.exists():
-        # No hay PID file: marcar JSON como stopped por si acaso estaba corriendo
-        try:
-            status_data = _read_scheduler_status_file(SCHEDULER_STATUS_PATH)
-            if isinstance(status_data, dict):
-                status_data.setdefault('scheduler', {})
-                status_data['scheduler']['status'] = 'stopped'
-                status_data['scheduler']['message'] = 'Detenido manualmente desde web'
-                status_data['scheduler']['updated_at'] = datetime.now(timezone.utc).isoformat()
-                SCHEDULER_STATUS_PATH.parent.mkdir(parents=True, exist_ok=True)
-                SCHEDULER_STATUS_PATH.write_text(
-                    json.dumps(status_data, indent=2, ensure_ascii=False),
-                    encoding='utf-8'
-                )
-        except Exception:
-            pass
-        return jsonify({"status": "ok", "message": "Scheduler no estaba en ejecución."})
+    # La administración operativa acordada corresponde a Windows. No matar
+    # procesos desde HTTP usando un PID que puede estar obsoleto o reutilizado.
+    return jsonify({"status": "error", "message": "Detenga el Scheduler mediante su lanzador o tarea de Windows."}), 409
 
-    try:
-        pid = int(SCHEDULER_PID_PATH.read_text(encoding='utf-8').strip())
-    except Exception:
-        return jsonify({"status": "error", "message": "PID inválido en fichero."}), 500
-
-    try:
-        if os.name == 'nt':
-            subprocess.run(
-                ["tasklist", "/FI", f"PID eq {pid}"],
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-            subprocess.run(
-                ["taskkill", "/PID", str(pid), "/T", "/F"],
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-            # Esperar brevemente a que el proceso muera
-            import time
-            time.sleep(0.5)
-        else:
-            os.kill(pid, signal.SIGTERM)
-            import time
-            time.sleep(0.5)
-    except Exception as e:
-        return jsonify({"status": "error", "message": f"No se pudo detener el scheduler: {e}"}), 500
-
-    try:
-        if SCHEDULER_PID_PATH.exists():
-            SCHEDULER_PID_PATH.unlink()
-    except Exception:
-        pass
-
-    # Marcar el JSON como stopped
-    try:
-        status_data = _read_scheduler_status_file(SCHEDULER_STATUS_PATH)
-        if isinstance(status_data, dict):
-            status_data.setdefault('scheduler', {})
-            status_data['scheduler']['status'] = 'stopped'
-            status_data['scheduler']['message'] = 'Detenido manualmente desde web'
-            status_data['scheduler']['updated_at'] = datetime.now(timezone.utc).isoformat()
-            SCHEDULER_STATUS_PATH.parent.mkdir(parents=True, exist_ok=True)
-            SCHEDULER_STATUS_PATH.write_text(
-                json.dumps(status_data, indent=2, ensure_ascii=False),
-                encoding='utf-8'
-            )
-    except Exception:
-        pass
-
-    return jsonify({"status": "success", "message": "Scheduler detenido."})
 
 #-- RUTA PARA VER ARCHIVOS DE LOGS --
 @main_bp.route('/view_file/<path:path>')

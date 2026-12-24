@@ -1,5 +1,14 @@
 # Arquitectura de TradingCore
 
+## SCHED — Contrato operativo mínimo diario (ENVY, pruebas automatizadas)
+
+- `scheduler_preferences.py`: corte 1d L-V 23:00 Europe/Madrid compartido con trigger de APScheduler y etiqueta web. Modo inmediato antes de corte y fin de semana usa último corte L-V; festivos y disponibilidad se resuelven conservadoramente por ausencia de la vela esperada, no por calendario universal.
+- `ejecutar_backtest(..., daily_close_cutoff=...)`: argumento operativo explícito, solo para el Scheduler 1d. Sustituye fin efectivo (`end_date` y `END_DATE`) sin cambiar la configuración de usuario. `descargar_datos_YF(..., daily_close_cutoff=...)` comprueba vela objetivo OHLCV, fecha y mtime de la caché posterior al corte; actualiza si no cumple. Acepta nueva vela de igual cobertura sin perder fechas antiguas; conserva caché y excluye activos no acreditados. No modifica ruta manual ni garantiza cierre universal por mercado. Logs/diagnósticos informan incidencias; ejecución vacía es error y resultados con omisiones son parciales, sin nueva tabla SQL.
+- `scripts/scheduler/process_lock.py`: descriptor exclusivo del SO sobre `logs/backtest_scheduler.lock` por instalación, continuo y --ahora. Liberación automática por cierre del descriptor/terminación; el fichero no se borra y su existencia no significa actividad. PID es informativo. `--estado` no escribe JSON/PID; --ahora conserva historial de ejecuciones y registra su propio ciclo. La ruta admin de inicio no solapa modos; parada HTTP devuelve 409 y se administra desde Windows. Se mantiene la transacción SQL y retención común; no bloquea BacktestWeb globalmente, por lo que el piloto evita escrituras simultáneas.
+- Validación automatizada en ENVY: 727 passed, 20 warnings; ejecución real diaria, semanal/mensual y transporte SMTP pendientes. Ver PROJECT_HANDOFF.md.
+
+
+
 ## HIST-01 — Instantánea de métricas (validada en ENVY y TradingCorePro)
 
 - `trading_engine/core/history_metrics.py`: proyección de estadísticas nativas por símbolo antes del resumen redondeado. Contrato `_history_metrics` esquema 1, fuente `backtesting.py`, objeto `metrics`; sufijos `_pct` en porcentaje (5 representa 5 %), ratios adimensionales, `avg_trade_duration_seconds` en segundos de duración nativa. Valores no finitos o ausentes son null, no cero.

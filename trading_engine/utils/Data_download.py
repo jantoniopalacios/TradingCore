@@ -286,6 +286,28 @@ def _is_not_better_or_updated_download(
     return False, ""
 
 
+def _valid_daily_candle(data, cutoff):
+    """Comprueba que la fecha objetivo tiene una única vela OHLCV utilizable."""
+    if data.empty:
+        return False
+    rows = data.loc[data.index == pd.Timestamp(cutoff.date())]
+    columns = ['Open', 'High', 'Low', 'Close', 'Volume']
+    if len(rows) != 1 or not all(column in rows for column in columns):
+        return False
+    values = pd.to_numeric(rows.iloc[0][columns], errors='coerce')
+    if not np.isfinite(values.to_numpy(dtype=float)).all():
+        return False
+    return (values['High'] >= max(values['Open'], values['Close'], values['Low'])
+            and values['Low'] <= min(values['Open'], values['Close'])
+            and values['Volume'] >= 0)
+
+
+def _daily_cache_valid(data, cache_path, cutoff):
+    """Reutiliza solo una vela objetivo cuya caché se escribió tras el corte."""
+    return (_valid_daily_candle(data, cutoff)
+            and cache_path.stat().st_mtime >= cutoff.timestamp())
+
+
 # --------------------------------------------------------------------------------
 # --- DESCARGA DE DATOS OHLCV (YAHOO FINANCE) - MODIFICADA ---
 # --------------------------------------------------------------------------------
@@ -295,7 +317,9 @@ def descargar_datos_YF(
     start_date: str | None,
     end_date: str | None,
     intervalo: str, 
-    data_files_path: Path
+    data_files_path: Path,
+    *,
+    daily_close_cutoff: datetime | None = None,
 ) -> pd.DataFrame:
     
     """
@@ -338,6 +362,12 @@ def descargar_datos_YF(
         raise ValueError("start_date y end_date deben proporcionarse juntas o ambas omitirse.")
     start_dt = datetime.strptime(start_date, '%Y-%m-%d') if start_date else None
     end_dt = datetime.strptime(end_date, '%Y-%m-%d') if end_date else None
+    if daily_close_cutoff is not None:
+        if (intervalo != '1d' or daily_close_cutoff.tzinfo is None
+                or daily_close_cutoff.utcoffset() is None
+                or end_dt is None or end_dt.date() != daily_close_cutoff.date()
+                or daily_close_cutoff > datetime.now(daily_close_cutoff.tzinfo)):
+            raise ValueError('Corte diario inválido o futuro')
 
     # Yahoo Finance limita datos intradiarios (1m, 1h) a los últimos 730 días
     INTERVALOS_INTRADIARIOS = {'1m', '2m', '5m', '15m', '30m', '60m', '1h', '90m'}
@@ -359,6 +389,7 @@ def descargar_datos_YF(
         data_to_use = pd.DataFrame()
         needs_download = True
         cached_data = pd.DataFrame()
+        cached_file = csv_file_path_max
         source_used = "none"
         
         # 1. Verificar si el archivo MAX existe y si está fresco (fecha de modificación = hoy)
@@ -366,12 +397,13 @@ def descargar_datos_YF(
             mod_timestamp = os.path.getmtime(csv_file_path_max)
             mod_date_str = datetime.fromtimestamp(mod_timestamp).strftime("%Y-%m-%d")
             
-            if mod_date_str == today_date_str:
-                logger.info(f"1. Caché MAX encontrada y está **fresca** (Modificación: {mod_date_str}).")
+            if mod_date_str == today_date_str or daily_close_cutoff is not None:
+                logger.info(f"1. Caché MAX encontrada (Modificación: {mod_date_str}).")
                 needs_download = False
                 
                 try:
                     cached_data = _load_cached_ohlcv(csv_file_path_max)
+                    cached_file = csv_file_path_max
                     if not cached_data.empty and csv_file_path_backup.exists():
                         try:
                             backup_data = _load_cached_ohlcv(csv_file_path_backup)
@@ -379,11 +411,17 @@ def descargar_datos_YF(
                             if degraded_cache:
                                 logger.warning(f"↩️ La caché principal de {symbol} parece truncada; se reutiliza el respaldo previo.")
                                 cached_data = backup_data
+                                cached_file = csv_file_path_backup
                         except Exception as backup_err:
                             logger.warning(f"No se pudo validar el respaldo de caché para {symbol}: {backup_err}")
                     data_to_use = cached_data.copy()
                     if data_to_use.empty:
                         logger.warning(f"La caché MAX de {symbol} está vacía. Forzando descarga.")
+                        needs_download = True
+                    elif daily_close_cutoff is not None and not _daily_cache_valid(
+                        data_to_use, cached_file, daily_close_cutoff
+                    ):
+                        logger.info(f"{symbol}: caché sin vela diaria validada tras el corte; actualizando.")
                         needs_download = True
                     else:
                         source_used = "cache_fresh"
@@ -450,12 +488,20 @@ def descargar_datos_YF(
                             "source": "download_empty",
                             "status": "no_data",
                             "candle_count": 0,
+                            **({"warning": f"Sin vela diaria verificable del {end_date}; activo omitido."}
+                               if daily_close_cutoff is not None else {}),
                         })
                         continue
                 else:
                     downloaded_data = _normalize_downloaded_ohlcv(downloaded_data, symbol)
                     degraded, degraded_reason = _is_degraded_download(downloaded_data, cached_data, start_dt)
-                    if degraded and not cached_data.empty:
+                    if daily_close_cutoff is not None:
+                        if not _valid_daily_candle(downloaded_data, daily_close_cutoff):
+                            degraded, degraded_reason = True, "sin vela objetivo diaria válida"
+                        elif not cached_data.empty and not cached_data.index.isin(downloaded_data.index).all():
+                            # No sustituir un histórico previo por otro que pierde fechas.
+                            degraded, degraded_reason = True, "la descarga pierde fechas del histórico previo"
+                    if degraded and (not cached_data.empty or daily_close_cutoff is not None):
                         logger.warning(
                             f"⚠️ Descarga degradada para {symbol}; se conserva la caché previa porque {degraded_reason}."
                         )
@@ -463,6 +509,12 @@ def descargar_datos_YF(
                         source_used = "cache_fallback_degraded_download"
                     else:
                         not_improved, not_improved_reason = _is_not_better_or_updated_download(downloaded_data, cached_data)
+                        if (daily_close_cutoff is not None and not_improved
+                                and downloaded_data.index.equals(cached_data.index)):
+                            # Una vela parcial puede tener la misma fecha y número de filas
+                            # que la definitiva. Aceptar la descarga posterior al corte,
+                            # sin perder fechas ni degradar la cobertura.
+                            not_improved = False
                         if not_improved and not cached_data.empty:
                             logger.warning(
                                 f"⚠️ Descarga sin mejora para {symbol}; se conserva la caché previa y NO se sobrescribe porque {not_improved_reason}."
@@ -470,7 +522,8 @@ def descargar_datos_YF(
                             data_to_use = cached_data.copy()
                             source_used = "cache_fallback_not_improved_download"
                         else:
-                            if csv_file_path_max.exists() and not cached_data.empty:
+                            if (csv_file_path_max.exists() and not cached_data.empty
+                                    and (daily_close_cutoff is None or cached_file == csv_file_path_max)):
                                 try:
                                     shutil.copy2(csv_file_path_max, csv_file_path_backup)
                                 except OSError as backup_copy_err:
@@ -499,9 +552,27 @@ def descargar_datos_YF(
                         "source": "download_error",
                         "status": "error",
                         "candle_count": 0,
+                        **({"warning": f"Sin vela diaria verificable del {end_date}; activo omitido."}
+                           if daily_close_cutoff is not None else {}),
                     })
                     continue
         
+        # El modo diario no publica resultados con una vela objetivo sin verificar.
+        # Una descarga fallida conserva la caché en disco, pero no la presenta como actual.
+        if daily_close_cutoff is not None:
+            if (source_used not in {"cache_fresh", "download_fresh"}
+                    or not _valid_daily_candle(data_to_use, daily_close_cutoff)):
+                available = data_to_use.loc[data_to_use.index <= end_dt] if not data_to_use.empty else data_to_use
+                last_date = available.index.max().strftime('%Y-%m-%d') if not available.empty else None
+                warning = f"No se acredita la vela diaria del {end_date} tras el corte; activo omitido."
+                logger.warning("%s: %s Último dato disponible: %s", symbol, warning, last_date)
+                download_diagnostics.append({
+                    "symbol": symbol, "source": source_used, "status": "unverified_daily",
+                    "candle_count": 0, "range_end": last_date, "warning": warning,
+                })
+                continue
+            logger.info("%s: vela diaria objetivo verificada por fecha y corte (%s).", symbol, end_date)
+
         # 4. Recorte Final y Consolidación
         #    Incluye ventana de warm-up para que los indicadores estén estabilizados
         #    desde la fecha de análisis real (start_dt).

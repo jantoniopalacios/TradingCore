@@ -9,13 +9,13 @@ Especificación vigente: [ESPECIFICACION_FUNCIONAL_SCHED_01.md](../ESPECIFICACIO
 | SCHED-01.1 | Diagnóstico y línea base | Completado |
 | SCHED-02.A.1 | Activación independiente por usuario | Completado en ENVY (57fa857) |
 | SCHED-02.A.2 | Origen de tandas y persistencia de estados SQL | Retirado del alcance; historial común y estado JSON existente |
-| SCHED-02.A.3 | Exclusión mínima de procesos y resultado fiable | Siguiente incremento junto con SCHED-02.B |
+| SCHED-02.A.3 | Exclusión mínima de procesos y resultado fiable | Validado en ENVY con pruebas; pendiente piloto |
 | SCHED-02.A.4 | Retención independiente | Retirado del alcance; retención común autorizada |
-| SCHED-02.B | Fin automático, velas cerradas y frescura 1d | Prioritario antes del piloto |
+| SCHED-02.B | Fin automático, corte diario y frescura 1d | Validado con datos simulados; pendiente piloto real |
 | SCHED-02.C | Comparación de novedades y recuperación avanzada | Aplazado |
 | SCHED-03.A | SMTP y resultado real del transporte | Solo imprescindible antes de habilitar correo; informe existente |
-| SCHED-03.B | Ajustar horarios/etiquetas y protecciones de arranque | Mínimo junto con SCHED-02.A.3/B; resto aplazado |
-| SCHED-03.C | Piloto ENVY, despliegue y piloto TradingCorePro | Tras protecciones y pruebas; autorizaciones separadas |
+| SCHED-03.B | Ajustar horarios/etiquetas y protecciones de arranque | Mínimo diario validado en pruebas; semanal/mensual y resto pendientes |
+| SCHED-03.C | Piloto ENVY, despliegue y piloto TradingCorePro | Siguiente: piloto ENVY tras consolidación y autorización |
 
 SCHED-02.A sigue en desarrollo con alcance reducido. No se diferencia origen de tandas manuales y automáticas, comparten numeración, historial y política de conservación con consentimiento existente. Sin nuevas tablas/columnas por este motivo. La primera ejecución real se limita a 1d, un usuario, sin correo ni retención y sin backtests manuales simultáneos. Antes de ella: fecha final y vela cerrada, caché, exclusión de instancias, estado fiable y pruebas. Correo HTML, reintentos/recuperación avanzados y ampliaciones de monitorización no bloquean la primera puesta en marcha. Mantener los identificadores históricos y el resto de líneas de desarrollo; fundamentales independientes aplazados hasta FUND-07. No activar ni desplegar ni enviar correo real sin autorización expresa.
 
@@ -32,7 +32,7 @@ Esta planificación prevalece sobre los órdenes y próximos pasos históricos. 
 
 MANT y RET permanecen como líneas transversales. Las prioridades son estratégicas, no fases secuenciales obligatorias: se permiten incrementos parciales e intercalados según utilidad, dependencias y riesgos. Adelantar seguridad, recuperación SQL, concurrencia, calidad de datos o causalidad cuando el incremento lo requiera. Revisar prioridades tras cada entrega importante.
 
-**Siguiente incremento: SCHED-02.A.3/B (revisión operativa mínima)**, junto con el ajuste imprescindible de horarios de SCHED-03.B. Comenzar por fin automático y cierre/frescura de datos diarios; proteger instancias simultáneas y estados vacíos. Reutilizar la persistencia SQL y el informe actuales. Tras validación, solicitar autorización para un piloto acotado en ENVY sin correo. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
+**Siguiente incremento: SCHED-03.C (piloto ENVY)**. Los ajustes mínimos SCHED-02.A.3/B y SCHED-03.B están validados con pruebas (727 passed, 20 warnings). Tras consolidarlos, solicitar autorización para una ejecución real acotada 1d, con un usuario, sin correo ni retención; comprobar los datos y la persistencia existentes. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
 
 
 ## Planificación vigente acordada (14/12/2026; estado actualizado 22/12/2026)

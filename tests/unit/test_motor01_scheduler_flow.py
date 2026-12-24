@@ -2,6 +2,8 @@
 import importlib
 import json
 from contextlib import nullcontext
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from types import SimpleNamespace
 
 import pandas as pd
@@ -46,7 +48,15 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     monkeypatch.setattr(web, 'RETENCION_AUTOMATICA_ACTIVA', False)
     data = pd.DataFrame(dict(Symbol='SYNTH', Open=100., High=101., Low=99., Close=100., Volume=1000),
                         index=pd.date_range('2026-01-01', periods=60))
-    monkeypatch.setattr(web, 'descargar_datos_YF', lambda *a, **k: data.copy())
+    cutoff = datetime(2026, 2, 27, 23, tzinfo=ZoneInfo('Europe/Madrid'))
+    monkeypatch.setattr(scheduler, 'ultimo_cierre_diario', lambda: cutoff)
+    def synthetic_download(symbols, start, end, interval, path, **kwargs):
+        assert start == '2026-01-01'
+        assert end == '2026-02-27'
+        assert interval == '1d'
+        assert kwargs['daily_close_cutoff'] == cutoff
+        return data.loc[:end].copy()
+    monkeypatch.setattr(web, 'descargar_datos_YF', synthetic_download)
     saved, mails, statuses = [], [], []
     monkeypatch.setattr(web, 'save_backtest_batch', lambda entries, **kw: saved.extend(entries) or [1])
     monkeypatch.setattr(web, 'send_email', lambda subject, body, recipient, **kw: mails.append((subject, body, recipient)))
@@ -54,6 +64,9 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     scheduler._ejecutar_para_usuario('test-user')
     assert statuses[-1]['status'] == 'ok', statuses
     entry, = saved
+    assert entry['config_dict']['end_date'] == '2026-02-27'
+    assert entry['config_dict']['END_DATE'] == '2026-02-27'
+    assert json.loads(user.config_actual)['end_date'] == '2026-03-01'
     assert not entry.get("grafico_html")
     assert not entry.get("graph_snapshot_payload")
     assert entry['history_metrics']['schema_version'] == 1
