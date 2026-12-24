@@ -1,5 +1,22 @@
 # Hoja de ruta de TradingCore
 
+## SCHED - Orden de implementación aprobado (24/12/2026)
+
+Especificación funcional acordada: [ESPECIFICACION_FUNCIONAL_SCHED_01.md](../ESPECIFICACION_FUNCIONAL_SCHED_01.md).
+
+| Incremento | Alcance | Estado |
+|---|---|---|
+| SCHED-01.1 | Diagnóstico y línea base | Iniciado |
+| SCHED-02.A | Activación y ejecución controlada | Pendiente |
+| SCHED-02.B | Datos cerrados y backtest automático | Pendiente |
+| SCHED-02.C | Detección de novedades y recuperación | Pendiente |
+| SCHED-03.A | Informe diario y transporte de correo | Pendiente |
+| SCHED-03.B | Programación y monitorización | Pendiente |
+| SCHED-03.C | Validación operativa y despliegue | Pendiente |
+
+Se conservan los identificadores y alcances generales del ROADMAP. Prioridad inmediata: ejecución diaria fiable. Fundamentales no prioritarios; actualización independiente aplazada hasta FUND-07. No activar tareas ni enviar correos reales sin autorización expresa.
+
+
 ## Prioridades estratégicas acordadas (23/12/2026)
 
 Esta planificación prevalece sobre los órdenes y próximos pasos históricos. Se conservan todos los identificadores, alcances pendientes y evidencias anteriores.

@@ -1,5 +1,19 @@
 # TradingCore - Handoff de continuidad
 
+## SCHED-01 - Definición funcional aprobada (24/12/2026)
+
+- Aprobados los siete bloques funcionales y el orden de implementación.
+- Especificación incorporada en `docs/ESPECIFICACION_FUNCIONAL_SCHED_01.md`.
+- Objetivo prioritario: utilización diaria de TradingCore para detectar oportunidades de inversión.
+- Activación y correo independientes por usuario, velas cerradas, backtest completo, comparación con ejecuciones automáticas anteriores, informe HTML diario, retención independiente y recuperación sin duplicidades.
+- Fundamentales: conservar la implementación existente y aplazar la actualización independiente hasta FUND-07.
+- Orden aprobado: SCHED-01.1, SCHED-02.A/B/C y SCHED-03.A/B/C.
+- Referencia comunicada: ENVY y GitHub en a01ffd6; TradingCorePro en 756ac58. ZIP disponible correspondiente a 756ac58.
+- No se han realizado cambios de código, nuevas pruebas, despliegues, activaciones del Scheduler ni envíos de correo.
+- Siguiente paso: SCHED-01.1, diagnóstico de solo lectura de la implementación, stashes, tareas Windows, configuración, permisos y estado operativo.
+- El responsable es el único mantenedor del repositorio. Agrupar comprobaciones relacionadas y evitar verificaciones redundantes, preservando los controles de seguridad y concurrencia operativa.
+
+
 ## Prioridades estratégicas acordadas (23/12/2026)
 
 Esta planificación prevalece sobre los órdenes y próximos pasos históricos. Se conservan todos los identificadores, alcances pendientes y evidencias anteriores.
