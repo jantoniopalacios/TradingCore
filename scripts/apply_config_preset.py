@@ -22,6 +22,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from scenarios.BacktestWeb.app import create_app
 from scenarios.BacktestWeb.database import Usuario
+from scenarios.BacktestWeb.scheduler_preferences import scheduler_activo_texto
 from trading_engine.core.database_pg import db
 
 
@@ -147,6 +148,8 @@ def main() -> int:
                 current = {}
 
         result = dict(incoming) if args.replace else {**current, **incoming}
+        # Un preset no concede ni revoca la activación del Scheduler.
+        result['scheduler_activo'] = scheduler_activo_texto(current)
 
         if args.dry_run:
             print("DRY RUN - resulting config block:")

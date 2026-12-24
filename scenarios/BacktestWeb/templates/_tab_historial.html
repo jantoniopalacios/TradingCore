@@ -584,6 +584,8 @@ function cargarEstrategia() {
     
     // 1. Inputs técnicos
     Object.keys(ultimaConfigCargada).forEach(key => {
+        // La activación pertenece al usuario actual, no a una tanda histórica.
+        if (key === 'scheduler_activo') return;
         const input = form.querySelector(`[name="${CSS.escape(key)}"]`);
         if (input) {
             if (input.type === 'checkbox') {

@@ -23,6 +23,7 @@ def client(monkeypatch, tmp_path):
     with app.test_client() as client:
         with app.app_context():
             db.session.add(Usuario(username='momentum-test', password='offline'))
+            db.session.add(Usuario(username='other-user', password='offline'))
             db.session.commit()
             with client.session_transaction() as session:
                 session['logged_in'] = True
@@ -76,3 +77,39 @@ def test_snapshot_save_load_and_legacy_reset(client, tmp_path):
     assert result.status_code == 200, result.get_json()
     assert all(result.get_json()['configuracion'][k] == v for k, v in expected.items())
     assert _normalize_momentum_config(json.loads(user.config_actual)) == expected
+
+
+def test_scheduler_preference_is_per_user_and_not_imported(client, tmp_path):
+    user = Usuario.query.filter_by(username='momentum-test').one()
+    other = Usuario.query.filter_by(username='other-user').one()
+    form = {'ema_config_version': '3', 'action': 'save_config', 'symbols_content': 'AAPL'}
+    headers = {'X-Requested-With': 'XMLHttpRequest'}
+    assert client.post('/', data=form, headers=headers).get_json()['status'] == 'success'
+    assert json.loads(user.config_actual)['scheduler_activo'] == 'False'
+    assert other.config_actual is None
+
+    form.update(scheduler_activo='True', config_file_name='scheduler.json')
+    response = client.post('/save_config_file', data=form)
+    assert response.status_code == 200
+    assert json.loads(user.config_actual)['scheduler_activo'] == 'True'
+    assert json.loads(user.config_actual)['enviar_mail'] == 'False'
+    path = tmp_path / 'momentum-test' / response.get_json()['filename']
+    assert 'scheduler_activo' not in json.loads(path.read_text(encoding='utf-8'))['configuracion']
+    # Un fichero sin preferencia conserva el valor persistido y devuelve el mismo al formulario.
+    response = client.post('/load_config_file', json={'filename': path.name})
+    assert response.get_json()['configuracion']['scheduler_activo'] == 'True'
+    assert json.loads(user.config_actual)['scheduler_activo'] == 'True'
+
+    form.pop('scheduler_activo')
+    form['enviar_mail'] = 'True'
+    assert client.post('/', data=form, headers=headers).get_json()['status'] == 'success'
+    assert json.loads(user.config_actual)['scheduler_activo'] == 'False'
+    assert json.loads(user.config_actual)['enviar_mail'] == 'True'
+    # Incluso un fichero que contiene explícitamente True no activa al usuario.
+    path.write_text(json.dumps({'configuracion': {'ema_config_version': '3',
+                                                'scheduler_activo': True},
+                                'activos': ['AAPL']}), encoding='utf-8')
+    response = client.post('/load_config_file', json={'filename': path.name})
+    assert response.get_json()['configuracion']['scheduler_activo'] == 'False'
+    assert json.loads(user.config_actual)['scheduler_activo'] == 'False'
+    assert other.config_actual is None

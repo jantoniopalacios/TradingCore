@@ -321,6 +321,11 @@ Almacenamiento fundamental:
 `scenarios/BacktestWeb/routes/scheduler_helpers.py`
 - Lectura de estado y validación de PID del scheduler.
 
+`scenarios/BacktestWeb/scheduler_preferences.py`
+- SCHED-02.A.1: lectura segura de la configuración JSON y criterio compartido de activación por usuario. Solo `true` booleano o texto `true` (sin distinguir mayúsculas y con espacios exteriores permitidos) habilita el Scheduler; ausencia, configuración inválida u otros valores lo dejan desactivado.
+- APScheduler y BacktestWeb utilizan este criterio tanto para los jobs previstos como para el modo inmediato y la comprobación previa a la ejecución. El refresco elimina los jobs de usuarios que desactivan la preferencia.
+- La ejecución programada no depende de `enviar_mail`: el cálculo se lanza aunque esté desactivado o falte el destinatario. El correo programado requiere su propia activación y un destinatario no vacío; el comportamiento de correo manual se conserva.
+
 `scenarios/BacktestWeb/file_handler.py`
 - Lectura/escritura de configuración `.env`, generación del árbol del explorador de ficheros (`get_directory_tree`) y control de acceso a documentación por rol (`is_docs_path_allowed`).
 
@@ -466,6 +471,7 @@ En cada vela:
 `usuarios`
 - Credenciales y `config_actual` JSON.
 - `config_actual` guarda la configuración funcional por usuario y omite campos operativos temporales (como `end_date`).
+- SCHED-02.A.1: `scheduler_activo` es una preferencia operativa persistente, desactivada por defecto e independiente del correo; no requiere columna nueva ni migración. El formulario Global la guarda como `'True'`/`'False'` y no se incorpora al motor de estrategia. Los snapshots de fichero no transportan esta preferencia; la carga de fichero y presets conserva el valor persistido y la carga de historial no modifica el interruptor.
 
 `simbolos`
 - Universo de activos por usuario.

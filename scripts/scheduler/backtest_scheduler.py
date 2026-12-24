@@ -9,9 +9,8 @@ estrategia a la frecuencia que corresponde a su intervalo de datos:
   1wk                                           → cada lunes a las 09:00
   1mo                                           → el día 1 de cada mes a las 09:00
 
-Solo se programan usuarios que tengan `enviar_mail=True` y `destinatario_email`
-configurado. Al finalizar cada ejecución se envía el mail con el formato
-estándar ya implementado en Backtest.py.
+Solo se programan usuarios con `scheduler_activo=True`. El correo se envía
+con el formato existente solo si está habilitado y hay destinatario.
 
 Uso:
     python scripts/scheduler/backtest_scheduler.py
@@ -19,7 +18,7 @@ Uso:
 
 Refresco de configuración:
     Cada 6 horas el scheduler re-lee la BD y actualiza los jobs automáticamente
-    (no es necesario reiniciar si el usuario cambia su configuración o activa el mail).
+    (no es necesario reiniciar si el usuario cambia su configuración o activa el Scheduler).
 """
 
 import sys
@@ -48,6 +47,7 @@ if str(project_root) not in sys.path:
 from scenarios.BacktestWeb.Backtest import ejecutar_backtest
 from scenarios.BacktestWeb.configuracion import BACKTESTING_BASE_DIR
 from scenarios.BacktestWeb.database import Usuario, db
+from scenarios.BacktestWeb.scheduler_preferences import config_usuario, scheduler_activo
 from trading_engine.core.database_pg import DATABASE_URL
 
 # ---------------------------------------------------------------------------
@@ -249,23 +249,17 @@ def _ejecutar_para_usuario(username: str) -> None:
             logger.warning(f"[{username}] Usuario no encontrado en BD; saltando.")
             return
 
-        config = {}
-        if usuario.config_actual:
-            try:
-                config = json.loads(usuario.config_actual)
-            except Exception as exc:
-                logger.error(f"[{username}] Error parseando config_actual: {exc}")
-                return
-
-        enviar_mail     = config.get('enviar_mail', False)
-        destinatario    = config.get('destinatario_email', '')
-        intervalo       = config.get('intervalo', '1d')
-
-        if not (_es_verdadero(enviar_mail) and str(destinatario).strip()):
-            logger.info(f"[{username}] enviar_mail desactivado o sin destinatario; saltando.")
+        config = config_usuario(usuario.config_actual)
+        if not scheduler_activo(config):
+            logger.info(f"[{username}] Scheduler desactivado o configuración inválida; saltando.")
             return
 
-        logger.info(f"[{username}] Ejecutando backtest (intervalo={intervalo}) → {destinatario}")
+        destinatario = config.get('destinatario_email')
+        destinatario = destinatario.strip() if isinstance(destinatario, str) else ''
+        enviar_mail = _es_verdadero(config.get('enviar_mail', False)) and bool(destinatario)
+        intervalo = config.get('intervalo', '1d')
+
+        logger.info(f"[{username}] Ejecutando backtest (intervalo={intervalo}, correo={enviar_mail})")
         _set_run_status(
             username,
             status='running',
@@ -281,7 +275,7 @@ def _ejecutar_para_usuario(username: str) -> None:
         try:
             resultados_df, trades_df, _ = ejecutar_backtest({
                 'user_mode':         username,
-                'enviar_mail':       True,
+                'enviar_mail':       enviar_mail,
                 'destinatario_email': destinatario,
             })
             if resultados_df is None:
@@ -329,7 +323,7 @@ def _ejecutar_para_usuario(username: str) -> None:
 def registrar_jobs(scheduler: BlockingScheduler) -> None:
     """
     Lee todos los usuarios de la BD y crea (o actualiza) un job por cada uno
-    que tenga enviar_mail=True y destinatario_email definido.
+    que tenga scheduler_activo=True.
     Jobs de usuarios que ya no cumplen la condición son eliminados.
     """
     with app.app_context():
@@ -337,26 +331,15 @@ def registrar_jobs(scheduler: BlockingScheduler) -> None:
         usernames_activos = set()
 
         for usuario in usuarios:
-            config = {}
-            if usuario.config_actual:
-                try:
-                    config = json.loads(usuario.config_actual)
-                except Exception:
-                    continue
-
-            enviar_mail  = config.get('enviar_mail', False)
-            destinatario = config.get('destinatario_email', '')
-            intervalo    = config.get('intervalo', '1d')
+            config = config_usuario(usuario.config_actual)
+            intervalo = config.get('intervalo', '1d')
 
             job_id = f"backtest_{usuario.username}"
 
-            if not (_es_verdadero(enviar_mail) and str(destinatario).strip()):
-                # Si el job existía y ahora el usuario desactivó el mail, lo borramos
+            if not scheduler_activo(config):
                 if scheduler.get_job(job_id):
                     scheduler.remove_job(job_id)
-                    logger.info(f"[{usuario.username}] Job eliminado (mail desactivado).")
-                else:
-                    logger.info(f"[{usuario.username}] Sin mail activo; no se programa.")
+                    logger.info(f"[{usuario.username}] Job eliminado (Scheduler desactivado).")
                 continue
 
             trigger = _trigger_para_intervalo(intervalo)
@@ -419,7 +402,7 @@ def mostrar_estado_jobs() -> None:
     print(f"Jobs programados: {len(jobs)}")
 
     if not jobs:
-        print("No hay jobs activos (revisa enviar_mail y destinatario_email en cada usuario).")
+        print("No hay jobs activos (revisa scheduler_activo en cada usuario).")
         return
 
     for idx, job in enumerate(jobs, start=1):
@@ -485,15 +468,7 @@ def ejecutar_todos_ahora() -> None:
     with app.app_context():
         usuarios = Usuario.query.all()
         for usuario in usuarios:
-            config = {}
-            if usuario.config_actual:
-                try:
-                    config = json.loads(usuario.config_actual)
-                except Exception:
-                    continue
-            enviar_mail  = config.get('enviar_mail', False)
-            destinatario = config.get('destinatario_email', '')
-            if _es_verdadero(enviar_mail) and str(destinatario).strip():
+            if scheduler_activo(usuario.config_actual):
                 _ejecutar_para_usuario(usuario.username)
     logger.info("Ejecución inmediata completada.")
 

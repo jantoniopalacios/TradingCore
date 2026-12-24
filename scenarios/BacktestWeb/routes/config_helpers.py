@@ -3,6 +3,7 @@ from datetime import datetime
 
 from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validate_execution_model
 from ..execution_metadata import EXECUTION_STATE_KEY
+from ..scheduler_preferences import scheduler_activo_texto
 from trading_engine.core.history_metrics import HISTORY_METRICS_KEY
 from trading_engine.indicators.Filtro_Momentum import BUY_CONDITIONS, SELL_CONDITIONS, GLOBAL_CONDITIONS
 
@@ -63,6 +64,9 @@ def _build_config_params_from_form_data(form_data, boolean_fields, include_dates
     config_params['execution_model'] = validate_execution_model(
         form_data.get('execution_model', EXECUTION_MODEL_DEFAULT)
     )
+
+    # Preferencia operativa independiente del correo y de los parámetros del motor.
+    config_params['scheduler_activo'] = scheduler_activo_texto(form_data)
 
     # Preferencia operativa por usuario; nunca se interpreta como parámetro de estrategia.
     raw_limit = form_data.get('tandas_historial_max', 10)

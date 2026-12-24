@@ -79,6 +79,7 @@ from .graph_data import _load_graph_market_data, _run_graph_backtest, _graph_com
 
 from ..database import db, ResultadoBacktest, Trade, Usuario, Simbolo # Importa tus modelos
 from ..system_param_snapshot import extract_system_parameters
+from ..scheduler_preferences import config_usuario, scheduler_activo, scheduler_activo_texto
 from ..historial_retention import borrar_resultados_en_sesion
 from sqlalchemy import func, tuple_
 from sqlalchemy.orm import joinedload, defer
@@ -282,16 +283,8 @@ def _build_expected_scheduler_jobs_from_db() -> list:
     jobs = []
     usuarios = Usuario.query.all()
     for usuario in usuarios:
-        cfg = {}
-        if usuario.config_actual:
-            try:
-                cfg = json.loads(usuario.config_actual)
-            except Exception:
-                cfg = {}
-
-        enviar_mail = _is_enabled(cfg.get('enviar_mail', False))
-        destinatario = str(cfg.get('destinatario_email', '') or '').strip()
-        if not (enviar_mail and destinatario):
+        cfg = config_usuario(usuario.config_actual)
+        if not scheduler_activo(cfg):
             continue
 
         intervalo = str(cfg.get('intervalo', '1d') or '1d')
@@ -376,6 +369,9 @@ def index():
                 val = getattr(System, attr)
                 if not callable(val):
                     config_para_web[attr] = str(val)
+
+    # Nunca se toma la activación de los valores por defecto compartidos de System.
+    config_para_web['scheduler_activo'] = scheduler_activo_texto(u.config_actual if u else None)
 
     # Para usuarios nuevos, el formulario siempre empieza con EMA actual.
     if not u or not u.config_actual:
@@ -773,7 +769,7 @@ def launch_strategy():
 
         # 3. PROCESAR EL FORMULARIO
         for key, value in form_data.items():
-            if key in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY, 'execution_model_version', 'execution_model'):
+            if key in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY, 'execution_model_version', 'execution_model', 'scheduler_activo'):
                 continue
             if key in switches:
                 config_web[key] = True  # Si llegó en el POST, es que estaba ON
@@ -912,13 +908,13 @@ def scheduler_status():
             status_data['scheduler']['status'] = 'running'
             status_data['scheduler']['message'] = 'Proceso activo detectado'
 
-    # Siempre mostrar los jobs esperados (usuarios en BD con enviar_mail=true)
+    # Siempre mostrar los jobs esperados (usuarios en BD con scheduler_activo=true)
     # Si está running: mostrar con next_run_time real
     # Si está stopped: mostrar jobs que se crearían (sin next_run_time)
     try:
         expected_jobs = _build_expected_scheduler_jobs_from_db()
     except Exception:
-        expected_jobs = []
+        expected_jobs = None
 
     if is_running:
         runtime_by_id = {
@@ -928,7 +924,7 @@ def scheduler_status():
         }
 
         merged_jobs = []
-        for ej in expected_jobs:
+        for ej in expected_jobs or []:
             job_id = str(ej.get('id', ''))
             rj = runtime_by_id.get(job_id, {})
             merged_jobs.append({
@@ -938,7 +934,7 @@ def scheduler_status():
                 'next_run_time': rj.get('next_run_time'),
             })
 
-        status_data['jobs'] = merged_jobs if merged_jobs else runtime_jobs
+        status_data['jobs'] = runtime_jobs if expected_jobs is None else merged_jobs
     else:
         # Scheduler stopped: mostrar los jobs que se crearían (sin next_run_time)
         status_data['jobs'] = [
@@ -948,7 +944,7 @@ def scheduler_status():
                 'trigger': j.get('trigger'),
                 'next_run_time': None,
             }
-            for j in expected_jobs
+            for j in expected_jobs or []
         ]
 
     # Reconcile: if the process is dead but the JSON still says "running",
@@ -1651,6 +1647,7 @@ def save_config_file():
         # Un snapshot puede reutilizarse; no debe transportar autorizacion de borrado.
         snapshot_config = dict(config_params)
         snapshot_config.pop('historial_retencion_autorizada', None)
+        snapshot_config.pop('scheduler_activo', None)
         payload = {
             "usuario": user_mode,
             "fecha_guardado": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(),
@@ -1723,6 +1720,8 @@ def load_config_file():
             return jsonify({'status': 'error', 'message': 'Configuracion EMA historica: no se carga automaticamente. Crea una nueva configuracion EMA.'}), 400
         # Los ficheros no transfieren autorizaciones de borrado de historial.
         config_data.pop('historial_retencion_autorizada', None)
+        # Un fichero de estrategia no puede alterar la activación vigente del usuario.
+        config_data['scheduler_activo'] = scheduler_activo_texto(u.config_actual)
         config_data.pop(EXECUTION_STATE_KEY, None)
         config_data.pop(HISTORY_METRICS_KEY, None)
         config_data.pop('execution_model_version', None)

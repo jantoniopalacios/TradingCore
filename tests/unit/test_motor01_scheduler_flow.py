@@ -9,7 +9,8 @@ import pytest
 
 
 @pytest.mark.parametrize('model', ['close_open', 'close_close'])
-def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, model):
+@pytest.mark.parametrize('mail_enabled', [True, False])
+def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, model, mail_enabled):
     scheduler = importlib.import_module('scripts.scheduler.backtest_scheduler')
     web = importlib.import_module('scenarios.BacktestWeb.Backtest')
     config = importlib.import_module('scenarios.BacktestWeb.configuracion')
@@ -18,7 +19,7 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     class IsolatedSystem(web.System):
         pass
 
-    settings = dict(execution_model=model, enviar_mail=True,
+    settings = dict(execution_model=model, scheduler_activo=True, enviar_mail=mail_enabled,
                     destinatario_email='test@example.invalid', intervalo='1d',
                     start_date='2026-01-01', end_date='2026-03-01',
                     cash=10000, commission=.002, stoploss_percentage_below_close=.05,
@@ -64,6 +65,9 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     position, = state['open_positions']
     assert position['stop'] == 95
     assert entry['trades_df']['Tipo'].tolist() == ['COMPRA']
+    if not mail_enabled:
+        assert mails == []
+        return
     subject, body, recipient = mails[0]
     assert len(mails) == 1 and recipient == settings['destinatario_email']
     assert 'simulada' in subject and model in body

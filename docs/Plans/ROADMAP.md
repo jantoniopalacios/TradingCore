@@ -7,7 +7,11 @@ Especificación funcional acordada: [ESPECIFICACION_FUNCIONAL_SCHED_01.md](../ES
 | Incremento | Alcance | Estado |
 |---|---|---|
 | SCHED-01.1 | Diagnóstico y línea base | Completado |
-| SCHED-02.A | Activación y ejecución controlada | Iniciado |
+| SCHED-02.A | Activación y ejecución controlada | En desarrollo |
+| SCHED-02.A.1 | Activación independiente por usuario | Validado en ENVY; pendiente de consolidación |
+| SCHED-02.A.2 | Origen de tandas y persistencia de estados | Siguiente incremento |
+| SCHED-02.A.3 | Prevención de duplicidades y concurrencia | Pendiente |
+| SCHED-02.A.4 | Retención independiente | Pendiente |
 | SCHED-02.B | Datos cerrados y backtest automático | Pendiente |
 | SCHED-02.C | Detección de novedades y recuperación | Pendiente |
 | SCHED-03.A | Informe diario y transporte de correo | Pendiente |
@@ -29,7 +33,7 @@ Esta planificación prevalece sobre los órdenes y próximos pasos históricos. 
 
 MANT y RET permanecen como líneas transversales. Las prioridades son estratégicas, no fases secuenciales obligatorias: se permiten incrementos parciales e intercalados según utilidad, dependencias y riesgos. Adelantar seguridad, recuperación SQL, concurrencia, calidad de datos o causalidad cuando el incremento lo requiera. Revisar prioridades tras cada entrega importante.
 
-**Siguiente incremento: SCHED-01 — Puesta en funcionamiento del Scheduler básico.** Revisar primero código, configuración, tareas Windows, estados, permisos, correo y mecanismos existentes; reutilizar lo validado. Coordinar SCHED-02/03 para ejecución fiable y notificaciones sin duplicados. Concretar requisitos antes de editar; distinguir señales simuladas de operaciones reales. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
+**Siguiente incremento: SCHED-02.A.2 — Origen de tandas y persistencia de estados**, tras consolidar SCHED-02.A.1. Mantener el orden aprobado y reutilizar lo validado en SCHED-01.1. Coordinar SCHED-02/03 para ejecución fiable y notificaciones sin duplicados. Distinguir señales simuladas de operaciones reales. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
 
 
 ## Planificación vigente acordada (14/12/2026; estado actualizado 22/12/2026)
