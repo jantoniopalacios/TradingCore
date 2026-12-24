@@ -2,7 +2,7 @@
 
 ## SCHED-02.A.1 - Activación independiente por usuario validada en ENVY (24/12/2026)
 
-- Rama de desarrollo `feature/sched-02-a`, punto de partida `600f508`, árbol limpio antes de aplicar el parche. Cambios funcionales todavía sin commit ni push.
+- Rama de desarrollo `feature/sched-02-a`, punto de partida `600f508`, árbol limpio antes de aplicar el parche. Cambios funcionales consolidados en `57fa857`, sin push ni despliegue.
 - Incorporado `scheduler_activo` en `usuarios.config_actual` (JSON existente), desactivado si falta o tiene un valor inválido. Activación explícita independiente de `enviar_mail`; sin migración SQL.
 - Criterio común en `scheduler_preferences.py`: APScheduler, registro/refresco de jobs, modo `--ahora`, comprobación antes de cada ejecución y jobs previstos en BacktestWeb. Correo programado según preferencia y destinatario no vacío; comportamiento de correo manual no modificado.
 - Interruptor en Global; los snapshots no exportan la activación, la carga de ficheros y presets preserva la preferencia del usuario, y la carga desde el historial no modifica el interruptor. No se incorpora como parámetro del motor.
@@ -11,7 +11,7 @@
 - Validación funcional en ENVY (BacktestWeb, puerto 5001): usuario pedro, Scheduler inicialmente desactivado con correo activado y destinatario presente; activación temporal autorizada, persistencia al guardar/recargar y conservación al cargar `PRUEBA_SCHED_02_A_1.json`. Después restaurada y comprobada la preferencia inicial (Scheduler desactivado, correo activado, destinatario sin cambios). Fichero local de prueba generado; no versionar ni borrar sin autorización. No se comparó íntegramente el JSON antes y después.
 - Monitorización admin: proceso mostrado como detenido, cero jobs previstos/activos y ejecuciones históricas conservadas. Estado `crashed` y última actualización del 16/11/2026 compatibles con el JSON heredado de SCHED-01.1. Bajo contraste del texto «Sin jobs activos», pendiente de SCHED-03.B.
 - No se ejecutó el Scheduler real, ni se enviaron correos reales, ni se intervino en TradingCorePro. Las combinaciones y el aislamiento multiusuario se verificaron con pruebas simuladas. El correo manual real, la ejecución automática real y la validación operativa se mantienen pendientes de autorización.
-- Siguiente paso: verificar documentación y diff completo, solicitar autorización de commit de SCHED-02.A.1 y, una vez consolidado, iniciar SCHED-02.A.2 (origen de tandas y persistencia de estados). SCHED-02.A.3 (concurrencia y duplicidades) y SCHED-02.A.4 (retención independiente) pendientes; no activar tareas ni desplegar.
+- SCHED-02.A.1 consolidado. Siguiente paso: iniciar SCHED-02.A.2 (origen de tandas y persistencia de estados). SCHED-02.A.3 (concurrencia y duplicidades) y SCHED-02.A.4 (retención independiente) pendientes; no activar tareas ni desplegar.
 
 
 ## SCHED-02.A - Inicio del desarrollo (24/12/2026)
