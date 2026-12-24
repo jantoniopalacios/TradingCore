@@ -1,24 +1,23 @@
 # Hoja de ruta de TradingCore
 
-## SCHED - Orden de implementación aprobado (24/12/2026)
+## SCHED - Alcance simplificado acordado (24/12/2026)
 
-Especificación funcional acordada: [ESPECIFICACION_FUNCIONAL_SCHED_01.md](../ESPECIFICACION_FUNCIONAL_SCHED_01.md).
+Especificación vigente: [ESPECIFICACION_FUNCIONAL_SCHED_01.md](../ESPECIFICACION_FUNCIONAL_SCHED_01.md). Prioridad: poner en funcionamiento el Scheduler existente con garantías mínimas y mejorar según uso real.
 
-| Incremento | Alcance | Estado |
+| Incremento | Alcance revisado | Estado |
 |---|---|---|
 | SCHED-01.1 | Diagnóstico y línea base | Completado |
-| SCHED-02.A | Activación y ejecución controlada | En desarrollo |
 | SCHED-02.A.1 | Activación independiente por usuario | Completado en ENVY (57fa857) |
-| SCHED-02.A.2 | Origen de tandas y persistencia de estados | Siguiente incremento |
-| SCHED-02.A.3 | Prevención de duplicidades y concurrencia | Pendiente |
-| SCHED-02.A.4 | Retención independiente | Pendiente |
-| SCHED-02.B | Datos cerrados y backtest automático | Pendiente |
-| SCHED-02.C | Detección de novedades y recuperación | Pendiente |
-| SCHED-03.A | Informe diario y transporte de correo | Pendiente |
-| SCHED-03.B | Programación y monitorización | Pendiente |
-| SCHED-03.C | Validación operativa y despliegue | Pendiente |
+| SCHED-02.A.2 | Origen de tandas y persistencia de estados SQL | Retirado del alcance; historial común y estado JSON existente |
+| SCHED-02.A.3 | Exclusión mínima de procesos y resultado fiable | Siguiente incremento junto con SCHED-02.B |
+| SCHED-02.A.4 | Retención independiente | Retirado del alcance; retención común autorizada |
+| SCHED-02.B | Fin automático, velas cerradas y frescura 1d | Prioritario antes del piloto |
+| SCHED-02.C | Comparación de novedades y recuperación avanzada | Aplazado |
+| SCHED-03.A | SMTP y resultado real del transporte | Solo imprescindible antes de habilitar correo; informe existente |
+| SCHED-03.B | Ajustar horarios/etiquetas y protecciones de arranque | Mínimo junto con SCHED-02.A.3/B; resto aplazado |
+| SCHED-03.C | Piloto ENVY, despliegue y piloto TradingCorePro | Tras protecciones y pruebas; autorizaciones separadas |
 
-Se conservan los identificadores y alcances generales del ROADMAP. Prioridad inmediata: ejecución diaria fiable. Fundamentales no prioritarios; actualización independiente aplazada hasta FUND-07. No activar tareas ni enviar correos reales sin autorización expresa.
+SCHED-02.A sigue en desarrollo con alcance reducido. No se diferencia origen de tandas manuales y automáticas, comparten numeración, historial y política de conservación con consentimiento existente. Sin nuevas tablas/columnas por este motivo. La primera ejecución real se limita a 1d, un usuario, sin correo ni retención y sin backtests manuales simultáneos. Antes de ella: fecha final y vela cerrada, caché, exclusión de instancias, estado fiable y pruebas. Correo HTML, reintentos/recuperación avanzados y ampliaciones de monitorización no bloquean la primera puesta en marcha. Mantener los identificadores históricos y el resto de líneas de desarrollo; fundamentales independientes aplazados hasta FUND-07. No activar ni desplegar ni enviar correo real sin autorización expresa.
 
 
 ## Prioridades estratégicas acordadas (23/12/2026)
@@ -33,7 +32,7 @@ Esta planificación prevalece sobre los órdenes y próximos pasos históricos. 
 
 MANT y RET permanecen como líneas transversales. Las prioridades son estratégicas, no fases secuenciales obligatorias: se permiten incrementos parciales e intercalados según utilidad, dependencias y riesgos. Adelantar seguridad, recuperación SQL, concurrencia, calidad de datos o causalidad cuando el incremento lo requiera. Revisar prioridades tras cada entrega importante.
 
-**Siguiente incremento: SCHED-02.A.2 — Origen de tandas y persistencia de estados**, tras completar SCHED-02.A.1. Mantener el orden aprobado y reutilizar lo validado en SCHED-01.1. Coordinar SCHED-02/03 para ejecución fiable y notificaciones sin duplicados. Distinguir señales simuladas de operaciones reales. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
+**Siguiente incremento: SCHED-02.A.3/B (revisión operativa mínima)**, junto con el ajuste imprescindible de horarios de SCHED-03.B. Comenzar por fin automático y cierre/frescura de datos diarios; proteger instancias simultáneas y estados vacíos. Reutilizar la persistencia SQL y el informe actuales. Tras validación, solicitar autorización para un piloto acotado en ENVY sin correo. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
 
 
 ## Planificación vigente acordada (14/12/2026; estado actualizado 22/12/2026)

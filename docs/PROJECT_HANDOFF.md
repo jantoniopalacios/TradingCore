@@ -1,5 +1,17 @@
 # TradingCore - Handoff de continuidad
 
+## SCHED - Simplificación del alcance y revisión de código (24/12/2026)
+
+- El responsable acuerda historial, numeración y retención comunes para backtests manuales y automáticos; reconoce que ambos cuentan para el límite común cuando exista consentimiento. No se requiere origen de tanda, retención separada ni nuevos estados SQL. Se retiran SCHED-02.A.2/A.4 del alcance inicial; se mantienen sus identificadores históricos. La decisión sustituye el orden anterior.
+- ZIP actualizado contrastado: comentario de git archive `7c32b65932bcd87bfea3a0a41a5c09fa791c7a6f`; SCHED-02.A.1 consolidado en `57fa857`, cierre documental `7c32b65`, rama feature/sched-02-a. Línea base 700 passed, 20 warnings. Análisis de solo lectura; no hay nuevas pruebas ni cambios de código.
+- Reutilizar DBStore.save_backtest_batch (transacción, rollback, bloqueo de numeración por usuario), historial_retention (consentimiento y límite común), APScheduler secuencial y estado/log JSON. Sin migración SQL.
+- Imprescindible: modificar el fin de ejecución automática (hoy si la vela relevante está cerrada, no ayer por defecto ni fin histórico), ajustar horario diario a 23:00 y etiqueta web, revisar caché fresca por mtime que puede conservar una vela parcial/antigua, actualizar y acreditar última vela cerrada disponible sin degradar histórico. Primera prueba 1d y mercados acotados. Semanal/mensual antes de habilitarlas; intradía aplazada.
+- Imprescindible: exclusión común de instancias continuo/--ahora (PID actual informativo, ruta admin puede solapar; aprovechar protecciones de tarea/lanzador), tratar DataFrame vacío como no guardado y registrar incidencias en estado/log presentes. Durante piloto no ejecutar backtests manuales u otras escrituras de caché simultáneas. No implementar deduplicación temporal durable ni recuperación avanzada inicialmente.
+- Correo: reutilizar informe de texto existente, sin afirmar detección comparativa de novedades. Antes de correo real, corregir utils_mail (falta de credenciales/fallo SMTP no propagado) y falso éxito en Backtest.py; espera acotada, pruebas simuladas, SMTP producción y destinatario autorizado. HTML y recuperación/reintentos avanzados aplazados.
+- Siguiente paso: SCHED-02.A.3/B y mínimo SCHED-03.B, R1/R2 de la especificación revisada; cambios pequeños y pruebas pertinentes. Después solicitar permiso para piloto ENVY con un usuario, 1d, sin correo ni retención. SCHED-03.C despliegue/piloto de TradingCorePro por separado y solo con autorización.
+- Documentación actualizada en especificación y roadmap. No activar Scheduler, correo ni producción; stashes y datos conservados según último estado conocido. Las notas históricas siguientes conservan decisiones anteriores a esta revisión.
+
+
 ## SCHED-02.A.1 - Activación independiente por usuario validada en ENVY (24/12/2026)
 
 - Rama de desarrollo `feature/sched-02-a`, punto de partida `600f508`, árbol limpio antes de aplicar el parche. Cambios funcionales consolidados en `57fa857`, sin push ni despliegue.
