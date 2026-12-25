@@ -11,8 +11,8 @@ import pytest
 
 
 @pytest.mark.parametrize('model', ['close_open', 'close_close'])
-@pytest.mark.parametrize('mail_enabled', [True, False])
-def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, model, mail_enabled):
+@pytest.mark.parametrize('mail_enabled, mail_result', [(True, True), (False, False), (True, False)])
+def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, model, mail_enabled, mail_result):
     scheduler = importlib.import_module('scripts.scheduler.backtest_scheduler')
     web = importlib.import_module('scenarios.BacktestWeb.Backtest')
     config = importlib.import_module('scenarios.BacktestWeb.configuracion')
@@ -61,10 +61,18 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     monkeypatch.setattr(web, 'descargar_datos_YF', synthetic_download)
     saved, mails, statuses = [], [], []
     monkeypatch.setattr(web, 'save_backtest_batch', lambda entries, **kw: saved.extend(entries) or [1])
-    monkeypatch.setattr(web, 'send_email', lambda subject, body, recipient, **kw: mails.append((subject, body, recipient)))
+    def simulated_send(subject, body, recipient, **kwargs):
+        mails.append((subject, body, recipient))
+        return mail_result
+    monkeypatch.setattr(web, 'send_email', simulated_send)
     monkeypatch.setattr(scheduler, '_set_run_status', lambda username, **kw: statuses.append(kw))
     scheduler._ejecutar_para_usuario('test-user')
-    assert statuses[-1]['status'] == 'ok', statuses
+    expected_mail = ('sent' if mail_result else 'error') if mail_enabled else 'not_requested'
+    assert statuses[-1]['mail_status'] == expected_mail
+    assert statuses[-1]['status'] == ('partial' if expected_mail == 'error' else 'ok'), statuses
+    assert statuses[-1]['last_result_count'] == 1
+    if expected_mail == 'error':
+        assert 'Correo no confirmado' in statuses[-1]['last_error']
     entry, = saved
     assert entry['config_dict']['end_date'] == '2026-02-27'
     assert entry['config_dict']['END_DATE'] == '2026-02-27'

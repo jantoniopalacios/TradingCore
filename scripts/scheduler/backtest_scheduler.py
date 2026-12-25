@@ -262,7 +262,8 @@ def _ejecutar_para_usuario(username: str) -> None:
 
         destinatario = config.get('destinatario_email')
         destinatario = destinatario.strip() if isinstance(destinatario, str) else ''
-        enviar_mail = _es_verdadero(config.get('enviar_mail', False)) and bool(destinatario)
+        mail_requested = _es_verdadero(config.get('enviar_mail', False))
+        enviar_mail = mail_requested and bool(destinatario)
         intervalo = config.get('intervalo', '1d')
 
         logger.info(f"[{username}] Ejecutando backtest (intervalo={intervalo}, correo={enviar_mail})")
@@ -277,6 +278,7 @@ def _ejecutar_para_usuario(username: str) -> None:
             last_result_count=None,
             last_trade_count=None,
             last_error=None,
+            mail_status='pending' if enviar_mail else ('error' if mail_requested else 'not_requested'),
         )
         try:
             opciones = {}
@@ -299,21 +301,33 @@ def _ejecutar_para_usuario(username: str) -> None:
                     last_result_count=None,
                     last_trade_count=None,
                     last_error='Sin resultados',
+                    mail_status='not_sent' if mail_requested else 'not_requested',
                 )
             else:
                 omitidos = resultados_df.attrs.get('skipped_symbols_count', 0)
+                mail_status = 'not_requested'
+                if mail_requested:
+                    mail_status = 'sent' if enviar_mail and resultados_df.attrs.get('mail_status') == 'sent' else 'error'
+                incidencias = []
+                if omitidos:
+                    incidencias.append(f'{omitidos} activos omitidos')
+                if mail_status == 'error':
+                    incidencias.append('Correo no confirmado')
                 logger.info(
                     f"[{username}] Backtest {'parcial' if omitidos else 'completado'} "
-                    f"(resultados={len(resultados_df)}, trades={0 if trades_df is None else len(trades_df)})."
+                    f"(resultados={len(resultados_df)}, trades={0 if trades_df is None else len(trades_df)}, correo={mail_status})."
                 )
+                if mail_status == 'error':
+                    logger.warning("[%s] Correo no confirmado; resultados del backtest conservados", username)
                 _set_run_status(
                     username,
-                    status='partial' if omitidos else 'ok',
+                    status='partial' if incidencias else 'ok',
                     finished_at=_utc_now_iso(),
-                    message='Backtest parcial' if omitidos else 'Backtest completado correctamente',
+                    message='Ciclo parcial' if incidencias else 'Backtest completado correctamente',
                     last_result_count=len(resultados_df),
                     last_trade_count=0 if trades_df is None else len(trades_df),
-                    last_error=f'{omitidos} activos omitidos; revisar log' if omitidos else None,
+                    last_error='; '.join(incidencias) + '; revisar log' if incidencias else None,
+                    mail_status=mail_status,
                 )
         except Exception as exc:
             logger.exception(f"[{username}] Error ejecutando backtest: {exc}")
@@ -325,6 +339,7 @@ def _ejecutar_para_usuario(username: str) -> None:
                 last_result_count=None,
                 last_trade_count=None,
                 last_error=str(exc),
+                mail_status='not_sent' if mail_requested else 'not_requested',
             )
 
 

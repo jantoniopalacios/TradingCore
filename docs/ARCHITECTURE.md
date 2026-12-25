@@ -1,6 +1,14 @@
 # Arquitectura de TradingCore
 
 
+## SCHED-03.A - Resultado del transporte SMTP
+
+- `trading_engine/utils/utils_mail.py`: transporte Gmail SMTP STARTTLS con verificación de certificado; timeout 20 s por operación. Retorna True exclusivamente ante aceptación SMTP de todos los destinatarios. Falta de credenciales/destinatario, rechazo parcial o completo y errores devuelven False; un fallo de QUIT posterior no invalida la aceptación. No confirma entrega en buzón y no reintenta automáticamente.
+- `Backtest.py`: tras la persistencia SQL de la tanda, conserva el informe de texto y solo registra éxito si send_email devuelve True. Expone mail_status en attrs del resultado; errores de correo no invalidan la tanda. No registra credenciales ni texto de errores SMTP.
+- `backtest_scheduler.py`: mail_status separado en estado JSON (not_requested, pending, sent, error, not_sent). Un ciclo con resultados guardados pero correo solicitado no confirmado se registra partial junto con las incidencias de activos, sin repetir el backtest ni correo automáticamente; sin resultados permanece error. No cambia esquema SQL ni consentimientos.
+- Validación ENVY: 740 passed, 22 warnings; transporte e integración simulados. SMTP real y recepción en TradingCorePro pendientes de configuración y autorización. Ver handoff.
+
+
 ## SCHED - Conservación de configuración EMA en la ejecución automática
 
 - La configuración EMA v2/v3 se recibe como campos escalares, pero `configurar_clase_estrategia` agrupa condiciones de compra/venta en diccionarios de System. `extract_system_parameters` excluye deliberadamente objetos y diccionarios del motor; la segunda asignación del backtest perdía esas condiciones al trabajar sobre los parámetros devueltos.

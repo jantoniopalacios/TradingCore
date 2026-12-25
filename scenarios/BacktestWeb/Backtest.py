@@ -499,7 +499,10 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None, *, daily_close_
         logger.info(f"✨ Ciclo completado exitosamente en {elapsed:.2f}s")
 
         # --- ENVÍO DE MAIL DE ESTADO SI ESTÁ ACTIVADO ---
-        enviar_mail = config_final.get('enviar_mail', False)
+        enviar_mail = str(config_final.get('enviar_mail', False)).strip().lower() in {
+            'true', '1', 'yes', 'on'
+        }
+        mail_status = 'error' if enviar_mail else 'not_requested'
         destinatario_email = config_final.get('destinatario_email', None)
         usuario_nombre = user_mode
         if enviar_mail and destinatario_email:
@@ -594,13 +597,20 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None, *, daily_close_
 
                 body = header + '\n' + table + diagnostics_block + cache_block
                 mail_config_path = str(project_root / "trading_engine" / "utils" / "Config" / "setup_mail.env")
-                send_email(subject, body, destinatario_email, config_path=mail_config_path)
-                logger.info(f"✉️  Mail de estado enviado a {destinatario_email}")
+                if send_email(subject, body, destinatario_email, config_path=mail_config_path) is True:
+                    mail_status = 'sent'
+                    logger.info("Mail de estado aceptado por SMTP")
+                else:
+                    logger.warning("Mail de estado no confirmado; resultados SQL conservados")
             except Exception as e:
-                logger.error(f"❌ Error enviando mail de estado: {e}")
+                logger.error("Error preparando o enviando mail de estado (%s)", type(e).__name__)
+        elif enviar_mail:
+            logger.warning("Correo solicitado sin destinatario; resultados SQL conservados")
+            _progress(11, 11, 'Notificacion', 'Correo sin destinatario')
         else:
             _progress(11, 11, 'Notificacion', 'Envio de email desactivado')
 
+        resultados_df.attrs['mail_status'] = mail_status
         resultados_df.attrs['symbol_diagnostics'] = symbol_diagnostics
         resultados_df.attrs['processed_symbols_count'] = diagnostics_summary['processed_count']
         resultados_df.attrs['skipped_symbols_count'] = diagnostics_summary['skipped_count']
