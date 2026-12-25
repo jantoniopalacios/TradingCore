@@ -27,6 +27,8 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
                     cash=10000, commission=.002, stoploss_percentage_below_close=.05,
                     posicion_inicial_diagnostico=True, ema_config_version=3,
                     ema_fast_period=5, ema_slow_period=10,
+                    ema_v3_buy_cross_up=True, ema_v3_buy_cross_up_role='signal',
+                    ema_v3_sell_cross_down=True, ema_v3_sell_cross_down_role='signal',
                     filtro_fundamental=False, historial_retencion_autorizada=False)
     user = SimpleNamespace(id=1, config_actual=json.dumps(settings))
     users = SimpleNamespace(query=SimpleNamespace(filter_by=lambda **kw:
@@ -66,6 +68,11 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     entry, = saved
     assert entry['config_dict']['end_date'] == '2026-02-27'
     assert entry['config_dict']['END_DATE'] == '2026-02-27'
+    assert IsolatedSystem.ema_buy['cross_up'] is True
+    assert IsolatedSystem.ema_sell['cross_down'] is True
+    for key in ('ema_v3_buy_cross_up', 'ema_v3_buy_cross_up_role',
+                'ema_v3_sell_cross_down', 'ema_v3_sell_cross_down_role'):
+        assert entry['config_dict'][key] == settings[key]
     assert json.loads(user.config_actual)['end_date'] == '2026-03-01'
     assert not entry.get("grafico_html")
     assert not entry.get("graph_snapshot_payload")
@@ -86,3 +93,47 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     assert 'simulada' in subject and model in body
     assert 'Dentro | Stop vigente: 95' in body
     assert 'Confirmar las operaciones y stops reales' in body
+
+
+@pytest.mark.parametrize('version', [2, 3])
+def test_config_roundtrip_preserves_structured_ema(monkeypatch, tmp_path, version):
+    config = importlib.import_module('scenarios.BacktestWeb.configuracion')
+
+    class IsolatedSystem:
+        pass
+
+    monkeypatch.setattr(config, 'System', IsolatedSystem)
+    monkeypatch.setattr(config, 'DATA_FILES_BASE_PATH', tmp_path / 'data')
+    monkeypatch.setattr(config, 'BACKTESTING_BASE_DIR', tmp_path)
+    prefix = f'ema_v{version}_'
+    settings = {
+        'ema_config_version': str(version),
+        'ema_fast_period': '5',
+        'ema_slow_period': '30',
+        prefix + 'buy_cross_up': 'True',
+        prefix + 'sell_cross_down': True,
+        prefix + 'buy_spread_signed_min': True,
+        prefix + 'buy_spread_signed_min_value': '0.5',
+        prefix + 'buy_lookback': '3',
+        prefix + 'buy_confirmation_bars': '2',
+        prefix + 'sell_minimum_change_pp': '0.25',
+        prefix + 'sell_change_mode': 'per_bar',
+        prefix + 'sell_fast_ascending': False,
+    }
+    if version == 3:
+        settings[prefix + 'buy_spread_signed_min_role'] = 'filter'
+        settings[prefix + 'sell_fast_ascending_role'] = 'filter'
+
+    base = config.asignar_parametros_a_system(
+        settings, {'graph_dir': tmp_path / 'graphs'}
+    )
+    before_buy = IsolatedSystem.ema_buy
+    before_sell = IsolatedSystem.ema_sell
+
+    config.asignar_parametros_a_system(base, base)
+
+    assert IsolatedSystem.ema_buy == before_buy
+    assert IsolatedSystem.ema_sell == before_sell
+    for key, value in settings.items():
+        if key.startswith(prefix):
+            assert base[key] == value

@@ -349,6 +349,17 @@ def asignar_parametros_a_system(config_data: dict, rutas: dict):
     logger.info(f"✅ Configuración cargada y TIPADA para usuario: {user_mode}")
 
     all_params = extract_system_parameters(System)
+    # EMA v2/v3 agrupa sus condiciones en diccionarios de System. La
+    # extraccion escalar no los copia; conservar los campos originales de
+    # la version efectiva para la segunda asignacion y el historial SQL.
+    version = all_params.get('ema_config_version')
+    if version in (2, 3):
+        prefix = f'ema_v{version}_'
+        all_params.update({
+            key: value for key, value in config_data.items()
+            if isinstance(key, str) and key.startswith(prefix)
+            and isinstance(value, (str, bool, int, float))
+        })
     resultado = {**all_params, **rutas}
     # El scheduler utiliza esta configuracion tipada igual que la ejecucion web.
     resultado['execution_model'] = validate_execution_model(

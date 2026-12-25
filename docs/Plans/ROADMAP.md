@@ -9,15 +9,15 @@ Especificación vigente: [ESPECIFICACION_FUNCIONAL_SCHED_01.md](../ESPECIFICACIO
 | SCHED-01.1 | Diagnóstico y línea base | Completado |
 | SCHED-02.A.1 | Activación independiente por usuario | Completado en ENVY (57fa857) |
 | SCHED-02.A.2 | Origen de tandas y persistencia de estados SQL | Retirado del alcance; historial común y estado JSON existente |
-| SCHED-02.A.3 | Exclusión mínima de procesos y resultado fiable | Validado en ENVY con pruebas; pendiente piloto |
+| SCHED-02.A.3 | Exclusión mínima de procesos y resultado fiable | Pruebas y estado del piloto puntual validados en ENVY |
 | SCHED-02.A.4 | Retención independiente | Retirado del alcance; retención común autorizada |
-| SCHED-02.B | Fin automático, corte diario y frescura 1d | Validado con datos simulados; pendiente piloto real |
+| SCHED-02.B | Fin automático, corte diario y frescura 1d | Validado con datos reales en piloto puntual ENVY |
 | SCHED-02.C | Comparación de novedades y recuperación avanzada | Aplazado |
 | SCHED-03.A | SMTP y resultado real del transporte | Solo imprescindible antes de habilitar correo; informe existente |
-| SCHED-03.B | Ajustar horarios/etiquetas y protecciones de arranque | Mínimo diario validado en pruebas; semanal/mensual y resto pendientes |
-| SCHED-03.C | Piloto ENVY, despliegue y piloto TradingCorePro | Siguiente: piloto ENVY tras consolidación y autorización |
+| SCHED-03.B | Ajustar horarios/etiquetas y protecciones de arranque | Programación diaria verificada; disparo continuo y otros intervalos pendientes |
+| SCHED-03.C | Piloto ENVY, despliegue y piloto TradingCorePro | Piloto puntual 1d validado; siguiente disparo horario ENVY con autorización |
 
-SCHED-02.A sigue en desarrollo con alcance reducido. No se diferencia origen de tandas manuales y automáticas, comparten numeración, historial y política de conservación con consentimiento existente. Sin nuevas tablas/columnas por este motivo. La primera ejecución real se limita a 1d, un usuario, sin correo ni retención y sin backtests manuales simultáneos. Antes de ella: fecha final y vela cerrada, caché, exclusión de instancias, estado fiable y pruebas. Correo HTML, reintentos/recuperación avanzados y ampliaciones de monitorización no bloquean la primera puesta en marcha. Mantener los identificadores históricos y el resto de líneas de desarrollo; fundamentales independientes aplazados hasta FUND-07. No activar ni desplegar ni enviar correo real sin autorización expresa.
+SCHED-02.A sigue en desarrollo con alcance reducido. No se diferencia origen de tandas manuales y automáticas, comparten numeración, historial y política de conservación con consentimiento existente. Sin nuevas tablas/columnas por este motivo. El piloto puntual 1d de ENVY se ha validado con un usuario, sin correo ni retención y sin backtests manuales simultáneos: corte y caché, ejecución, persistencia SQL y estado. Se corrigió además la pérdida de condiciones EMA v2/v3 en la carga automática. Correo HTML, reintentos/recuperación avanzados y ampliaciones de monitorización no bloquean la primera puesta en marcha. Mantener los identificadores históricos y el resto de líneas de desarrollo; fundamentales independientes aplazados hasta FUND-07. No activar ni desplegar ni enviar correo real sin autorización expresa.
 
 
 ## Prioridades estratégicas acordadas (23/12/2026)
@@ -32,7 +32,7 @@ Esta planificación prevalece sobre los órdenes y próximos pasos históricos. 
 
 MANT y RET permanecen como líneas transversales. Las prioridades son estratégicas, no fases secuenciales obligatorias: se permiten incrementos parciales e intercalados según utilidad, dependencias y riesgos. Adelantar seguridad, recuperación SQL, concurrencia, calidad de datos o causalidad cuando el incremento lo requiera. Revisar prioridades tras cada entrega importante.
 
-**Siguiente incremento: SCHED-03.C (piloto ENVY)**. Los ajustes mínimos SCHED-02.A.3/B y SCHED-03.B están validados con pruebas (727 passed, 20 warnings). Tras consolidarlos, solicitar autorización para una ejecución real acotada 1d, con un usuario, sin correo ni retención; comprobar los datos y la persistencia existentes. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
+**Siguiente incremento: SCHED-03.C (disparo horario ENVY)**. Piloto diario puntual validado y corrección EMA superada (729 passed, 20 warnings). Consolidar corrección y documentación; solicitar autorización para validar el disparo real en modo continuo, en sesión bursátil válida, con un usuario, sin correo ni retención. Después restaurar configuración temporal. Despliegue y piloto TradingCorePro por separado. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
 
 
 ## Planificación vigente acordada (14/12/2026; estado actualizado 22/12/2026)

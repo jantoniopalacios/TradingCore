@@ -1,5 +1,12 @@
 # Arquitectura de TradingCore
 
+
+## SCHED - Conservación de configuración EMA en la ejecución automática
+
+- La configuración EMA v2/v3 se recibe como campos escalares, pero `configurar_clase_estrategia` agrupa condiciones de compra/venta en diccionarios de System. `extract_system_parameters` excluye deliberadamente objetos y diccionarios del motor; la segunda asignación del backtest perdía esas condiciones al trabajar sobre los parámetros devueltos.
+- `asignar_parametros_a_system` conserva los campos escalares ema_v2_/ema_v3_ de la versión efectiva desde la configuración de entrada. Así se preservan condiciones, roles, valores y controles temporales en la segunda asignación y el snapshot SQL. Se mantiene la exclusión de objetos internos, los parámetros legados y las prioridades de configuración web. Sin cambio de estrategia ni de esquema SQL.
+- Verificación ENVY: pruebas específicas y 729 passed, 20 warnings. Piloto real 1d en modo puntual validado el 25/12/2026 con tres activos y corte 24/12/2026; ver PROJECT_HANDOFF.md. El disparo por horario continuo y los intervalos no diarios quedan pendientes.
+
 ## SCHED — Contrato operativo mínimo diario (ENVY, pruebas automatizadas)
 
 - `scheduler_preferences.py`: corte 1d L-V 23:00 Europe/Madrid compartido con trigger de APScheduler y etiqueta web. Modo inmediato antes de corte y fin de semana usa último corte L-V; festivos y disponibilidad se resuelven conservadoramente por ausencia de la vela esperada, no por calendario universal.
