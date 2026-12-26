@@ -1,6 +1,7 @@
 """Proyeccion de solo lectura para el resumen compacto de HIST-01."""
 import math
 from trading_engine.core.history_metrics import stored_history_metrics
+from trading_engine.core.history_indicators import stored_history_indicators, PERIOD_KEYS
 
 
 def number(value):
@@ -34,6 +35,12 @@ def asset_summary(result, params, execution_state):
     values['difference_pp'] = r - bh if r is not None and bh is not None else None
     values.update(accredited=snapshot is not None, closed=closed,
                   open_positions=len(execution_state['open_positions']) if execution_state is not None else None)
+    indicators = stored_history_indicators(params)
+    if (indicators is not None and
+            (execution_state is None or indicators['as_of'] != execution_state.get('as_of')
+             or any(indicators[key] != params.get(key) for key in PERIOD_KEYS))):
+        indicators = None
+    values['history_indicators'] = indicators
     return values
 
 

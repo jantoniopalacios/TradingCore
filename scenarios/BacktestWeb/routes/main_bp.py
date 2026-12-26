@@ -28,6 +28,7 @@ from ..configuracion import (
 from trading_engine.core.constants import VARIABLE_COMMENTS
 from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validate_execution_model
 from trading_engine.core.history_metrics import HISTORY_METRICS_KEY
+from trading_engine.core.history_indicators import HISTORY_INDICATORS_KEY
 from ..history_summary import asset_summary, batch_summary
 from ..history_detail import (configuration_values, detail_summary, event_detail,
                               final_positions, operation_groups)
@@ -769,7 +770,7 @@ def launch_strategy():
 
         # 3. PROCESAR EL FORMULARIO
         for key, value in form_data.items():
-            if key in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY, 'execution_model_version', 'execution_model', 'scheduler_activo'):
+            if key in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY, HISTORY_INDICATORS_KEY, 'execution_model_version', 'execution_model', 'scheduler_activo'):
                 continue
             if key in switches:
                 config_web[key] = True  # Si llegó en el POST, es que estaba ON
@@ -1378,7 +1379,7 @@ def export_todo_admin():
                     params = {}
 
             # El estado final tiene su propia exportacion; no es parametro de estrategia.
-            scalar_params = {str(k): _to_scalar_csv(v) for k, v in params.items() if k not in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY)}
+            scalar_params = {str(k): _to_scalar_csv(v) for k, v in params.items() if k not in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY, HISTORY_INDICATORS_KEY)}
             params_by_backtest[bt_id] = scalar_params
             param_keys.update(scalar_params.keys())
 
@@ -1611,6 +1612,7 @@ def load_config_file():
         config_data['scheduler_activo'] = scheduler_activo_texto(u.config_actual)
         config_data.pop(EXECUTION_STATE_KEY, None)
         config_data.pop(HISTORY_METRICS_KEY, None)
+        config_data.pop(HISTORY_INDICATORS_KEY, None)
         config_data.pop('execution_model_version', None)
         config_data['execution_model'] = validate_execution_model(
             config_data.get('execution_model', EXECUTION_MODEL_DEFAULT)

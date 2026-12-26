@@ -412,7 +412,7 @@ def test_effective_graph_config_uses_historical_params():
     from scenarios.BacktestWeb.routes.config_helpers import _build_effective_graph_config
 
     resultado = SimpleNamespace(
-        params_tecnicos='{"start_date": "2024-02-01", "end_date": "2024-02-29", "intervalo": "1wk"}',
+        params_tecnicos='{"start_date": "2024-02-01", "end_date": "2024-02-29", "intervalo": "1wk", "_history_indicators": "fake"}',
         fecha_inicio_datos=None,
         fecha_fin_datos=None,
         intervalo=None,
@@ -420,6 +420,7 @@ def test_effective_graph_config_uses_historical_params():
     config_final, start_date, end_date, intervalo = _build_effective_graph_config(resultado)
 
     assert (start_date, end_date, intervalo) == ('2024-02-01', '2024-02-29', '1wk')
+    assert '_history_indicators' not in config_final
     assert config_final['start_date'] == config_final['START_DATE'] == start_date
     assert config_final['end_date'] == config_final['END_DATE'] == end_date
     assert config_final['intervalo'] == config_final['INTERVAL'] == intervalo

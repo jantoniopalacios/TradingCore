@@ -66,10 +66,12 @@ def test_snapshot_save_load_and_legacy_reset(client, tmp_path):
     assert _normalize_momentum_config(json.loads(user.config_actual)) == expected
     # Old snapshot with current EMA version, before Momentum existed.
     legacy = path.parent / 'legacy.json'
-    legacy.write_text(json.dumps({'configuracion': {'ema_config_version': '3'},
+    legacy.write_text(json.dumps({'configuracion': {'ema_config_version': '3', '_history_indicators': 'fake'},
                                   'activos': ['AAPL']}), encoding='utf-8')
     result = client.post('/load_config_file', json={'filename': 'legacy.json'})
     assert result.status_code == 200, result.get_json()
+    assert '_history_indicators' not in result.get_json()['configuracion']
+    assert '_history_indicators' not in json.loads(user.config_actual)
     defaults = _normalize_momentum_config({})
     assert all(result.get_json()['configuracion'][k] == v for k, v in defaults.items())
     assert _normalize_momentum_config(json.loads(user.config_actual)) == defaults

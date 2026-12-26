@@ -11,6 +11,7 @@ import pandas as pd
 from .database import db, ResultadoBacktest, Trade
 from .execution_metadata import EXECUTION_STATE_KEY, stored_execution_state
 from trading_engine.core.history_metrics import HISTORY_METRICS_KEY, stored_history_metrics
+from trading_engine.core.history_indicators import HISTORY_INDICATORS_KEY, stored_history_indicators, PERIOD_KEYS
 
 logger = logging.getLogger(__name__)
 GRAPH_SNAPSHOT_PREFIX = "__GRAPH_SNAPSHOT_JSON__:"
@@ -70,7 +71,7 @@ def _trade_date(row):
     return None if isinstance(row.name, (int, np.integer)) else str(row.name)
 
 
-def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None, graph_snapshot_payload=None, notes=None, *, execution_state=None, history_metrics=None, commit=True):
+def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None, graph_snapshot_payload=None, notes=None, *, execution_state=None, history_metrics=None, history_indicators=None, commit=True):
     """
     Gestiona la persistencia de un backtest completo en PostgreSQL.
     Normaliza los datos de entrada para asegurar compatibilidad con el esquema.
@@ -81,7 +82,7 @@ def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None,
         # Solo guardamos tipos primitivos para evitar errores de serialización
         serializable_config = {
             str(k): v for k, v in config_dict.items() 
-            if k not in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY) and isinstance(v, (int, float, str, bool))
+            if k not in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY, HISTORY_INDICATORS_KEY) and isinstance(v, (int, float, str, bool))
         }
         if execution_state is not None:
             # Estos valores proceden del motor, no del formulario del usuario.
@@ -107,6 +108,18 @@ def save_backtest_run(user_id, stats, config_dict, trades_df, grafico_html=None,
                 raise ValueError("Instantanea de metricas historicas invalida")
             json.dumps(history_metrics, allow_nan=False)
             native_metrics = history_metrics["metrics"]
+
+        if history_indicators is not None:
+            serializable_config[HISTORY_INDICATORS_KEY] = history_indicators
+            if stored_history_indicators(serializable_config) is None:
+                raise ValueError("Instantánea de indicadores históricos inválida")
+            if execution_state is None or history_indicators["as_of"] != execution_state.get("as_of"):
+                raise ValueError("Fecha de indicadores no coincide con el estado final")
+            # Guardar los periodos realmente utilizados por el motor para
+            # regenerar el grafico, no una configuracion anterior al backtest.
+            for key in PERIOD_KEYS:
+                serializable_config[key] = history_indicators[key]
+            json.dumps(history_indicators, allow_nan=False)
 
         # 2. Creación del registro maestro (Resultado)
         # Usamos nombres de columnas estándar de backtesting.py con limpieza integrada

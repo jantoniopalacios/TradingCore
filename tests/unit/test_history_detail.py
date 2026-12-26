@@ -118,9 +118,10 @@ class HistoryDetailTests(unittest.TestCase):
 
     def test_config_excludes_snapshots_preserves_parameters(self):
         values = configuration_values(result(), dict(PARAMS, _execution_state='invalid',
-            _history_metrics='invalid', _lista_simbolos='ABC', _FULL_EQUITY=True, bad=float('inf')))
+            _history_metrics='invalid', _history_indicators='invalid', _lista_simbolos='ABC', _FULL_EQUITY=True, bad=float('inf')))
         self.assertNotIn('_execution_state', values)
         self.assertNotIn('_history_metrics', values)
+        self.assertNotIn('_history_indicators', values)
         self.assertEqual(values['_lista_simbolos'], 'ABC')
         self.assertIs(values['_FULL_EQUITY'], True)
         self.assertIsNone(values['bad'])

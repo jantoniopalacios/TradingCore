@@ -203,6 +203,7 @@ def test_execution_state_export_is_read_only_and_isolated(export_client):
     }
     from trading_engine.core.history_metrics import capture_history_metrics
     params['_history_metrics'] = capture_history_metrics({'Buy & Hold Return [%]': 2.5})
+    params['_history_indicators'] = {'schema_version': 1}
     bt.params_tecnicos = json.dumps(params)
     db.session.commit()
     before = bt.params_tecnicos
@@ -227,4 +228,5 @@ def test_execution_state_export_is_read_only_and_isolated(export_client):
     header, *_ = rows(client.get('/export_todo_admin'), 'HISTORIAL_GLOBAL_SISTEMA.csv')
     assert '_execution_state' not in header
     assert '_history_metrics' not in header
+    assert '_history_indicators' not in header
     assert 'execution_model' in header and 'execution_model_version' in header

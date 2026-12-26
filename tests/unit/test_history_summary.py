@@ -46,3 +46,23 @@ class TestHistorySummary(unittest.TestCase):
         summary = batch_summary([row])
         self.assertEqual(summary['closed'], 0)
         self.assertIsNone(summary['win_rate_pct'])
+
+
+
+    def test_indicators_only_from_accredited_aligned_snapshot(self):
+        import pandas as pd
+        from trading_engine.core.history_indicators import (
+            HISTORY_INDICATORS_KEY, capture_history_indicators,
+        )
+
+        row = SimpleNamespace(return_pct=0, sharpe_ratio=0, max_drawdown=0,
+                              profit_factor=0, win_rate=0, total_trades=0)
+        close = pd.Series([100]*6, index=pd.date_range('2026-01-01', periods=6))
+        technical = capture_history_indicators(close, 2, 2)
+        state = {'as_of': technical['as_of'], 'open_positions': []}
+        params = {HISTORY_INDICATORS_KEY: technical, 'momentum_period': 2, 'momentum_ema_period': 2}
+        self.assertEqual(asset_summary(row, params, state)['history_indicators'], technical)
+        self.assertIsNone(asset_summary(row, {}, state)['history_indicators'])
+        self.assertIsNone(asset_summary(row, params, None)['history_indicators'])
+        self.assertIsNone(asset_summary(row, params, dict(state, as_of='2026-01-05T00:00:00'))['history_indicators'])
+        self.assertIsNone(asset_summary(row, dict(params, momentum_period=3), state)['history_indicators'])

@@ -7,17 +7,17 @@ Alcance funcional aprobado: dos vistas del mismo historial, sin duplicar resulta
 - Seguimiento de activos: símbolo, último cierre analizado, MOM y EMA-MOM con dirección respecto a la vela anterior, diferencia MOM menos EMA-MOM (pp), rentabilidad, último cambio, estado/unidades, SL vigente, distancia porcentual al SL y gráfico.
 - Evaluación de estrategias: conservar rentabilidad, B&H, diferencia B&H, Sharpe, Max DD, Profit Factor, operaciones cerradas y Win Rate, además de los accesos existentes. Renombrar OPS. a Cerradas. Cero cierres y PF/Win Rate N/D son coherentes cuando solo hay posiciones abiertas; no se ha identificado una incidencia por ese motivo.
 - Selector global, preferencia por usuario (seguimiento como valor inicial propuesto), ordenación y conservación de resúmenes, detalle y gráfico. Mismas tandas para ejecuciones manuales y automáticas.
-- Persistir valores de la última vela efectivamente analizada, fecha, periodos y variaciones cuando estén disponibles. Verificar primero el cálculo con MOM desactivado: la arquitectura vigente no garantiza su cálculo en todos los backtests. No alterar señales, filtros, calentamiento ni reglas de trading. No recalcular históricos al consultarlos ni inventar valores ausentes; conservar N/D y distinguir cero de ausencia. Evaluar el contrato de instantánea existente antes de decidir el diseño de persistencia.
+- Persistir valores de la última vela analizada, fecha, periodos y variaciones cuando estén disponibles. HIST-02.2 implementa `_history_indicators` reutilizando el cálculo del gráfico incluso con Momentum desactivado; cierre y estado final ya acreditados en _execution_state. No alterar señales, filtros, calentamiento ni reglas de trading. No recalcular históricos al consultarlos ni inventar valores ausentes; conservar N/D y distinguir cero de ausencia.
 
-| Incremento | Alcance |
-|---|---|
-| HIST-02.1 | Revisar código real, disponibilidad, procedencia y persistencia de indicadores finales. |
-| HIST-02.2 | Incorporar cierre, MOM, EMA-MOM y variaciones a las instantáneas. |
-| HIST-02.3 | Implementar las dos vistas, selector y ordenación. |
-| HIST-02.4 | Validar coherencia con detalle, gráficos, ejecuciones manuales y Scheduler. |
-| HIST-02.5 | Pruebas, documentación y despliegue autorizado tras validación del piloto. |
+| Incremento | Alcance | Estado |
+|---|---|---|
+| HIST-02.1 | Revisar código real, disponibilidad, procedencia y persistencia de indicadores finales. | Concluido, diseño aprobado |
+| HIST-02.2 | Incorporar MOM, EMA-MOM, periodos, fecha y variaciones a la nueva instantánea; reutilizar cierre existente. | Validado en ENVY; pendiente consolidación |
+| HIST-02.3 | Implementar las dos vistas, selector y ordenación. | Siguiente incremento |
+| HIST-02.4 | Validar coherencia con detalle, gráficos, ejecuciones manuales y Scheduler; contrastar indicadores en regeneración. | Pendiente |
+| HIST-02.5 | Pruebas, documentación y despliegue autorizado tras validación del piloto. | Pendiente |
 
-Estado: planificación aprobada; implementación pendiente. Abrir conversación independiente HIST-02, verificar Git y pruebas y obtener ZIP de código vigente. Mantener todos los IDs y pendientes previos.
+Estado (26/12/2026): HIST-02.1 consolidado en `85f5d4a`; HIST-02.2 validado en rama feature/hist-02 sobre ese commit (754 passed, 25 warnings, 26 subtests). Tanda 3 de europa: seis activos con indicadores acreditados y Momentum desactivado; SAN.MC coincide con gráfico. Sin migración SQL ni despliegue. Continuar con HIST-02.3 tras consolidar cambios autorizados; no intervenir en TradingCorePro durante el piloto de juan. Ver PROJECT_HANDOFF.md y ARCHITECTURE.md. Mantener todos los IDs y pendientes previos.
 
 ## SCHED - Alcance simplificado acordado (24/12/2026)
 

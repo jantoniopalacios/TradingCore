@@ -15,6 +15,7 @@ from trading_engine.core.constants import REQUIRED_COLS # Si tienes esta constan
 logger = logging.getLogger("Backtest_Runner")
 StrategySelf = Type[Strategy]
 from trading_engine.core.history_metrics import capture_history_metrics
+from trading_engine.core.history_indicators import capture_history_indicators
 from trading_engine.core.execution_model import (
     EXECUTION_MODEL_DEFAULT, EXECUTION_MODEL_VERSION, EXECUTION_STATE_SCHEMA,
     validate_execution_model as _execution_model,
@@ -166,6 +167,7 @@ def run_multi_symbol_backtest(
     open_positions = {}
     execution_states = {}
     history_metrics = {}
+    history_indicators = {}
     symbol_diagnostics = []
     # Almacena los objetos Backtest (bt) por símbolo
     backtest_objects = {} 
@@ -251,6 +253,18 @@ def run_multi_symbol_backtest(
             stats_dict, strategy, open_positions[symbol], pending_signals[symbol], cash, commission,
         )
         history_metrics[symbol] = capture_history_metrics(stats_dict)
+        # Captura informativa sobre las mismas velas y periodos del grafico.
+        # No se registra en Strategy.I ni se modifica el estado de ejecucion.
+        try:
+            history_indicators[symbol] = capture_history_indicators(
+                strategy.data.Close.s,
+                getattr(strategy, 'momentum_period', 14),
+                getattr(strategy, 'momentum_ema_period', 9),
+            )
+        except (ValueError, TypeError, OverflowError) as exc:
+            # Una serie no acreditable no debe provocar la perdida de los
+            # resultados economicos ya calculados de este activo o de la tanda.
+            logger.warning("Símbolo %s: instantánea técnica no disponible: %s", symbol, exc)
         backtest_objects[symbol] = bt_obj
         symbol_diagnostics.append({
             "symbol": symbol,
@@ -288,6 +302,7 @@ def run_multi_symbol_backtest(
     resultados_df.attrs['open_positions'] = open_positions
     resultados_df.attrs['execution_states'] = execution_states
     resultados_df.attrs['history_metrics'] = history_metrics
+    resultados_df.attrs['history_indicators'] = history_indicators
     resultados_df.attrs['execution_model'] = execution_model
     resultados_df.attrs['execution_model_version'] = EXECUTION_MODEL_VERSION
     resultados_df.attrs['symbol_diagnostics'] = symbol_diagnostics

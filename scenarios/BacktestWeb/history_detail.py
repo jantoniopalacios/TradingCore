@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import datetime
 from .history_summary import asset_summary, number
 from trading_engine.core.history_metrics import HISTORY_METRICS_KEY, stored_history_metrics
+from trading_engine.core.history_indicators import HISTORY_INDICATORS_KEY
 from .execution_metadata import EXECUTION_STATE_KEY
 
 
@@ -171,7 +172,7 @@ def detail_summary(result, params, state, sales):
 def configuration_values(result, params):
     """Excluir instantaneas internas; conservar configuracion escalar existente."""
     values = {key: value for key, value in params.items()
-              if key not in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY) and
+              if key not in (EXECUTION_STATE_KEY, HISTORY_METRICS_KEY, HISTORY_INDICATORS_KEY) and
               (value is None or isinstance(value, (str, bool, int, float)))}
     values.update(Cash_Inicial=result.cash_inicial, Comision=result.comision,
                   Fecha_Inicio=result.fecha_inicio_datos, Fecha_Fin=result.fecha_fin_datos,

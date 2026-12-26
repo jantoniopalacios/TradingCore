@@ -87,6 +87,11 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     assert entry['history_metrics']['schema_version'] == 1
     assert entry['history_metrics']['metrics']['buy_hold_return_pct'] == 0
     state = entry['execution_state']
+    indicators = entry['history_indicators']
+    assert indicators['schema_version'] == 1
+    assert indicators['as_of'] == state['as_of']
+    assert indicators['momentum'] == 0
+    assert indicators['momentum_ema'] == 0
     assert state['execution_model'] == model
     assert state['native_stop_enabled'] is True
     assert state['closed_trades'] == 0

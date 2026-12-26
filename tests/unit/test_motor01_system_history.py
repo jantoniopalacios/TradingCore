@@ -348,3 +348,82 @@ def test_history_metrics_match_native_stats_per_symbol():
         json.dumps(snapshot, allow_nan=False)
     assert snapshots['FLAT']['metrics']['expectancy_pct'] is None
     assert snapshots['FALL']['metrics']['expectancy_pct'] is not None
+
+
+
+@pytest.mark.parametrize('active', [False, True])
+def test_history_indicators_match_original_candles_for_each_symbol(active):
+    from trading_engine.core.history_indicators import (
+        HISTORY_INDICATORS_KEY, stored_history_indicators,
+    )
+    from trading_engine.indicators.Filtro_Momentum import (
+        momentum_roc, momentum_ema, BUY_CONDITIONS, SELL_CONDITIONS, GLOBAL_CONDITIONS,
+    )
+
+    params = {f'momentum_{side}_{key}': 'off'
+              for side, conditions in [('buy', BUY_CONDITIONS), ('sell', SELL_CONDITIONS)]
+              for key in conditions}
+    params.update({f'momentum_global_{key}': False for key in GLOBAL_CONDITIONS})
+    params.update(momentum_active=active, momentum_period=2, momentum_ema_period=3)
+    flat = candles([100]*8, [100]*8, [99]*8)
+    varied_prices = [100, 103, 105, 101, 110, 108, 99, 112]
+    varied = candles(varied_prices, varied_prices, [p-1 for p in varied_prices])
+    # La ultima fila descargada se descartara al limpiar OHLCV.
+    varied.loc[varied.index[-1], 'Volume'] = float('nan')
+    stocks = {'FLAT': flat, 'VARIED': varied, 'SHORT': flat.iloc[:1]}
+    results, _, objects = run_multi_symbol_backtest(
+        stocks, audit_strategy(**params),
+        {'cash': 10000, 'commission': .002, 'stoploss_percentage_below_close': .05},
+        list(stocks), 2, logging.getLogger(__name__),
+    )
+    snapshots = results.attrs['history_indicators']
+    assert set(snapshots) == set(objects) == {'FLAT', 'VARIED'}
+    for symbol, bt in objects.items():
+        strategy = bt._results['_strategy']
+        cleaned = stocks[symbol].dropna()['Close']
+        mom = momentum_roc(cleaned, 2)
+        ema = momentum_ema(mom, 3)
+        snapshot = snapshots[symbol]
+        state = results.attrs['execution_states'][symbol]
+        assert snapshot['as_of'] == state['as_of'] == cleaned.index[-1].isoformat()
+        assert state['last_close'] == cleaned.iloc[-1]
+        assert snapshot['momentum_period'] == 2
+        assert snapshot['momentum_ema_period'] == 3
+        assert snapshot['momentum'] == pytest.approx(mom[-1])
+        assert snapshot['momentum_ema'] == pytest.approx(ema[-1])
+        assert snapshot['momentum_change_pp'] == pytest.approx(mom[-1] - mom[-2])
+        assert snapshot['momentum_ema_change_pp'] == pytest.approx(ema[-1] - ema[-2])
+        assert snapshot['momentum_difference_pp'] == pytest.approx(mom[-1] - ema[-1])
+        if active:
+            assert snapshot['momentum'] == pytest.approx(strategy._momentum_values[-1])
+            assert snapshot['momentum_ema'] == pytest.approx(strategy._momentum_ema_values[-1])
+        else:
+            assert strategy._momentum_values is None
+            assert strategy._momentum_ema_values is None
+        assert stored_history_indicators({HISTORY_INDICATORS_KEY: snapshot}) == snapshot
+        json.dumps(snapshot, allow_nan=False)
+    assert snapshots['FLAT']['momentum'] == 0
+    assert snapshots['FLAT']['momentum_ema'] == 0
+    assert snapshots['VARIED']['momentum'] != 0
+
+
+def test_history_indicators_failure_does_not_discard_backtest(monkeypatch, caplog):
+    from trading_engine.core import Backtest_Runner
+
+    def unavailable(*args, **kwargs):
+        raise ValueError('serie no acreditable')
+
+    monkeypatch.setattr(Backtest_Runner, 'capture_history_indicators', unavailable)
+    data = candles([100]*4, [100]*4, [99]*4)
+    results, history, objects = run_multi_symbol_backtest(
+        {'SYNTH': data}, audit_strategy(momentum_active=False),
+        {'cash': 10000, 'commission': .002, 'stoploss_percentage_below_close': .05},
+        ['SYNTH'], 2, logging.getLogger(__name__),
+    )
+    assert list(results['Symbol']) == ['SYNTH']
+    assert set(objects) == {'SYNTH'}
+    assert results.attrs['history_indicators'] == {}
+    assert 'SYNTH' in results.attrs['execution_states']
+    assert 'SYNTH' in results.attrs['history_metrics']
+    assert history['Tipo'].tolist() == ['COMPRA']
+    assert 'serie no acreditable' in caplog.text

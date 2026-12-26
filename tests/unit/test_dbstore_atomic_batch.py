@@ -328,3 +328,66 @@ def test_history_metrics_cannot_be_injected_or_persisted_with_invalid_schema(dbs
     with pytest.raises(ValueError, match='metricas historicas invalida'):
         module.save_backtest_run(**args, history_metrics={'schema_version': 999})
     assert session.rollbacks == 1
+
+
+
+def technical_snapshot(prices):
+    import pandas as pd
+    from trading_engine.core.history_indicators import capture_history_indicators
+
+    close = pd.Series(prices, index=pd.date_range('2026-01-01', periods=len(prices)))
+    return capture_history_indicators(close, 2, 2)
+
+
+def test_history_indicators_persist_per_asset_with_effective_periods(dbstore):
+    import json
+    from trading_engine.core.history_indicators import stored_history_indicators
+
+    module, session = dbstore
+    first, second = entry('AAPL'), entry('MSFT')
+    for args, prices in ((first, [100]*6), (second, [100, 103, 105, 99, 110, 125])):
+        args['config_dict'].update(momentum_period='14', momentum_ema_period='9',
+                                   _history_indicators='untrusted')
+        args['execution_state'] = execution_state()
+        args['execution_state']['last_close'] = prices[-1]
+        args['history_indicators'] = technical_snapshot(prices)
+    module.save_backtest_batch([first, second])
+    assert session.commits == 1 and session.rollbacks == 0
+    for result, args in zip(session.added, (first, second)):
+        params = json.loads(result.params_tecnicos)
+        assert stored_history_indicators(params) == args['history_indicators']
+        assert params['momentum_period'] == params['momentum_ema_period'] == 2
+        assert params['_execution_state'] == args['execution_state']
+        assert args['config_dict']['momentum_period'] == '14'
+        assert args['config_dict']['_history_indicators'] == 'untrusted'
+    assert first['history_indicators']['momentum'] == 0
+    assert second['history_indicators']['momentum'] != 0
+
+
+def test_history_indicators_cannot_be_injected_from_config(dbstore):
+    import json
+
+    module, session = dbstore
+    args = entry('AAPL')
+    args['config_dict']['_history_indicators'] = 'fake'
+    module.save_backtest_run(**args)
+    result, = session.added
+    assert '_history_indicators' not in json.loads(result.params_tecnicos)
+
+
+@pytest.mark.parametrize('bad_date', [False, True])
+def test_history_indicators_invalid_snapshot_rolls_back_whole_batch(dbstore, bad_date):
+    module, session = dbstore
+    first, second = entry('AAPL'), entry('MSFT')
+    for args in (first, second):
+        args['execution_state'] = execution_state()
+        args['history_indicators'] = technical_snapshot([100]*6)
+    if bad_date:
+        second['history_indicators']['as_of'] = '2026-01-07T00:00:00'
+    else:
+        second['history_indicators']['schema_version'] = 999
+    with pytest.raises(ValueError, match='indicadores'):
+        module.save_backtest_batch([first, second])
+    assert session.commits == 0
+    assert session.rollbacks >= 1
+    assert session.added == []
