@@ -1,5 +1,24 @@
 # Hoja de ruta de TradingCore
 
+## HIST-02 - Información técnica y operativa en el historial SQL (26/12/2026)
+
+Alcance funcional aprobado: dos vistas del mismo historial, sin duplicar resultados ni perder las prestaciones de HIST-01. Desarrollo prioritario en ENVY mientras se espera la validación automática de SCHED-03.C; no intervenir en TradingCorePro durante el piloto.
+
+- Seguimiento de activos: símbolo, último cierre analizado, MOM y EMA-MOM con dirección respecto a la vela anterior, diferencia MOM menos EMA-MOM (pp), rentabilidad, último cambio, estado/unidades, SL vigente, distancia porcentual al SL y gráfico.
+- Evaluación de estrategias: conservar rentabilidad, B&H, diferencia B&H, Sharpe, Max DD, Profit Factor, operaciones cerradas y Win Rate, además de los accesos existentes. Renombrar OPS. a Cerradas. Cero cierres y PF/Win Rate N/D son coherentes cuando solo hay posiciones abiertas; no se ha identificado una incidencia por ese motivo.
+- Selector global, preferencia por usuario (seguimiento como valor inicial propuesto), ordenación y conservación de resúmenes, detalle y gráfico. Mismas tandas para ejecuciones manuales y automáticas.
+- Persistir valores de la última vela efectivamente analizada, fecha, periodos y variaciones cuando estén disponibles. Verificar primero el cálculo con MOM desactivado: la arquitectura vigente no garantiza su cálculo en todos los backtests. No alterar señales, filtros, calentamiento ni reglas de trading. No recalcular históricos al consultarlos ni inventar valores ausentes; conservar N/D y distinguir cero de ausencia. Evaluar el contrato de instantánea existente antes de decidir el diseño de persistencia.
+
+| Incremento | Alcance |
+|---|---|
+| HIST-02.1 | Revisar código real, disponibilidad, procedencia y persistencia de indicadores finales. |
+| HIST-02.2 | Incorporar cierre, MOM, EMA-MOM y variaciones a las instantáneas. |
+| HIST-02.3 | Implementar las dos vistas, selector y ordenación. |
+| HIST-02.4 | Validar coherencia con detalle, gráficos, ejecuciones manuales y Scheduler. |
+| HIST-02.5 | Pruebas, documentación y despliegue autorizado tras validación del piloto. |
+
+Estado: planificación aprobada; implementación pendiente. Abrir conversación independiente HIST-02, verificar Git y pruebas y obtener ZIP de código vigente. Mantener todos los IDs y pendientes previos.
+
 ## SCHED - Alcance simplificado acordado (24/12/2026)
 
 Especificación vigente: [ESPECIFICACION_FUNCIONAL_SCHED_01.md](../ESPECIFICACION_FUNCIONAL_SCHED_01.md). Prioridad: poner en funcionamiento el Scheduler existente con garantías mínimas y mejorar según uso real.
@@ -20,19 +39,20 @@ Especificación vigente: [ESPECIFICACION_FUNCIONAL_SCHED_01.md](../ESPECIFICACIO
 SCHED-02.A sigue en desarrollo con alcance reducido. No se diferencia origen de tandas manuales y automáticas, comparten numeración, historial y política de conservación con consentimiento existente. Sin nuevas tablas/columnas por este motivo. El piloto puntual 1d de ENVY se ha validado con un usuario, sin correo ni retención y sin backtests manuales simultáneos: corte y caché, ejecución, persistencia SQL y estado. Se corrigió además la pérdida de condiciones EMA v2/v3 en la carga automática. Correo HTML, reintentos/recuperación avanzados y ampliaciones de monitorización no bloquean la primera puesta en marcha. Mantener los identificadores históricos y el resto de líneas de desarrollo; fundamentales independientes aplazados hasta FUND-07. No activar ni desplegar ni enviar correo real sin autorización expresa.
 
 
-## Prioridades estratégicas acordadas (23/12/2026)
+## Prioridades estratégicas acordadas (23/12/2026; actualizadas 26/12/2026)
 
 Esta planificación prevalece sobre los órdenes y próximos pasos históricos. Se conservan todos los identificadores, alcances pendientes y evidencias anteriores.
 
 1. SCHED: utilización diaria de TradingCore para detectar oportunidades.
-2. CARTERA: evolución hacia selección, seguimiento y gestión de inversiones.
-3. DATOS-01, WARM-01 y MOTOR: fiabilidad de backtests.
-4. FUND: mejora de la selección fundamental de empresas.
-5. SQL: protección y recuperación de información.
+2. HIST-02: seguimiento de activos y evaluación de estrategias en el historial SQL.
+3. CARTERA: evolución hacia selección, seguimiento y gestión de inversiones.
+4. DATOS-01, WARM-01 y MOTOR: fiabilidad de backtests.
+5. FUND: mejora de la selección fundamental de empresas.
+6. SQL: protección y recuperación de información.
 
 MANT y RET permanecen como líneas transversales. Las prioridades son estratégicas, no fases secuenciales obligatorias: se permiten incrementos parciales e intercalados según utilidad, dependencias y riesgos. Adelantar seguridad, recuperación SQL, concurrencia, calidad de datos o causalidad cuando el incremento lo requiera. Revisar prioridades tras cada entrega importante.
 
-**Siguiente incremento: SCHED-03.C (validación del disparo horario TradingCorePro)**. ENVY, GitHub y TradingCorePro sincronizados en 25383e7; 740 passed, 22 warnings en ENVY y 739 passed, 1 skipped, 22 warnings en servidor. SMTP real y recepción de prueba validados. Scheduler activo exclusivamente para juan, 1d, correo y retención existente autorizados; primera ejecución prevista 28/12/2026 a las 23:00 Europe/Madrid. Comprobar vela final, tanda SQL, estado, retención y recepción del informe automático. europa queda como usuario de pruebas en ENVY por decisión del responsable. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
+**Validación operativa pendiente: SCHED-03.C (disparo horario TradingCorePro). Siguiente desarrollo: HIST-02 en ENVY.** Commit funcional desplegado 25383e7; ENVY y origin/main comprobados en e974ad3 (documentación); 740 passed, 22 warnings en ENVY y 739 passed, 1 skipped, 22 warnings en servidor. SMTP real y recepción de prueba validados. Scheduler activo exclusivamente para juan, 1d, correo y retención existente autorizados; primera ejecución prevista 28/12/2026 a las 23:00 Europe/Madrid. Comprobar vela final, tanda SQL, estado, retención y recepción del informe automático. europa queda como usuario de pruebas en ENVY por decisión del responsable. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
 
 
 ## Planificación vigente acordada (14/12/2026; estado actualizado 22/12/2026)
@@ -71,7 +91,7 @@ Elegir ENVY o servidor al iniciar cada incremento según riesgo funcional y oper
 
 Una conversación independiente por incremento; precisar requisitos allí, agrupar comprobaciones independientes en PowerShell y solicitar confirmación solo ante decisiones relevantes o acciones que requieran autorización. Actualizar handoff, roadmap, arquitectura cuando cambien contratos, manual e impacto funcional según corresponda.
 
-**Siguiente funcionalidad: FUND-02 — Cobertura, continuidad, vigencia y suficiencia EPS.** Abrir una conversación nueva, consultar el handoff actualizado y comprobar el estado de Git, salvo cambio de prioridad acordado.
+**Siguiente funcionalidad vigente: HIST-02.** FUND-02 permanece pendiente; se aplica la prioridad acordada el 26/12/2026. Abrir conversación nueva, consultar el handoff y comprobar Git.
 
 
 ## Estado vigente - FUND-01A.5 cerrado (14/12/2026)

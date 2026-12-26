@@ -1,6 +1,17 @@
 # TradingCore - Handoff de continuidad
 
 
+## HIST-02 - Decisión funcional y continuidad (26/12/2026)
+
+- ENVY: main y origin/main en `e974ad3`, árbol limpio, según salida de Git del responsable. Dos stashes WIP conservados (cambios locales inesperados tras handoff y rutas scheduler). No se ha comprobado nuevamente Git en TradingCorePro; referencia funcional desplegada `25383e7`. Documentación recibida en ZIP actualizado.
+- Se acuerda HIST-02 como siguiente desarrollo prioritario en ENVY, en paralelo a la espera del piloto SCHED-03.C. No modificar TradingCorePro ni activar otros usuarios; sigue pendiente la ejecución automática de juan el lunes 28/12/2026 a las 23:00 Europe/Madrid y su validación SQL, velas, estado, retención y correo.
+- El responsable confirma que los ceros de operaciones cerradas y N/D de PF/Win Rate de la tanda 63 se explican por posiciones no cerradas. No se abre incidencia por esos valores. Mantener métricas y aclarar su significado.
+- Aprobadas dos vistas del mismo historial: seguimiento (cierre, MOM, EMA-MOM, dirección, diferencia, rentabilidad, último cambio, posición/unidades, SL, distancia SL y gráfico) y evaluación (métricas actuales de rentabilidad y riesgo, B&H, PF, Win Rate y Cerradas). Conservar resumen, detalle, gráfico y ordenación; selector global y preferencia por usuario, seguimiento como valor inicial propuesto.
+- Revisar primero el código y contrato de instantáneas de HIST-01. ARCHITECTURE.md indica cálculo de MOM en estrategia cuando está activo; comprobar disponibilidad real en ambos modos y persistencia de última vela, fecha, periodos y variaciones. No asumir cálculo universal, ni modificar reglas de trading, ni reconstruir históricos sin evidencia. Manual y Scheduler deben compartir el contrato; históricos sin información acreditada mantienen N/D.
+- El responsable confirma que MOM y EMA-MOM aparecen siempre en los graficos. Investigar y priorizar la reutilizacion del mecanismo existente, verificando el momento del calculo, los periodos, la ultima vela y su disponibilidad antes de persistir en SQL. Garantizar coherencia entre historial y grafico.
+- Plan HIST-02.1 a HIST-02.5 en ROADMAP.md: diagnóstico, persistencia, vistas, integración y validación/despliegue. CARTERA-01/02, DATOS-01, WARM-01, FUND-02 y SQL-01 permanecen pendientes con prioridad flexible y seguridad transversal.
+- Estado: decisión y planificación, sin cambios de código ni nuevas pruebas. Siguiente conversación: HIST-02 — Historial SQL: seguimiento de activos y evaluación de estrategias. Comprobar Git, stashes y regresión, obtener código vigente y comenzar HIST-02.1. Actualizar arquitectura solo al concretar cambios de contrato. Despliegue posterior sujeto a validación y autorización.
+
 ## SCHED-03.C - Despliegue y arranque del Scheduler en TradingCorePro (26/12/2026)
 
 - SCHED-03.A consolidado en `25383e7`; integración fast-forward en main y push autorizados. ENVY, GitHub y TradingCorePro sincronizados en ese commit funcional. El responsable decide conservar europa como usuario de pruebas en ENVY con su configuración y tandas 1/2; no restaurar ni eliminar. Tarea antigua Backtest Disabled en ENVY.
