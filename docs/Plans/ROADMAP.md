@@ -15,16 +15,31 @@ Alcance funcional aprobado: dos vistas predefinidas y personalizables del mismo 
 |---|---|---|
 | HIST-02.1 | Revisar código real, disponibilidad, procedencia y persistencia de indicadores finales. | Concluido, diseño aprobado |
 | HIST-02.2 | Incorporar MOM, EMA-MOM, periodos, fecha y variaciones a la nueva instantánea; reutilizar cierre existente. | Validado y consolidado en ENVY (32f7fb5) |
-| HIST-02.3 | Vistas personalizables del historial, selector, ordenación y filtrado. | En desarrollo en ENVY |
+| HIST-02.3 | Vistas personalizables del historial, selector, ordenación y filtrado. | A-C consolidados; ampliación D/E aplazada |
 | HIST-02.3.A | Modelo común de datos, catálogo extensible de columnas y dos vistas predefinidas. | Validado y consolidado en ENVY (6364628; 763 pruebas) |
 | HIST-02.3.B | Selección, visibilidad y orden de columnas. | Validado y consolidado en ENVY (6e82aac; 765 pruebas) |
-| HIST-02.3.C | Ordenación múltiple, prioridades y desactivación individual; recuperar orden por símbolo. | Validado en ENVY (767 pruebas); pendiente consolidación |
-| HIST-02.3.D | Filtros individuales y combinados por columna según tipo y contador de activos visibles. | Siguiente subincremento |
-| HIST-02.3.E | Persistencia de preferencias por usuario y vista, restauración de valores iniciales y validación de interfaz. | Pendiente |
+| HIST-02.3.C | Ordenación múltiple, prioridades y desactivación individual; recuperar orden por símbolo. | Validado y consolidado en ENVY (3c2c558; 767 pruebas) |
+| HIST-02.3.D | Filtros individuales y combinados por columna según tipo y contador de activos visibles. | Standby, diseño funcional documentado; no implementado |
+| HIST-02.3.E | Persistencia de preferencias por usuario y vista, restauración de valores iniciales y validación de interfaz. | Pendiente; no iniciar por ahora |
 | HIST-02.4 | Validar coherencia con detalle, gráficos, ejecuciones manuales y Scheduler; contrastar indicadores en regeneración. | Pendiente |
 | HIST-02.5 | Pruebas, documentación y despliegue autorizado tras validación del piloto. | Pendiente |
 
-Estado (27/12/2026): HIST-02.1 consolidado en `85f5d4a`; HIST-02.2 validado y consolidado en `32f7fb5`, rama feature/hist-02 sincronizada con GitHub (754 passed, 25 warnings, 26 subtests). Tanda 3 de europa: seis activos con indicadores acreditados y Momentum desactivado; SAN.MC coincide con gráfico. Sin migración SQL ni despliegue. HIST-02.3 ampliado y aprobado en `ec9347f`; A validado y consolidado en `6364628` (763 passed, 25 warnings, 26 subtests). B validado y consolidado en `6e82aac` (765 passed, 25 warnings, 26 subtests). C validado en ENVY (767 passed, 25 warnings, 26 subtests; 6 pruebas JavaScript en ChatGPT): ordenación múltiple independiente por vista, prioridades, desactivación, N/D y nueve comprobaciones funcionales aprobadas. Siguiente HIST-02.3.D tras consolidar C; E pendiente. No intervenir en TradingCorePro durante el piloto de juan. Ver PROJECT_HANDOFF.md y ARCHITECTURE.md. Mantener todos los IDs y pendientes previos.
+Estado (27/12/2026): HIST-02.1 consolidado en `85f5d4a`; HIST-02.2 validado y consolidado en `32f7fb5`, rama feature/hist-02 sincronizada con GitHub (754 passed, 25 warnings, 26 subtests). Tanda 3 de europa: seis activos con indicadores acreditados y Momentum desactivado; SAN.MC coincide con gráfico. Sin migración SQL ni despliegue. HIST-02.3 ampliado y aprobado en `ec9347f`; A validado y consolidado en `6364628` (763 passed, 25 warnings, 26 subtests). B validado y consolidado en `6e82aac` (765 passed, 25 warnings, 26 subtests). C validado y consolidado en `3c2c558` (767 passed, 25 warnings, 26 subtests; 6 pruebas JavaScript en ChatGPT): ordenación múltiple independiente por vista, prioridades, desactivación, N/D y nueve comprobaciones funcionales aprobadas. El responsable considera suficiente la funcionalidad A-C y aplaza D (standby); E permanece pendiente. HIST-02.4/5 pendientes de decisión y ejecución; no se ha desplegado HIST-02. No intervenir en TradingCorePro durante el piloto de juan. Ver PROJECT_HANDOFF.md y ARCHITECTURE.md. Mantener todos los IDs y pendientes previos.
+
+### HIST-02.3.D - Diseño funcional en standby (27/12/2026)
+
+No implementado. Retomar únicamente por decisión del responsable cuando necesite filtros estilo Excel.
+
+| Subincremento | Diseño previsto |
+|---|---|
+| HIST-02.3.D.1 | Modelo común de filtros usando claves, tipos y capacidades del catálogo; funciones de comparación y pruebas sin interfaz. |
+| HIST-02.3.D.2 | Interfaz por columna: selección de valores (símbolo, estado, fechas y números según catálogo), rangos numéricos y de fechas, selección de dirección de MOM/EMA-MOM y N/D. |
+| HIST-02.3.D.3 | Integración de filtros combinados, contador visible/total por tanda, limpieza individual/global y validación de vistas, ordenación, columnas y accesos. |
+
+- Reutilizar valores brutos, fechas y direcciones acreditadas, sin redondear para comparar ni confundir N/D con cero. Seleccionar varios valores de una columna; combinar criterios de columnas distintas mediante AND. Revisar la semántica exacta, límites inclusivos y tratamiento de filtros de columnas ocultas al diseñar D.1/D.2, evitando filtros invisibles inadvertidos.
+- Filtros temporales de sesión, independientes de los resultados y de la configuración de estrategia; prever independencia por vista. Mostrar explícitamente filtros activos, permitir limpiar todos y conservar resumen económico de la tanda completa aunque se oculten activos. No borrar filas SQL ni recalcular resultados; un posible resumen filtrado separado queda fuera del compromiso inicial.
+- Extensibilidad a categorías fundamentales futuras con valores acreditados y disponibles en la fecha del análisis (FUND-02); no añadir ni reconstruir fundamentales en este incremento. E permanece pendiente para preferencias persistentes de columnas y ordenación, no para persistir filtros inadvertidamente.
+- Al retomar, consultar PROJECT_HANDOFF.md y ARCHITECTURE.md, comprobar rama/estado/commit/pruebas y obtener ZIP vigente. Recordar este diseño al responsable cuando solicite filtros o revise el roadmap, sin iniciar desarrollo automáticamente.
 
 ## SCHED - Alcance simplificado acordado (24/12/2026)
 
