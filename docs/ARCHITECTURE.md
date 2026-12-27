@@ -1,6 +1,11 @@
 # Arquitectura de TradingCore
 
 
+## HIST-02.4.1 - Contraste gráfico y calentamiento (diagnóstico; sin cambios funcionales)
+
+- `routes/main_bp.py` regenera con configuración histórica y datos actualmente disponibles, después contrasta vía `graph_data._graph_comparison` seis métricas SQL, diario y estado final; si no puede regenerar, advierte que el gráfico antiguo no está verificado. No escribe resultados SQL. El runner ya devuelve la instantánea técnica regenerada en results.attrs['history_indicators'], pero `_run_graph_backtest` no la transporta al comparador. HIST-02.4.2 reutilizará este contrato, ampliando el aviso sin recalcular históricos ausentes, alterar el renderizador ni introducir nuevas escrituras.
+- `Data_download.py` recorta por start_dt/end_dt sin precalentamiento previo, pese al comentario que indica warm-up. Los indicadores y el gráfico nativo utilizan ese mismo intervalo. Con MOM 14/EMA 9, los primeros índices válidos son 14 y 22 (comprobados con datos sintéticos); precalentar cambia medias recursivas. WARM-01 queda como desarrollo independiente prioritario: separar datos de cálculo previos, ventana operativa y métricas/B&H, evitar anticipación y preservar los históricos sin calentamiento; no se incluye en el contraste .2 ni se ha implementado.
+
 ## HIST-02.3.C - Ordenación múltiple del historial (validado en ENVY)
 
 - `scenarios/BacktestWeb/static/js/history_sort.js`: comparador sin dependencias, `normalize` limita criterios a columnas visibles y ordenables, elimina duplicados y valida sentido; `advance` incorpora/alterna/desactiva criterios; `compareValues` utiliza valores brutos y fechas ISO, N/D siempre al final, cero válido; `compareRows` aplica criterios sucesivos solo en empate y desempata por símbolo/ID. Pruebas independientes `tests/js/test_history_sort.js` (6 superadas con Node.js en ChatGPT; Node.js no es dependencia de BacktestWeb).

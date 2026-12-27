@@ -21,10 +21,18 @@ Alcance funcional aprobado: dos vistas predefinidas y personalizables del mismo 
 | HIST-02.3.C | Ordenación múltiple, prioridades y desactivación individual; recuperar orden por símbolo. | Validado y consolidado en ENVY (3c2c558; 767 pruebas) |
 | HIST-02.3.D | Filtros individuales y combinados por columna según tipo y contador de activos visibles. | Standby, diseño funcional documentado; no implementado |
 | HIST-02.3.E | Persistencia de preferencias por usuario y vista, restauración de valores iniciales y validación de interfaz. | Pendiente; no iniciar por ahora |
-| HIST-02.4 | Validar coherencia con detalle, gráficos, ejecuciones manuales y Scheduler; contrastar indicadores en regeneración. | Pendiente |
+| HIST-02.4 | Validar coherencia con detalle, gráficos, ejecuciones manuales y Scheduler; contrastar indicadores en regeneración. | En desarrollo en ENVY |
+| HIST-02.4.1 | Diagnóstico de regeneración, contraste y calentamiento actual; diseño mínimo de comparación técnica. | Concluido, diseño aprobado |
+| HIST-02.4.2 | Reutilizar instantánea técnica regenerada y comparar con SQL; ampliar aviso de origen/contraste. | Siguiente subincremento |
+| HIST-02.4.3 | Validación de integración real manual/Scheduler en ENVY. | Pendiente |
+| HIST-02.4.4 | Validación funcional conjunta de historial, detalle y gráficos. | Pendiente |
 | HIST-02.5 | Pruebas, documentación y despliegue autorizado tras validación del piloto. | Pendiente |
 
 Estado (27/12/2026): HIST-02.1 consolidado en `85f5d4a`; HIST-02.2 validado y consolidado en `32f7fb5`, rama feature/hist-02 sincronizada con GitHub (754 passed, 25 warnings, 26 subtests). Tanda 3 de europa: seis activos con indicadores acreditados y Momentum desactivado; SAN.MC coincide con gráfico. Sin migración SQL ni despliegue. HIST-02.3 ampliado y aprobado en `ec9347f`; A validado y consolidado en `6364628` (763 passed, 25 warnings, 26 subtests). B validado y consolidado en `6e82aac` (765 passed, 25 warnings, 26 subtests). C validado y consolidado en `3c2c558` (767 passed, 25 warnings, 26 subtests; 6 pruebas JavaScript en ChatGPT): ordenación múltiple independiente por vista, prioridades, desactivación, N/D y nueve comprobaciones funcionales aprobadas. El responsable considera suficiente la funcionalidad A-C y aplaza D (standby); E permanece pendiente. HIST-02.4/5 pendientes de decisión y ejecución; no se ha desplegado HIST-02. No intervenir en TradingCorePro durante el piloto de juan. Ver PROJECT_HANDOFF.md y ARCHITECTURE.md. Mantener todos los IDs y pendientes previos.
+
+### HIST-02.4 - Decisión de continuidad (28/12/2026)
+
+HIST-02.4.1 concluido sin cambios funcionales sobre ZIP `6984d6c`, rama feature/hist-02 sincronizada; 767 pruebas de referencia. El gráfico se regenera y contrasta métricas, diario y estado final, pero no indicadores técnicos finales; el runner ya los calcula. Experimentos sintéticos confirman diferencias técnicas posibles con el mismo último cierre y que el precalentamiento altera la EMA; sin discrepancia real constatada. HIST-02.4.2 aprobado con alcance mínimo: transporte de instantánea técnica ya calculada, contraste de fecha, periodos, valores brutos y ausencia, aviso existente; no modificar motor, renderizador ni históricos SQL. Seguir .3 y .4 en ENVY; HIST-02.5 solo con autorización y tras verificar piloto. D standby, E pendiente. WARM-01 priorizado como desarrollo independiente posterior a HIST-02, no como parte de .2.
 
 ### HIST-02.3.D - Diseño funcional en standby (27/12/2026)
 
@@ -61,16 +69,17 @@ Especificación vigente: [ESPECIFICACION_FUNCIONAL_SCHED_01.md](../ESPECIFICACIO
 SCHED-02.A sigue en desarrollo con alcance reducido. No se diferencia origen de tandas manuales y automáticas, comparten numeración, historial y política de conservación con consentimiento existente. Sin nuevas tablas/columnas por este motivo. El piloto puntual 1d de ENVY se ha validado con un usuario, sin correo ni retención y sin backtests manuales simultáneos: corte y caché, ejecución, persistencia SQL y estado. Se corrigió además la pérdida de condiciones EMA v2/v3 en la carga automática. Correo HTML, reintentos/recuperación avanzados y ampliaciones de monitorización no bloquean la primera puesta en marcha. Mantener los identificadores históricos y el resto de líneas de desarrollo; fundamentales independientes aplazados hasta FUND-07. No activar ni desplegar ni enviar correo real sin autorización expresa.
 
 
-## Prioridades estratégicas acordadas (23/12/2026; actualizadas 26/12/2026)
+## Prioridades estratégicas acordadas (23/12/2026; actualizadas 28/12/2026)
 
 Esta planificación prevalece sobre los órdenes y próximos pasos históricos. Se conservan todos los identificadores, alcances pendientes y evidencias anteriores.
 
 1. SCHED: utilización diaria de TradingCore para detectar oportunidades.
 2. HIST-02: seguimiento de activos y evaluación de estrategias en el historial SQL.
-3. CARTERA: evolución hacia selección, seguimiento y gestión de inversiones.
-4. DATOS-01, WARM-01 y MOTOR: fiabilidad de backtests.
-5. FUND: mejora de la selección fundamental de empresas.
-6. SQL: protección y recuperación de información.
+3. WARM-01: calentamiento previo opcional, siguiente desarrollo funcional prioritario tras HIST-02 y las validaciones operativas necesarias de SCHED; coordinar calidad de datos y causalidad con DATOS-01.
+4. CARTERA: evolución hacia selección, seguimiento y gestión de inversiones.
+5. DATOS-01 y MOTOR: fiabilidad de backtests.
+6. FUND: mejora de la selección fundamental de empresas.
+7. SQL: protección y recuperación de información.
 
 MANT y RET permanecen como líneas transversales. Las prioridades son estratégicas, no fases secuenciales obligatorias: se permiten incrementos parciales e intercalados según utilidad, dependencias y riesgos. Adelantar seguridad, recuperación SQL, concurrencia, calidad de datos o causalidad cuando el incremento lo requiera. Revisar prioridades tras cada entrega importante.
 
@@ -104,7 +113,7 @@ Orden flexible, acordado como planificación general, no como aprobación de imp
 ### Nuevos bloques
 
 - **MOM-01:** ROC del cierre y EMA del ROC, 14/9 configurables, señales y filtros, interfaz, gráficos y CSV. Validado en ENVY con 654 pruebas y tandas diarias/semanales. No ampliar reconstrucción de históricos antiguos. Consolidado y desplegado (14/12/2026, `efda212`). Variantes de fuente, múltiples instancias y umbrales avanzados aplazados.
-- **WARM-01 (futura, prioridad por acordar):** calentamiento previo opcional de indicadores con velas anteriores al inicio operativo. Determinar necesidades por indicador y temporalidad, separar cálculo de operativa y métricas (incluido B&H), preservar configuraciones anteriores, causalidad y trazabilidad en gráficos, CSV y Scheduler. Coordinar con DATOS-01; no implementado.
+- **WARM-01 (prioridad elevada el 28/12/2026; independiente, no implementado):** siguiente desarrollo funcional prioritario tras HIST-02 y validaciones operativas necesarias de SCHED. Calentamiento previo opcional de indicadores con velas anteriores al inicio operativo; determinar cobertura y estabilización por indicador/temporalidad. Separar datos de cálculo, inicio operativo sin órdenes previas y evaluación/métricas (incluido B&H) en el intervalo solicitado, sin sesgo de anticipación. Preservar configuraciones y resultados históricos sin precalentamiento; asegurar coherencia de gráficos con señales realmente utilizadas, manual, Scheduler y CSV, y trazabilidad de fechas/cobertura. Coordinar con DATOS-01; no modificar únicamente el gráfico ni integrarlo en HIST-02.4.2, concretar diseño y pruebas en su conversación. No implica autorización de despliegue.
 - **HIST-01:** diagnóstico y optimización SQL, métricas nativas persistidas por activo, listado ordenable compacto con resumen fijo, modal de cinco pestañas, agrupación por trade_tag, filtro ACT_SL, posición final, configuración y gráfico independiente. Validados en ENVY y TradingCorePro (commit funcional `d106f3b`); no se reescriben históricos ni cambian reglas de trading. Se preservan trazabilidad, permisos y exportaciones. Validación y respaldo registrados en PROJECT_HANDOFF.md.
 
 ### Entornos y forma de trabajo
