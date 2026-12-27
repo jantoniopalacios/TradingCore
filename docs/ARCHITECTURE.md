@@ -1,6 +1,13 @@
 # Arquitectura de TradingCore
 
 
+## HIST-02.3.C - Ordenación múltiple del historial (validado en ENVY)
+
+- `scenarios/BacktestWeb/static/js/history_sort.js`: comparador sin dependencias, `normalize` limita criterios a columnas visibles y ordenables, elimina duplicados y valida sentido; `advance` incorpora/alterna/desactiva criterios; `compareValues` utiliza valores brutos y fechas ISO, N/D siempre al final, cero válido; `compareRows` aplica criterios sucesivos solo en empate y desempata por símbolo/ID. Pruebas independientes `tests/js/test_history_sort.js` (6 superadas con Node.js en ChatGPT; Node.js no es dependencia de BacktestWeb).
+- `_tab_historial.html`: `historyViewSorts` en memoria por vista, `currentHistorySort` y `applyHistorySort` normalizan usando metadatos de catálogo (`data-sort-kind`) y selección de columnas. Ordenación global de las filas de cada tanda, sin cambiar encabezado/resumen ni datos; cabeceras indican sentido/prioridad, aria-sort solo en criterio principal. Clic en columna no activa sustituye por ascendente; Mayús+clic incorpora al final; clic sobre activa alterna ascendente/descendente/desactivada. Sin criterios, símbolo ascendente implícito.
+- Diálogo Ordenación edita un borrador separado, con prioridad, sentido, Añadir/Quitar, restaurar, cancelar y aplicar. No hay campos name ni cambios de configuración ejecutable. Visibilidad elimina únicamente criterios de columnas ocultas; cambio de vista recupera selección y ordenación independientes. Conserva detalle, gráfico y resumen de toda la tanda. Sin cambios SQL, cálculos, permisos ni Scheduler.
+- Validación ENVY: 767 passed, 25 warnings, 26 subtests; nueve comprobaciones funcionales aprobadas en tanda 3. D (filtrado combinado con contador visible/total, resumen fijo) y E (persistencia de columnas y prioridades por usuario/vista) pendientes; no incorporar fundamentales hasta disponer de datos acreditados.
+
 ## HIST-02.3.B - Visibilidad y orden de columnas (validado en ENVY)
 
 - `_tab_historial.html` incorpora un diálogo generado desde `history_columns` y `history_views`: opciones agrupadas por categoría, catálogo de claves estables, lista de orden editable, borrador con Aplicar/Cancelar y restauración del orden inicial de la vista. Símbolo fijo en primera posición; Gráfico opcional sin perder acceso desde detalle. Sin nombres de campos que se envíen como configuración de estrategia.

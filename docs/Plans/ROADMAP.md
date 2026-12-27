@@ -17,14 +17,14 @@ Alcance funcional aprobado: dos vistas predefinidas y personalizables del mismo 
 | HIST-02.2 | Incorporar MOM, EMA-MOM, periodos, fecha y variaciones a la nueva instantánea; reutilizar cierre existente. | Validado y consolidado en ENVY (32f7fb5) |
 | HIST-02.3 | Vistas personalizables del historial, selector, ordenación y filtrado. | En desarrollo en ENVY |
 | HIST-02.3.A | Modelo común de datos, catálogo extensible de columnas y dos vistas predefinidas. | Validado y consolidado en ENVY (6364628; 763 pruebas) |
-| HIST-02.3.B | Selección, visibilidad y orden de columnas. | Validado en ENVY (765 pruebas); pendiente consolidación |
-| HIST-02.3.C | Ordenación múltiple, prioridades y desactivación individual; recuperar orden por símbolo. | Siguiente subincremento |
-| HIST-02.3.D | Filtros individuales y combinados por columna según tipo y contador de activos visibles. | Pendiente |
+| HIST-02.3.B | Selección, visibilidad y orden de columnas. | Validado y consolidado en ENVY (6e82aac; 765 pruebas) |
+| HIST-02.3.C | Ordenación múltiple, prioridades y desactivación individual; recuperar orden por símbolo. | Validado en ENVY (767 pruebas); pendiente consolidación |
+| HIST-02.3.D | Filtros individuales y combinados por columna según tipo y contador de activos visibles. | Siguiente subincremento |
 | HIST-02.3.E | Persistencia de preferencias por usuario y vista, restauración de valores iniciales y validación de interfaz. | Pendiente |
 | HIST-02.4 | Validar coherencia con detalle, gráficos, ejecuciones manuales y Scheduler; contrastar indicadores en regeneración. | Pendiente |
 | HIST-02.5 | Pruebas, documentación y despliegue autorizado tras validación del piloto. | Pendiente |
 
-Estado (27/12/2026): HIST-02.1 consolidado en `85f5d4a`; HIST-02.2 validado y consolidado en `32f7fb5`, rama feature/hist-02 sincronizada con GitHub (754 passed, 25 warnings, 26 subtests). Tanda 3 de europa: seis activos con indicadores acreditados y Momentum desactivado; SAN.MC coincide con gráfico. Sin migración SQL ni despliegue. HIST-02.3 ampliado y aprobado en `ec9347f`; A validado y consolidado en `6364628` (763 passed, 25 warnings, 26 subtests). B validado en ENVY (765 passed, 25 warnings, 26 subtests): personalización por vista en memoria, seis comprobaciones funcionales aprobadas, detalle y gráfico conservados. Siguiente HIST-02.3.C tras consolidar B; D y E pendientes. No intervenir en TradingCorePro durante el piloto de juan. Ver PROJECT_HANDOFF.md y ARCHITECTURE.md. Mantener todos los IDs y pendientes previos.
+Estado (27/12/2026): HIST-02.1 consolidado en `85f5d4a`; HIST-02.2 validado y consolidado en `32f7fb5`, rama feature/hist-02 sincronizada con GitHub (754 passed, 25 warnings, 26 subtests). Tanda 3 de europa: seis activos con indicadores acreditados y Momentum desactivado; SAN.MC coincide con gráfico. Sin migración SQL ni despliegue. HIST-02.3 ampliado y aprobado en `ec9347f`; A validado y consolidado en `6364628` (763 passed, 25 warnings, 26 subtests). B validado y consolidado en `6e82aac` (765 passed, 25 warnings, 26 subtests). C validado en ENVY (767 passed, 25 warnings, 26 subtests; 6 pruebas JavaScript en ChatGPT): ordenación múltiple independiente por vista, prioridades, desactivación, N/D y nueve comprobaciones funcionales aprobadas. Siguiente HIST-02.3.D tras consolidar C; E pendiente. No intervenir en TradingCorePro durante el piloto de juan. Ver PROJECT_HANDOFF.md y ARCHITECTURE.md. Mantener todos los IDs y pendientes previos.
 
 ## SCHED - Alcance simplificado acordado (24/12/2026)
 

@@ -139,8 +139,8 @@ function ejecutarLimpiezaDatos() {
     .history-view-selector { max-width: 20rem; }
     .history-sort { border: 0; background: transparent; padding: 0; font-size: inherit; font-weight: 600; }
     .history-sort:focus-visible { outline: 2px solid #0d6efd; }
-    .history-assets th[aria-sort="ascending"] .history-sort,
-    .history-assets th[aria-sort="descending"] .history-sort { color: #0d6efd; }
+    .history-assets th[data-sort-priority] .history-sort { color: #0d6efd; }
+    .history-sort-priority { font-size: .75em; font-weight: 700; vertical-align: super; }
     .history-assets .history-symbol { font-size: 13px; }
     .history-assets .history-date-col { min-width: 10rem; padding-left: 1.25rem !important; padding-right: 1rem !important; }
 </style>
@@ -157,6 +157,36 @@ function ejecutarLimpiezaDatos() {
     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#historyColumnsModal">
         <i class="bi bi-layout-three-columns me-1" aria-hidden="true"></i>Columnas
     </button>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#historySortModal">
+        <i class="bi bi-arrow-down-up me-1" aria-hidden="true"></i>Ordenación
+    </button>
+</div>
+<div class="modal fade" id="historySortModal" tabindex="-1" aria-labelledby="historySortTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content shadow">
+            <div class="modal-header py-2">
+                <h5 class="modal-title fs-6" id="historySortTitle">Ordenar activos</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="fw-semibold mb-2" id="historySortViewLabel"></p>
+                <p class="small text-muted mb-2">Los criterios se aplican de arriba abajo a todas las tandas de esta vista. N/D va siempre al final de cada criterio; los empates finales se resuelven por símbolo.</p>
+                <ol class="list-group list-group-numbered mb-3" id="historySortCriteria"></ol>
+                <p id="historySortEmpty" class="small text-muted" hidden>Sin criterios activos: orden ascendente por símbolo.</p>
+                <label class="form-label small fw-semibold" for="historySortAddColumn">Añadir criterio</label>
+                <div class="d-flex gap-2">
+                    <select class="form-select form-select-sm" id="historySortAddColumn"></select>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="historySortAdd">Añadir</button>
+                </div>
+                <p class="small text-muted mt-3 mb-0">Atajo: pulsa una cabecera no ordenada para usarla como único criterio; Mayús+clic la añade al final. En una cabecera activa, cada clic cambia a descendente o desactiva el criterio.</p>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm me-auto" id="historySortReset">Restablecer por símbolo</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary btn-sm" id="historySortApply">Aplicar</button>
+            </div>
+        </div>
+    </div>
 </div>
 <div class="modal fade" id="historyColumnsModal" tabindex="-1" aria-labelledby="historyColumnsTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -178,6 +208,7 @@ function ejecutarLimpiezaDatos() {
                             <div class="form-check">
                                 <input type="checkbox" class="form-check-input" id="historyColumn-{{ column.key }}"
                                        data-history-choice="{{ column.key }}" data-label="{{ column.label }}"
+                                       {% if column.sortable %}data-sort-kind="{{ column.kind }}"{% endif %}
                                        {% if column.key == 'symbol' %}checked disabled{% endif %}>
                                 <label class="form-check-label small" for="historyColumn-{{ column.key }}">{{ column.label }}{% if column.key == 'symbol' %} (fijo){% endif %}</label>
                             </div>
@@ -310,10 +341,11 @@ function ejecutarLimpiezaDatos() {
                                         {% set key = column.key %}
                                         <th scope="col" data-history-column="{{ key }}"
                                             {% if key not in initial_history_columns %}hidden{% endif %}
-                                            {% if column.sortable %}aria-sort="{{ 'ascending' if key == 'symbol' else 'none' }}"{% endif %}
+                                            {% if column.sortable %}data-sort-kind="{{ column.kind }}"{% endif %}
+                                            {% if key == 'symbol' %}aria-sort="ascending" data-sort-priority="1"{% endif %}
                                             {% if key == 'last_change' %}class="text-end history-date-col"{% elif column.kind == 'number' %}class="text-end"{% elif key == 'graph' %}class="text-center"{% endif %}>
                                             {% if column.sortable %}
-                                            <button type="button" class="history-sort" onclick="sortHistoryAssets(this, '{{ key }}', '{{ column.kind }}')" title="Ordenar por {{ column.label }}{% if key == 'closed' %} (operaciones completadas){% endif %}">{{ column.label }} <i class="bi {{ 'bi-sort-alpha-down' if key == 'symbol' else 'bi-arrow-down-up' }} small" aria-hidden="true"></i></button>
+                                            <button type="button" class="history-sort" onclick="sortHistoryAssets(event, '{{ key }}')" title="Ordenar por {{ column.label }}{% if key == 'closed' %} (operaciones completadas){% endif %}; Mayús+clic añade criterio">{{ column.label }} <i class="bi {{ 'bi-sort-down-alt' if key == 'symbol' else 'bi-arrow-down-up' }} small" aria-hidden="true"></i><span class="history-sort-priority ms-1" aria-hidden="true" {% if key != 'symbol' %}hidden{% endif %}>{% if key == 'symbol' %}1{% endif %}</span></button>
                                             {% else %}{{ column.label }}{% endif %}
                                         </th>
                                         {% endfor %}
@@ -397,6 +429,7 @@ function ejecutarLimpiezaDatos() {
     </table>
 </div>
 
+<script src="{{ url_for('static', filename='js/history_sort.js') }}"></script>
 <script>
 function openHistoryAsset(event, row) {
     if (event.target.closest('button, a')) return;
@@ -406,43 +439,65 @@ function historyCell(row, key) {
     return Array.from(row.cells).find(cell => cell.dataset.historyColumn === key);
 }
 
-function sortHistoryTable(table, column, kind, ascending) {
-    const body = table.querySelector('[data-history-rows]');
-    const rows = Array.from(body.rows);
-    const symbolOrder = (a, b) => a.dataset.symbol.localeCompare(b.dataset.symbol, 'es', {numeric: true});
-    rows.sort((a, b) => {
-        const x = historyCell(a, column)?.dataset.sort || '';
-        const y = historyCell(b, column)?.dataset.sort || '';
-        if (!x || !y) return x === y ? symbolOrder(a, b) : (!x ? 1 : -1);
-        const order = kind === 'number' ? Number(x) - Number(y) : x.localeCompare(y, 'es', {numeric: true});
-        return order ? (ascending ? order : -order) : symbolOrder(a, b);
-    });
-    rows.forEach(row => body.appendChild(row));
-    table.querySelectorAll('th[aria-sort]').forEach(header => {
-        const selected = header.dataset.historyColumn === column;
-        header.setAttribute('aria-sort', selected ? (ascending ? 'ascending' : 'descending') : 'none');
-        const icon = header.querySelector('.history-sort i');
-        if (icon) icon.className = selected
-            ? `bi ${ascending ? 'bi-sort-down-alt' : 'bi-sort-down'} small`
-            : 'bi bi-arrow-down-up small';
-    });
-}
-
-function sortHistoryAssets(button, column, kind) {
-    const th = button.closest('th');
-    sortHistoryTable(th.closest('table'), column, kind, th.getAttribute('aria-sort') !== 'ascending');
-}
-
 // Preferencias de presentacion independientes por vista, solo en memoria.
 const historyViewColumns = new Map();
+const historyViewSorts = new Map();
+
+function currentHistorySort(option) {
+    return HistorySort.normalize(
+        historyViewSorts.get(option.value) || HistorySort.defaultCriteria(),
+        currentHistoryColumns(option), historySortKinds);
+}
+
+function sortHistoryTable(table, criteria) {
+    const body = table.querySelector('[data-history-rows]');
+    const rows = Array.from(body.rows);
+    rows.sort((a, b) => HistorySort.compareRows(a, b, criteria, historySortKinds,
+        (row, key) => historyCell(row, key)?.dataset.sort,
+        row => row.dataset.symbol, row => row.dataset.resultId));
+    rows.forEach(row => body.appendChild(row));
+    table.querySelectorAll('th[data-sort-kind]').forEach(header => {
+        const key = header.dataset.historyColumn;
+        const index = criteria.findIndex(item => item.key === key);
+        const item = criteria[index];
+        const control = header.querySelector('.history-sort');
+        const label = historyColumnChoices.get(key).dataset.label;
+        const direction = item?.direction === 'asc' ? 'ascendente' : 'descendente';
+        // aria-sort solo en el criterio principal; los demas se anuncian en su boton.
+        if (index === 0) header.setAttribute('aria-sort', item.direction === 'asc' ? 'ascending' : 'descending');
+        else header.removeAttribute('aria-sort');
+        if (item) header.dataset.sortPriority = String(index + 1);
+        else delete header.dataset.sortPriority;
+        const icon = control.querySelector('i');
+        icon.className = item ? `bi ${item.direction === 'asc' ? 'bi-sort-down-alt' : 'bi-sort-down'} small` : 'bi bi-arrow-down-up small';
+        const priority = control.querySelector('.history-sort-priority');
+        priority.hidden = !item;
+        priority.textContent = item ? String(index + 1) : '';
+        const status = item ? `Prioridad ${index + 1}, ${direction}` : 'Sin criterio activo';
+        const description = `${label}${key === 'closed' ? ' (operaciones completadas)' : ''}: ${status}`;
+        control.title = description + '. Clic: ordenar/cambiar/desactivar. Mayús+clic añade criterio.';
+        control.setAttribute('aria-label', description);
+    });
+}
+
+function applyHistorySort(criteria) {
+    const option = historyColumnsSelector.selectedOptions[0];
+    const valid = HistorySort.normalize(criteria, currentHistoryColumns(option), historySortKinds);
+    historyViewSorts.set(option.value, valid);
+    document.querySelectorAll('.history-assets').forEach(table => sortHistoryTable(table, valid));
+}
+
+function sortHistoryAssets(event, key) {
+    const option = historyColumnsSelector.selectedOptions[0];
+    applyHistorySort(HistorySort.advance(currentHistorySort(option), key, event.shiftKey));
+}
 
 function currentHistoryColumns(option) {
     return (historyViewColumns.get(option.value) || option.dataset.columns.split(',')).slice();
 }
 
-function applyHistoryColumns(visible, resetSort = false) {
+function applyHistoryColumns(visible) {
     document.querySelectorAll('.history-assets').forEach(table => {
-        const sorted = table.querySelector('th[aria-sort="ascending"], th[aria-sort="descending"]');
         // La misma fila y las mismas celdas: solo cambiar su orden y visibilidad.
         Array.from(table.rows).forEach(row => {
             const cells = Array.from(row.cells);
@@ -459,22 +514,23 @@ function applyHistoryColumns(visible, resetSort = false) {
                 row.appendChild(cell);
             });
         });
-        // Conservar la ordenacion simple si todavia se ve su columna.
-        if (resetSort || !sorted || !visible.includes(sorted.dataset.historyColumn)) {
-            sortHistoryTable(table, 'symbol', 'text', true);
-        }
     });
+    // Eliminar solo criterios ocultos; conservar sentido y prioridad de los restantes.
+    applyHistorySort(currentHistorySort(historyColumnsSelector.selectedOptions[0]));
 }
 
 function selectHistoryView(select) {
     const option = select.selectedOptions[0];
-    if (option) applyHistoryColumns(currentHistoryColumns(option), true);
+    if (option) applyHistoryColumns(currentHistoryColumns(option));
 }
 
 const historyColumnsModal = document.getElementById('historyColumnsModal');
 const historyColumnsSelector = document.getElementById('historyViewSelector');
 const historyColumnChoices = new Map(Array.from(historyColumnsModal.querySelectorAll('[data-history-choice]'),
     input => [input.dataset.historyChoice, input]));
+const historySortKinds = new Map(Array.from(historyColumnChoices)
+    .filter(([, input]) => input.dataset.sortKind)
+    .map(([key, input]) => [key, input.dataset.sortKind]));
 const historyColumnOrder = document.getElementById('historyColumnOrder');
 const historyColumnUp = document.getElementById('historyColumnUp');
 const historyColumnDown = document.getElementById('historyColumnDown');
@@ -551,6 +607,97 @@ document.getElementById('historyColumnsApply').addEventListener('click', () => {
     applyHistoryColumns(visible);
     bootstrap.Modal.getOrCreateInstance(historyColumnsModal).hide();
 });
+
+const historySortModal = document.getElementById('historySortModal');
+const historySortCriteria = document.getElementById('historySortCriteria');
+const historySortAddColumn = document.getElementById('historySortAddColumn');
+const historySortAdd = document.getElementById('historySortAdd');
+let historySortDraft = [];
+let historySortDraftView = null;
+
+function historySortOption(value, label) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    return option;
+}
+
+function renderHistorySortDraft(focusKey = null) {
+    const visible = currentHistoryColumns(historyColumnsSelector.selectedOptions[0]);
+    historySortDraft = HistorySort.normalize(historySortDraft, visible, historySortKinds);
+    historySortCriteria.replaceChildren();
+    let focusTarget = null;
+    historySortDraft.forEach((item, index) => {
+        const row = document.createElement('li');
+        row.className = 'list-group-item d-flex align-items-center gap-2 flex-wrap';
+        const label = document.createElement('span');
+        label.className = 'fw-semibold small flex-grow-1';
+        label.textContent = historyColumnChoices.get(item.key).dataset.label;
+        const direction = document.createElement('select');
+        direction.className = 'form-select form-select-sm w-auto';
+        direction.setAttribute('aria-label', 'Sentido de ' + label.textContent);
+        direction.append(historySortOption('asc', 'Ascendente'), historySortOption('desc', 'Descendente'));
+        direction.value = item.direction;
+        direction.addEventListener('change', () => { item.direction = direction.value; });
+        if (item.key === focusKey) focusTarget = direction;
+        row.append(label, direction);
+        for (const [offset, text, disabled] of [
+            [-1, 'Subir', index === 0], [1, 'Bajar', index === historySortDraft.length - 1],
+            [0, 'Quitar', false],
+        ]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-outline-secondary btn-sm';
+            button.textContent = text;
+            button.setAttribute('aria-label', text + ' ' + label.textContent);
+            button.disabled = disabled;
+            button.addEventListener('click', () => {
+                if (offset === 0) historySortDraft.splice(index, 1);
+                else {
+                    const next = index + offset;
+                    [historySortDraft[index], historySortDraft[next]] = [historySortDraft[next], historySortDraft[index]];
+                }
+                renderHistorySortDraft(item.key);
+            });
+            row.appendChild(button);
+        }
+        historySortCriteria.appendChild(row);
+    });
+    document.getElementById('historySortEmpty').hidden = historySortDraft.length !== 0;
+    const available = visible.filter(key => historySortKinds.has(key) &&
+        !historySortDraft.some(item => item.key === key));
+    historySortAddColumn.replaceChildren(...available.map(key =>
+        historySortOption(key, historyColumnChoices.get(key).dataset.label)));
+    historySortAddColumn.disabled = historySortAdd.disabled = !available.length;
+    if (focusKey) (focusTarget || (available.length ? historySortAddColumn :
+        document.getElementById('historySortReset'))).focus();
+}
+
+historySortModal.addEventListener('show.bs.modal', () => {
+    const option = historyColumnsSelector.selectedOptions[0];
+    historySortDraftView = option.value;
+    historySortDraft = currentHistorySort(option);
+    document.getElementById('historySortViewLabel').textContent = option.textContent.trim();
+    renderHistorySortDraft();
+});
+historySortAdd.addEventListener('click', () => {
+    const key = historySortAddColumn.value;
+    if (!key || historySortDraft.some(item => item.key === key)) return;
+    historySortDraft.push({key, direction: 'asc'});
+    renderHistorySortDraft(key);
+});
+document.getElementById('historySortReset').addEventListener('click', () => {
+    historySortDraft = HistorySort.defaultCriteria();
+    renderHistorySortDraft('symbol');
+});
+document.getElementById('historySortApply').addEventListener('click', () => {
+    if (historySortDraftView !== historyColumnsSelector.value) return;
+    applyHistorySort(historySortDraft);
+    bootstrap.Modal.getOrCreateInstance(historySortModal).hide();
+});
+
+// Alinear el estado inicial con el mismo comparador que las acciones posteriores.
+selectHistoryView(historyColumnsSelector);
 </script>
 
 <style>

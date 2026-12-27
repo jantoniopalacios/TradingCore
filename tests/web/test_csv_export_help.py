@@ -212,6 +212,61 @@ def test_history_column_editor_is_catalog_driven_and_not_strategy_config(user):
             assert attrs["type"] == "button"
 
 
+@pytest.mark.parametrize("user", ["alice", "admin"])
+def test_history_sort_editor_uses_only_sortable_catalog_keys(user):
+    from html.parser import HTMLParser
+    from types import SimpleNamespace
+    from scenarios.BacktestWeb.history_summary import asset_summary, batch_summary
+
+    class SortMarkup(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.choices = {}
+            self.headers = {}
+            self.controls = {}
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if "data-history-choice" in attrs:
+                self.choices[attrs["data-history-choice"]] = attrs.get("data-sort-kind")
+            if tag == "th" and "data-history-column" in attrs:
+                self.headers[attrs["data-history-column"]] = attrs
+            if attrs.get("id") in ("historySortAddColumn", "historySortAdd",
+                                   "historySortReset", "historySortApply"):
+                self.controls[attrs["id"]] = (tag, attrs)
+
+    env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
+    env.globals["url_for"] = lambda endpoint, **kwargs: "/" + kwargs.get("filename", endpoint)
+    record = dict(id=19, symbol="SAN.MC", intervalo="1d", return_pct=1, sharpe_ratio=1,
+                  max_drawdown=-1, win_rate=0, total_trades=0, profit_factor=0,
+                  execution_model_label="Close/Open")
+    record["history_summary"] = asset_summary(SimpleNamespace(**record), {}, None)
+    record["history_row"] = project_history_row(record["history_summary"], None, symbol=record["symbol"])
+    tanda = dict(activos=[record], summary=batch_summary([record["history_summary"]]),
+                 fecha="2026-12-24", titulo_estrategia="EMA", usuario_nombre=user,
+                 id_tanda=9, usuario_id=2, diagnostico_lote=None)
+    page = env.get_template("_tab_historial.html").render(
+        session={"user_mode": user}, registros={9: tanda}, **history_context())
+    parser = SortMarkup()
+    parser.feed(page)
+    assert page.count('id="historySortModal"') == 1
+    assert 'data-bs-target="#historySortModal"' in page
+    assert '<script src="/js/history_sort.js"></script>' in page
+    assert page.index('/js/history_sort.js') < page.index('function sortHistoryTable')
+    for column in HISTORY_COLUMNS:
+        key = column["key"]
+        kind = column["kind"] if column["sortable"] else None
+        assert parser.choices[key] == kind
+        assert parser.headers[key].get("data-sort-kind") == kind
+        assert parser.headers[key].get("aria-sort") == ("ascending" if key == "symbol" else None)
+        assert parser.headers[key].get("data-sort-priority") == ("1" if key == "symbol" else None)
+    assert len(parser.controls) == 4
+    for tag, attrs in parser.controls.values():
+        assert "name" not in attrs
+        if tag == "button":
+            assert attrs["type"] == "button"
+
+
 DYNAMIC_SAMPLE_COLUMNS = """
 END_DATE
 _FULL_EQUITY
