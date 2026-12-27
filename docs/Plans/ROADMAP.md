@@ -1,23 +1,30 @@
 # Hoja de ruta de TradingCore
 
-## HIST-02 - Información técnica y operativa en el historial SQL (26/12/2026)
+## HIST-02 - Información técnica y operativa en el historial SQL (ampliado el 27/12/2026)
 
-Alcance funcional aprobado: dos vistas del mismo historial, sin duplicar resultados ni perder las prestaciones de HIST-01. Desarrollo prioritario en ENVY mientras se espera la validación automática de SCHED-03.C; no intervenir en TradingCorePro durante el piloto.
+Alcance funcional aprobado: dos vistas predefinidas y personalizables del mismo historial, sin duplicar resultados ni perder las prestaciones de HIST-01. Desarrollo prioritario en ENVY mientras se espera la validación automática de SCHED-03.C; no intervenir en TradingCorePro durante el piloto.
 
 - Seguimiento de activos: símbolo, último cierre analizado, MOM y EMA-MOM con dirección respecto a la vela anterior, diferencia MOM menos EMA-MOM (pp), rentabilidad, último cambio, estado/unidades, SL vigente, distancia porcentual al SL y gráfico.
 - Evaluación de estrategias: conservar rentabilidad, B&H, diferencia B&H, Sharpe, Max DD, Profit Factor, operaciones cerradas y Win Rate, además de los accesos existentes. Renombrar OPS. a Cerradas. Cero cierres y PF/Win Rate N/D son coherentes cuando solo hay posiciones abiertas; no se ha identificado una incidencia por ese motivo.
-- Selector global, preferencia por usuario (seguimiento como valor inicial propuesto), ordenación y conservación de resúmenes, detalle y gráfico. Mismas tandas para ejecuciones manuales y automáticas.
+- Selector global, preferencia por usuario (Seguimiento como valor inicial propuesto), catálogo común de columnas, personalización por vista, visibilidad y orden de columnas, ordenación múltiple y filtros individuales combinables. Mantener símbolo identificable, resumen fijo, detalle y gráfico accesibles, contador visible/total y limpieza/restauración explícita. Los filtros no modifican tandas ni el significado del resumen completo; un resumen filtrado independiente será una decisión posterior. Mismas tandas para ejecuciones manuales y automáticas.
+- Catálogo ampliable por categorías técnica, operativa y evaluación, con identificador estable, nombre, tipo, unidad, origen, formato y capacidades de ordenación/filtrado. Valores brutos separados de presentación y dirección; distinguir N/D de cero. Preferencias por usuario y vista para columnas y ordenación; filtros temporales de sesión. Separar preferencias de interfaz de configuración ejecutable, Scheduler y resultados SQL.
+- Extensibilidad futura a fundamentales: EPS, LTM EPS y variación, PER, PER M5Y, margen de seguridad, Full Ratio y trazabilidad. No implementar ni poblar estos datos en HIST-02.3. Aplicar disponibilidad temporal y prevención de look-ahead, continuidad, vigencia y suficiencia de FUND-02; no usar datos actuales para rellenar históricos. Coordinar con FUND-01A y CARTERA-02; estudiar disponibilidad independientemente del filtro fundamental en un desarrollo posterior.
 - Persistir valores de la última vela analizada, fecha, periodos y variaciones cuando estén disponibles. HIST-02.2 implementa `_history_indicators` reutilizando el cálculo del gráfico incluso con Momentum desactivado; cierre y estado final ya acreditados en _execution_state. No alterar señales, filtros, calentamiento ni reglas de trading. No recalcular históricos al consultarlos ni inventar valores ausentes; conservar N/D y distinguir cero de ausencia.
 
 | Incremento | Alcance | Estado |
 |---|---|---|
 | HIST-02.1 | Revisar código real, disponibilidad, procedencia y persistencia de indicadores finales. | Concluido, diseño aprobado |
-| HIST-02.2 | Incorporar MOM, EMA-MOM, periodos, fecha y variaciones a la nueva instantánea; reutilizar cierre existente. | Validado en ENVY; pendiente consolidación |
-| HIST-02.3 | Implementar las dos vistas, selector y ordenación. | Siguiente incremento |
+| HIST-02.2 | Incorporar MOM, EMA-MOM, periodos, fecha y variaciones a la nueva instantánea; reutilizar cierre existente. | Validado y consolidado en ENVY (32f7fb5) |
+| HIST-02.3 | Vistas personalizables del historial, selector, ordenación y filtrado. | Plan ampliado y aprobado; siguiente incremento |
+| HIST-02.3.A | Modelo común de datos, catálogo extensible de columnas y dos vistas predefinidas. | Siguiente subincremento |
+| HIST-02.3.B | Selección, visibilidad y orden de columnas. | Pendiente |
+| HIST-02.3.C | Ordenación múltiple, prioridades y desactivación individual; recuperar orden por símbolo. | Pendiente |
+| HIST-02.3.D | Filtros individuales y combinados por columna según tipo y contador de activos visibles. | Pendiente |
+| HIST-02.3.E | Persistencia de preferencias por usuario y vista, restauración de valores iniciales y validación de interfaz. | Pendiente |
 | HIST-02.4 | Validar coherencia con detalle, gráficos, ejecuciones manuales y Scheduler; contrastar indicadores en regeneración. | Pendiente |
 | HIST-02.5 | Pruebas, documentación y despliegue autorizado tras validación del piloto. | Pendiente |
 
-Estado (26/12/2026): HIST-02.1 consolidado en `85f5d4a`; HIST-02.2 validado en rama feature/hist-02 sobre ese commit (754 passed, 25 warnings, 26 subtests). Tanda 3 de europa: seis activos con indicadores acreditados y Momentum desactivado; SAN.MC coincide con gráfico. Sin migración SQL ni despliegue. Continuar con HIST-02.3 tras consolidar cambios autorizados; no intervenir en TradingCorePro durante el piloto de juan. Ver PROJECT_HANDOFF.md y ARCHITECTURE.md. Mantener todos los IDs y pendientes previos.
+Estado (27/12/2026): HIST-02.1 consolidado en `85f5d4a`; HIST-02.2 validado y consolidado en `32f7fb5`, rama feature/hist-02 sincronizada con GitHub (754 passed, 25 warnings, 26 subtests). Tanda 3 de europa: seis activos con indicadores acreditados y Momentum desactivado; SAN.MC coincide con gráfico. Sin migración SQL ni despliegue. HIST-02.3 ampliado y aprobado por el responsable; iniciar HIST-02.3.A. No intervenir en TradingCorePro durante el piloto de juan. Ver PROJECT_HANDOFF.md y ARCHITECTURE.md. Mantener todos los IDs y pendientes previos.
 
 ## SCHED - Alcance simplificado acordado (24/12/2026)
 
