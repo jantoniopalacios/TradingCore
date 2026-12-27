@@ -29,7 +29,8 @@ def test_historial_template_keeps_actions_and_count():
     assert "main.export_tanda" in template
     assert "confirmDelete(" in template
     assert "datos.ultima_operacion_fecha" not in template
-    assert "r.ultima_operacion_fecha" in template
+    assert "hist_date(value, r.intervalo" in template
+    assert "data-history-column" in template
 
 
 def test_execution_model_selected_and_runtime_metadata_not_user_config():

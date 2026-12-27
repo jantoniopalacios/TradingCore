@@ -4,6 +4,16 @@ from jinja2 import Environment, FileSystemLoader
 import pytest
 
 TEMPLATES = Path(__file__).resolve().parents[2] / "scenarios" / "BacktestWeb" / "templates"
+
+from scenarios.BacktestWeb.history_columns import (
+    DEFAULT_HISTORY_VIEW, HISTORY_COLUMNS, HISTORY_VIEWS, project_history_row,
+)
+
+
+def history_context():
+    return dict(history_columns=HISTORY_COLUMNS, history_views=HISTORY_VIEWS,
+                default_history_view=DEFAULT_HISTORY_VIEW)
+
 COLUMNS = ['Activo', 'Tipo', 'Fecha', 'Entrada', 'Salida', 'PnL_Abs', 'Retorno_Pct', 'Trigger', 'Signal_Context', 'EPS_Diluido', 'LTM_EPS', 'LTM_EPS_Pct', 'PER', 'PER_M5Y', 'PER_vs_M5Y_Pct', 'MoS', 'Full_Ratio', 'Fund_Fecha_Publicacion', 'Fund_Proveedor', 'Fund_Antiguedad_Dias', 'Fund_Estado', 'Fund_Observaciones', 'Fund_Precio_Referencia', 'Fund_Fecha_Precio']
 
 COLUMNS += ['Momentum', 'Momentum_EMA', 'Momentum_Diferencia', 'Momentum_Variacion', 'Momentum_EMA_Variacion', 'Momentum_Periodo', 'Momentum_EMA_Periodo', 'Momentum_Fecha_Referencia', 'Momentum_Origen']
@@ -35,10 +45,12 @@ def test_historial_help_and_download_links(user):
     from scenarios.BacktestWeb.history_summary import asset_summary, batch_summary
     record['profit_factor'] = 1.5
     record['history_summary'] = asset_summary(SimpleNamespace(**record), {}, None)
+    record['history_row'] = project_history_row(record['history_summary'], None,
+                                                symbol=record['symbol'])
     tanda = dict(activos=[record], summary=batch_summary([record['history_summary']]), fecha="2025-06-15", titulo_estrategia="EMA",
                  usuario_nombre=user, id_tanda=7, usuario_id=2, diagnostico_lote=None)
     rendered = env.get_template("_tab_historial.html").render(
-        session={"user_mode": user}, registros={7: tanda})
+        session={"user_mode": user}, registros={7: tanda}, **history_context())
     assert 'history-assets-scroll' in rendered
     assert 'data-history-rows' in rendered
     assert 'N/D' in rendered
@@ -65,22 +77,94 @@ def test_history_compact_display_preserves_stop_and_intraday_time():
                  ultima_operacion_fecha=date, ultima_operacion_tipo='Dentro',
                  execution_model_label='Close/Open (test)', execution_state=state)
         r['history_summary'] = asset_summary(SimpleNamespace(**r), {}, state)
+        r['history_row'] = project_history_row(r['history_summary'], state, symbol=symbol,
+                                               last_change=date, legacy_position='Dentro')
         assets.append(r)
     tanda = dict(activos=assets, summary=batch_summary([r['history_summary'] for r in assets]),
                  fecha='2026-12-22', titulo_estrategia='EMA', usuario_nombre='alice',
                  id_tanda=9, usuario_id=1, diagnostico_lote=None)
     template = env.get_template('_tab_historial.html')
-    rendered = template.render(session={'user_mode': 'alice'}, registros={9:tanda})
+    rendered = template.render(session={'user_mode': 'alice'}, registros={9:tanda}, **history_context())
     assert rendered.count('Close/Open (test)') == 1
     assert rendered.count('Estado final simulado') == 1
     assert 'SL 4.15</span>' in rendered and 'SL registrado: 4.1453999999999995' in rendered
     assert 'class="small text-muted text-end history-date-col"' in rendered
     assert 'class="text-end history-date-col"' in rendered
-    assert '>2026-12-15</td>' in rendered and '>2026-12-16 00:00:00</td>' in rendered
+    import re
+    assert re.search(r'>\s*2026-12-15\s*</td>', rendered)
+    assert re.search(r'>\s*2026-12-16 00:00:00\s*</td>', rendered)
+    assert rendered.count('class="history-asset-row"') == 2
+    assert 'id="historyViewSelector"' in rendered
+    assert 'Seguimiento de activos' in rendered and 'Evaluación de estrategias' in rendered
+    assert 'CERRADAS' in rendered and 'OPS.' not in rendered
     assert rendered.index('data-symbol="AAA"') < rendered.index('data-symbol="ZZZ"')
     assets[0]['execution_model_label'] = 'Close/Close (test)'
-    rendered = template.render(session={'user_mode': 'alice'}, registros={9:tanda})
+    rendered = template.render(session={'user_mode': 'alice'}, registros={9:tanda}, **history_context())
     assert 'Close/Open (test)' in rendered and 'Close/Close (test)' in rendered
+
+
+@pytest.mark.parametrize("view", ["tracking", "evaluation"])
+def test_history_views_use_same_row_and_accredited_direction(view):
+    from html.parser import HTMLParser
+    from types import SimpleNamespace
+    import pandas as pd
+    from scenarios.BacktestWeb.history_summary import asset_summary, batch_summary
+    from trading_engine.core.history_indicators import HISTORY_INDICATORS_KEY, capture_history_indicators
+
+    class HistoryTable(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.sections = {"thead": [], "tbody": [], "tfoot": []}
+            self.current = None
+            self.in_asset = False
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "table" and "history-assets" in attrs.get("class", "").split():
+                self.in_asset = True
+            if self.in_asset and tag in self.sections:
+                self.current = tag
+            if self.in_asset and tag in ("td", "th") and "data-history-column" in attrs:
+                self.sections[self.current].append(attrs)
+
+        def handle_endtag(self, tag):
+            if self.in_asset and tag == "table":
+                self.in_asset = False
+
+    record = dict(id=19, symbol="SAN.MC", intervalo="1d", return_pct=1, sharpe_ratio=1,
+                  max_drawdown=-1, win_rate=0, total_trades=0, profit_factor=0,
+                  execution_model_label="Close/Open")
+    close = pd.Series([100, 103, 105, 101, 109, 110],
+                      index=pd.date_range("2026-01-01", periods=6))
+    snapshot = capture_history_indicators(close, 2, 2)
+    state = dict(as_of=snapshot["as_of"], last_close=110,
+                 open_positions=[dict(tag="T1", size=20, stop=95)], pending_signals=[])
+    params = {HISTORY_INDICATORS_KEY: snapshot, "momentum_period": 2, "momentum_ema_period": 2}
+    summary = asset_summary(SimpleNamespace(**record), params, state)
+    record["history_summary"] = summary
+    record["history_row"] = project_history_row(summary, state, symbol=record["symbol"])
+    tanda = dict(activos=[record], summary=batch_summary([summary]), fecha="2026-01-06",
+                 titulo_estrategia="EMA", usuario_nombre="alice", id_tanda=9, usuario_id=2,
+                 diagnostico_lote=None)
+    env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
+    env.globals["url_for"] = lambda endpoint, **kwargs: "/" + endpoint
+    page = env.get_template("_tab_historial.html").render(
+        session={"user_mode": "alice"}, registros={9: tanda},
+        **dict(history_context(), default_history_view=view))
+    parser = HistoryTable()
+    parser.feed(page)
+    for section in parser.sections.values():
+        assert len(section) == len(HISTORY_COLUMNS)
+        keys = [cell["data-history-column"] for cell in section if "hidden" not in cell]
+        assert keys == list(HISTORY_VIEWS[view]["columns"])
+    cells = {cell["data-history-column"]: cell for cell in parser.sections["tbody"]}
+    assert float(cells["momentum"]["data-sort"]) == snapshot["momentum"]
+    assert cells["momentum"]["data-direction"] == ("up" if snapshot["momentum_change_pp"] > 0 else "down")
+    assert float(cells["stop_distance"]["data-sort"]) == 100 * 15 / 110
+    assert cells["closed"]["data-sort"] == "0"
+    assert cells["profit_factor"]["data-sort"] == ""
+    assert cells["win_rate_pct"]["data-sort"] == ""
+    assert page.count('data-symbol="SAN.MC"') == 1
 
 
 DYNAMIC_SAMPLE_COLUMNS = """

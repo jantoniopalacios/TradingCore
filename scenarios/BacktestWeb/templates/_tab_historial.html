@@ -135,6 +135,8 @@ function ejecutarLimpiezaDatos() {
     .history-assets thead th { position: sticky; top: 0; z-index: 2; background: #e9ecef; }
     .history-assets tfoot td { position: sticky; bottom: 0; z-index: 2; background: #e9ecef; }
     .history-assets .history-asset-row { cursor: pointer; }
+    .history-assets [hidden] { display: none !important; }
+    .history-view-selector { max-width: 20rem; }
     .history-sort { border: 0; background: transparent; padding: 0; font-size: inherit; font-weight: 600; }
     .history-sort:focus-visible { outline: 2px solid #0d6efd; }
     .history-assets th[aria-sort="ascending"] .history-sort,
@@ -142,6 +144,17 @@ function ejecutarLimpiezaDatos() {
     .history-assets .history-symbol { font-size: 13px; }
     .history-assets .history-date-col { min-width: 10rem; padding-left: 1.25rem !important; padding-right: 1rem !important; }
 </style>
+{% set initial_history_columns = history_views[default_history_view]['columns'] %}
+<div class="d-flex flex-wrap gap-2 align-items-center px-3 py-2 border-bottom">
+    <label class="small fw-semibold" for="historyViewSelector">Vista del historial</label>
+    <select class="form-select form-select-sm history-view-selector" id="historyViewSelector"
+            onchange="selectHistoryView(this)">
+        {% for key, view in history_views.items() %}
+        <option value="{{ key }}" data-columns="{{ view['columns']|join(',') }}"
+                {% if key == default_history_view %}selected{% endif %}>{{ view.label }}</option>
+        {% endfor %}
+    </select>
+</div>
 <div class="table-responsive">
     <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
         <thead class="table-dark">
@@ -243,59 +256,89 @@ function ejecutarLimpiezaDatos() {
                             <table class="table table-sm table-hover align-middle history-assets mb-0">
                                 <thead>
                                     <tr>
-                                        {% for label, kind in [('SÍMBOLO','text'),('RENT.','number'),('B&H','number'),('Δ B&H (pp)','number'),('SHARPE','number'),('MAX DD','number'),('PF','number'),('OPS.','number'),('WIN RATE','number'),('ÚLTIMO CAMBIO','text'),('ESTADO','text')] %}
-                                        <th scope="col" aria-sort="{{ 'ascending' if loop.first else 'none' }}" class="{{ 'text-end history-date-col' if label == 'ÚLTIMO CAMBIO' else ('text-end' if kind == 'number' else '') }}">
-                                            <button type="button" class="history-sort" onclick="sortHistoryAssets(this, {{ loop.index0 }}, '{{ kind }}')" title="Ordenar por {{ label }}">{{ label }} <i class="bi {{ 'bi-sort-alpha-down' if loop.first else 'bi-arrow-down-up' }} small" aria-hidden="true"></i></button>
+                                        {% for column in history_columns %}
+                                        {% set key = column.key %}
+                                        <th scope="col" data-history-column="{{ key }}"
+                                            {% if key not in initial_history_columns %}hidden{% endif %}
+                                            {% if column.sortable %}aria-sort="{{ 'ascending' if key == 'symbol' else 'none' }}"{% endif %}
+                                            {% if key == 'last_change' %}class="text-end history-date-col"{% elif column.kind == 'number' %}class="text-end"{% elif key == 'graph' %}class="text-center"{% endif %}>
+                                            {% if column.sortable %}
+                                            <button type="button" class="history-sort" onclick="sortHistoryAssets(this, '{{ key }}', '{{ column.kind }}')" title="Ordenar por {{ column.label }}{% if key == 'closed' %} (operaciones completadas){% endif %}">{{ column.label }} <i class="bi {{ 'bi-sort-alpha-down' if key == 'symbol' else 'bi-arrow-down-up' }} small" aria-hidden="true"></i></button>
+                                            {% else %}{{ column.label }}{% endif %}
                                         </th>
                                         {% endfor %}
-                                        <th scope="col" class="text-center">GRÁFICO</th>
                                     </tr>
                                 </thead>
                                 <tbody data-history-rows>
                                     {% for r in datos.activos|sort(attribute='symbol') %}
                                     {% set h = r.history_summary %}
                                     <tr class="history-asset-row" data-result-id="{{ r.id }}" data-symbol="{{ r.symbol }}" data-detail-url="{{ url_for('main.history_detail', reg_id=r.id) }}" onclick="openHistoryAsset(event, this)">
-                                        <td data-sort="{{ r.symbol }}">
-                                            <button type="button" class="btn btn-link fw-bold text-decoration-none p-0 history-symbol" onclick="openHistoryDetail(this.closest('tr'))" title="Ver detalle de {{ r.symbol }}">{{ r.symbol }}</button>
-                                            {% if not h.accredited %}<span class="text-muted" title="Histórico sin instantánea de métricas">*</span>{% endif %}
-                                            {% if model_labels|length != 1 %}<div class="text-muted small">{{ r.execution_model_label|default('Modelo no registrado', true) }}</div>{% endif %}
+                                        {% set row = r.history_row %}
+                                        {% set values = row['values'] %}
+                                        {% for column in history_columns %}
+                                        {% set key = column.key %}
+                                        {% set value = values[key] %}
+                                        {% set direction = row.directions.get(key) %}
+                                        <td data-history-column="{{ key }}" data-sort="{{ value if value is not none else '' }}"
+                                            {% if key not in initial_history_columns %}hidden{% endif %}
+                                            {% if column.color == 'direction' %}data-direction="{{ direction or '' }}"{% endif %}
+                                            {% if key == 'last_change' %}class="small text-muted text-end history-date-col"
+                                            {% elif key == 'graph' %}class="text-center"
+                                            {% elif column.kind == 'number' %}class="text-end {{ hist_color(value) if column.color == 'value' else (hist_color(row.changes.get(key)) if column.color == 'direction' else '') }}"{% endif %}
+                                            {% if key == 'last_close' and row.as_of %}title="Última vela: {{ row.as_of }}"{% endif %}
+                                            {% if column.color == 'direction' and row.indicator_as_of %}title="{{ column.label }} ({{ row.momentum_period if key == 'momentum' else row.momentum_ema_period }}); vela: {{ row.indicator_as_of }}; variación: {{ row.changes[key] if row.changes[key] is not none else 'N/D' }} pp"{% endif %}>
+                                            {% if key == 'symbol' %}
+                                                <button type="button" class="btn btn-link fw-bold text-decoration-none p-0 history-symbol" onclick="openHistoryDetail(this.closest('tr'))" title="Ver detalle de {{ r.symbol }}">{{ r.symbol }}</button>
+                                                {% if not h.accredited %}<span class="text-muted" title="Histórico sin instantánea de métricas">*</span>{% endif %}
+                                                {% if model_labels|length != 1 %}<div class="text-muted small">{{ r.execution_model_label|default('Modelo no registrado', true) }}</div>{% endif %}
+                                            {% elif key == 'last_change' %}
+                                                {{- hist_date(value, r.intervalo|default('')) -}}
+                                            {% elif key == 'position' %}
+                                                {% if value is not none %}<span class="badge {{ 'bg-success' if value == 'Dentro' else 'bg-secondary' }}">{{ value }}</span>
+                                                {% else %}<span class="text-muted">N/D</span>{% endif %}
+                                                {% if row.position_accredited %}
+                                                    {% for position in row.positions %}<div class="small">{{ position.size|int if position.size is not none and position.size == (position.size|int) else (position.size if position.size is not none else 'N/D') }} uds.</div>{% endfor %}
+                                                    {% for signal in row.pending_signals %}<div class="small text-warning-emphasis">{{ signal }} pendiente</div>{% endfor %}
+                                                    {% if datos.summary.state_count != num_activos %}<div class="small text-muted">Simulado</div>{% endif %}
+                                                {% else %}<div class="small text-muted">Sin estado final acreditado</div>{% endif %}
+                                            {% elif key == 'stop_loss' %}
+                                                {% for position in row.positions %}<div class="small">{{ hist_stop(position.stop) }}</div>
+                                                {% else %}<span class="text-muted">N/D</span>{% endfor %}
+                                            {% elif key == 'stop_distance' %}
+                                                {% for position in row.positions %}<div class="small">{{ hist_num(position.stop_distance, '%') }}</div>
+                                                {% else %}<span class="text-muted">N/D</span>{% endfor %}
+                                            {% elif key == 'graph' %}
+                                                <a href="{{ url_for('main.ver_grafico_completo', reg_id=r.id) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-info border-0" title="Abrir gráfico de {{ r.symbol }} en pestaña nueva" aria-label="Abrir gráfico de {{ r.symbol }} en pestaña nueva"><i class="bi bi-graph-up"></i></a>
+                                            {% else %}
+                                                {{ hist_num(value, column.unit, column.decimals, column.signed) }}
+                                                {% if column.color == 'direction' and value is not none %}
+                                                    {% if direction == 'up' %}<span aria-label="Ascendente" title="Ascendente">↑</span>
+                                                    {% elif direction == 'down' %}<span aria-label="Descendente" title="Descendente">↓</span>
+                                                    {% elif direction == 'flat' %}<span aria-label="Sin variación" title="Sin variación">→</span>
+                                                    {% else %}<span class="text-muted small" title="Dirección no disponible">N/D</span>{% endif %}
+                                                {% endif %}
+                                            {% endif %}
                                         </td>
-                                        {% for key, suffix, signed in [('return_pct','%',true),('buy_hold_return_pct','%',true),('difference_pp','',true),('sharpe_ratio','',false),('max_drawdown_pct','%',false),('profit_factor','',false),('closed','',false),('win_rate_pct','%',false)] %}
-                                        {% set value = h[key] %}
-                                        <td class="text-end {{ hist_color(value) if key in ['return_pct','difference_pp','max_drawdown_pct'] else '' }}" data-sort="{{ value if value is not none else '' }}">{{ hist_num(value, suffix, 0 if key == 'closed' else 2, signed) }}</td>
                                         {% endfor %}
-                                        <td class="small text-muted text-end history-date-col" data-sort="{{ r.ultima_operacion_fecha if r.ultima_operacion_fecha and r.ultima_operacion_fecha != '-' else '' }}">{{ hist_date(r.ultima_operacion_fecha, r.intervalo|default('')) }}</td>
-                                        <td data-sort="{{ r.ultima_operacion_tipo if r.ultima_operacion_tipo and r.ultima_operacion_tipo != '-' else '' }}">
-                                            {% if r.ultima_operacion_tipo and r.ultima_operacion_tipo != '-' %}
-                                            <span class="badge {{ 'bg-success' if r.ultima_operacion_tipo == 'Dentro' else 'bg-secondary' }}">{{ r.ultima_operacion_tipo }}</span>
-                                            {% else %}<span class="text-muted">N/D</span>{% endif %}
-                                            {% if r.execution_state %}
-                                                {% for position in r.execution_state.open_positions %}<div class="small">{{ position.size }} uds. | {{ hist_stop(position.stop) }}</div>{% endfor %}
-                                                {% for signal in r.execution_state.pending_signals %}<div class="small text-warning-emphasis">{{ signal.Tipo }} pendiente</div>{% endfor %}
-                                                {% if datos.summary.state_count != num_activos %}<div class="small text-muted">Simulado</div>{% endif %}
-                                            {% else %}<div class="small text-muted">Sin estado final acreditado</div>{% endif %}
-                                        </td>
-                                        <td class="text-center">
-                                            <a href="{{ url_for('main.ver_grafico_completo', reg_id=r.id) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-info border-0" title="Abrir gráfico de {{ r.symbol }} en pestaña nueva" aria-label="Abrir gráfico de {{ r.symbol }} en pestaña nueva"><i class="bi bi-graph-up"></i></a>
-                                        </td>
                                     </tr>
                                     {% endfor %}
                                 </tbody>
                                 <tfoot class="fw-bold">
                                     <tr>
-                                        <td>Resumen</td>
-                                        <td class="text-end {{ hist_color(datos.summary.return_pct) }}">{{ hist_num(datos.summary.return_pct, '%', signed=true) }}</td>
-                                        <td class="text-end">{{ hist_num(datos.summary.buy_hold_return_pct, '%', signed=true) }}</td>
-                                        <td class="text-end {{ hist_color(datos.summary.difference_pp) }}">{{ hist_num(datos.summary.difference_pp, signed=true) }}</td>
-                                        <td></td><td></td><td></td>
-                                        <td class="text-end">{{ hist_num(datos.summary.closed, decimals=0) }}</td>
-                                        <td class="text-end">{{ hist_num(datos.summary.win_rate_pct, '%') }}</td>
-                                        <td></td><td></td><td></td>
+                                        {% for column in history_columns %}
+                                        {% set key = column.key %}
+                                        {% set total = datos.summary.get(column.summary_key) if column.summary_key else none %}
+                                        <td data-history-column="{{ key }}" {% if key not in initial_history_columns %}hidden{% endif %}
+                                            {% if column.kind == 'number' %}class="text-end {{ hist_color(total) if column.color == 'value' and column.summary_key else '' }}"{% endif %}>
+                                            {% if key == 'symbol' %}Resumen
+                                            {% elif column.summary_key %}{{ hist_num(total, column.unit, column.decimals, column.signed) }}{% endif %}
+                                        </td>
+                                        {% endfor %}
                                     </tr>
                                 </tfoot>
                             </table>
                         </div>
-                        <div class="text-muted small mt-2">Rentabilidad y B&amp;H: medias por activo. Win Rate: ponderado por operaciones cerradas acreditadas. * Histórico sin instantánea; métricas SQL originales. N/D: no disponible o no definido.</div>
+                        <div class="text-muted small mt-2">Rentabilidad y B&amp;H: medias por activo. Cerradas: operaciones completadas; no incluye posiciones abiertas ni actualizaciones de SL. Win Rate: ponderado por operaciones cerradas acreditadas. Con cero cierres, PF y Win Rate son N/D. * Histórico sin instantánea; métricas SQL originales. N/D: no disponible o no definido.</div>
                     </div>
                 </td>
             </tr>
@@ -309,28 +352,61 @@ function openHistoryAsset(event, row) {
     if (event.target.closest('button, a')) return;
     openHistoryDetail(row);
 }
-function sortHistoryAssets(button, column, kind) {
-    const th = button.closest('th');
-    const table = th.closest('table');
-    const ascending = th.getAttribute('aria-sort') !== 'ascending';
+function historyCell(row, key) {
+    return Array.from(row.cells).find(cell => cell.dataset.historyColumn === key);
+}
+
+function sortHistoryTable(table, column, kind, ascending) {
     const body = table.querySelector('[data-history-rows]');
     const rows = Array.from(body.rows);
+    const symbolOrder = (a, b) => a.dataset.symbol.localeCompare(b.dataset.symbol, 'es', {numeric: true});
     rows.sort((a, b) => {
-        const x = a.cells[column].dataset.sort || '';
-        const y = b.cells[column].dataset.sort || '';
-        if (!x || !y) return x === y ? 0 : (!x ? 1 : -1);
+        const x = historyCell(a, column)?.dataset.sort || '';
+        const y = historyCell(b, column)?.dataset.sort || '';
+        if (!x || !y) return x === y ? symbolOrder(a, b) : (!x ? 1 : -1);
         const order = kind === 'number' ? Number(x) - Number(y) : x.localeCompare(y, 'es', {numeric: true});
-        return ascending ? order : -order;
+        return order ? (ascending ? order : -order) : symbolOrder(a, b);
     });
     rows.forEach(row => body.appendChild(row));
     table.querySelectorAll('th[aria-sort]').forEach(header => {
-        header.setAttribute('aria-sort', 'none');
+        const selected = header.dataset.historyColumn === column;
+        header.setAttribute('aria-sort', selected ? (ascending ? 'ascending' : 'descending') : 'none');
         const icon = header.querySelector('.history-sort i');
-        if (icon) icon.className = 'bi bi-arrow-down-up small';
+        if (icon) icon.className = selected
+            ? `bi ${ascending ? 'bi-sort-down-alt' : 'bi-sort-down'} small`
+            : 'bi bi-arrow-down-up small';
     });
-    th.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
-    const icon = button.querySelector('i');
-    if (icon) icon.className = `bi ${ascending ? 'bi-sort-down-alt' : 'bi-sort-down'} small`;
+}
+
+function sortHistoryAssets(button, column, kind) {
+    const th = button.closest('th');
+    sortHistoryTable(th.closest('table'), column, kind, th.getAttribute('aria-sort') !== 'ascending');
+}
+
+function selectHistoryView(select) {
+    const option = select.selectedOptions[0];
+    if (!option) return;
+    const visible = option.dataset.columns.split(',');
+    document.querySelectorAll('.history-assets').forEach(table => {
+        // La misma fila y las mismas celdas: solo cambiar su orden y visibilidad.
+        Array.from(table.rows).forEach(row => {
+            const cells = Array.from(row.cells);
+            const byKey = new Map(cells.map(cell => [cell.dataset.historyColumn, cell]));
+            visible.forEach(key => {
+                const cell = byKey.get(key);
+                if (cell) {
+                    cell.hidden = false;
+                    row.appendChild(cell);
+                }
+            });
+            cells.filter(cell => !visible.includes(cell.dataset.historyColumn)).forEach(cell => {
+                cell.hidden = true;
+                row.appendChild(cell);
+            });
+        });
+        // En este incremento las vistas se reinician por simbolo.
+        sortHistoryTable(table, 'symbol', 'text', true);
+    });
 }
 </script>
 

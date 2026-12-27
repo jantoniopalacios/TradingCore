@@ -30,6 +30,8 @@ from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validat
 from trading_engine.core.history_metrics import HISTORY_METRICS_KEY
 from trading_engine.core.history_indicators import HISTORY_INDICATORS_KEY
 from ..history_summary import asset_summary, batch_summary
+from ..history_columns import (HISTORY_COLUMNS, HISTORY_VIEWS, DEFAULT_HISTORY_VIEW,
+                               project_history_row)
 from ..history_detail import (configuration_values, detail_summary, event_detail,
                               final_positions, operation_groups)
 from ..execution_metadata import (
@@ -480,6 +482,11 @@ def index():
                 backtest.graph_available = True
                 backtest.has_graph = True
                 backtest.history_summary = asset_summary(backtest, params, backtest.execution_state)
+                backtest.history_row = project_history_row(
+                    backtest.history_summary, backtest.execution_state, symbol=backtest.symbol,
+                    last_change=backtest.ultima_operacion_fecha,
+                    legacy_position=backtest.ultima_operacion_tipo,
+                )
 
             tanda_data['summary'] = batch_summary([r.history_summary for r in tanda_data['activos']])
 
@@ -539,6 +546,9 @@ def index():
         symbols_content=symbols_text,
         file_tree=arbol_ficheros, 
         registros=tandas_ordenadas, # Enviamos las tandas ya ordenadas
+        history_columns=HISTORY_COLUMNS,
+        history_views=HISTORY_VIEWS,
+        default_history_view=DEFAULT_HISTORY_VIEW,
         comments=VARIABLE_COMMENTS,
         usuarios_gestion=usuarios_gestion,
         usuarios=usuarios_gestion,
