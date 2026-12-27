@@ -1,6 +1,12 @@
 # Arquitectura de TradingCore
 
 
+## HIST-02.3.B - Visibilidad y orden de columnas (validado en ENVY)
+
+- `_tab_historial.html` incorpora un diálogo generado desde `history_columns` y `history_views`: opciones agrupadas por categoría, catálogo de claves estables, lista de orden editable, borrador con Aplicar/Cancelar y restauración del orden inicial de la vista. Símbolo fijo en primera posición; Gráfico opcional sin perder acceso desde detalle. Sin nombres de campos que se envíen como configuración de estrategia.
+- `historyViewColumns` conserva la selección aplicada por vista exclusivamente en memoria, `normalizeHistoryColumns` descarta claves desconocidas/duplicadas y fija símbolo primero, `applyHistoryColumns` mueve las mismas celdas de cabecera, activos y resumen en todas las tandas. Mantiene valores SQL originales, N/D, dirección, accesos y significado de totales; no recalcula ni escribe resultados. Si se oculta la columna actualmente ordenada se vuelve a símbolo ascendente; en otro caso se conserva la ordenación simple. Cambio de vista reinicia la ordenación por símbolo.
+- Validación ENVY: 765 passed, 25 warnings, 26 subtests; personalización, independencia, orden al ocultar, restauración, accesos y cancelación aprobados con datos reales. C (ordenación múltiple), D (filtros) y E (persistencia de preferencias por usuario/vista) pendientes. El agrupamiento admite nuevas categorías sin incorporar fundamentales ni alterar motor/SQL.
+
 ## HIST-02.3.A - Catálogo común y vistas del historial (validado en ENVY)
 
 - `scenarios/BacktestWeb/history_columns.py`: catálogo único `HISTORY_COLUMNS` y vistas `HISTORY_VIEWS` (tracking/evaluation), claves estables, tipo, categoría, unidad, fuente, formato, capacidades de ordenación/filtrado y clave de resumen solo para métricas agregables. `project_history_row` proyecta valores brutos de `asset_summary`, _execution_state y último evento; conserva metadatos de fecha/periodos, dirección a partir de variación no redondeada, posiciones y señales pendientes. Reutiliza `final_positions` para distancia SL, no infiere una protección común cuando varias difieren; datos legados o no acreditados diferenciados de cero. No realiza consultas, cálculos técnicos nuevos ni escrituras SQL.

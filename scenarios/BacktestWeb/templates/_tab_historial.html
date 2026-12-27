@@ -154,6 +154,56 @@ function ejecutarLimpiezaDatos() {
                 {% if key == default_history_view %}selected{% endif %}>{{ view.label }}</option>
         {% endfor %}
     </select>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#historyColumnsModal">
+        <i class="bi bi-layout-three-columns me-1" aria-hidden="true"></i>Columnas
+    </button>
+</div>
+<div class="modal fade" id="historyColumnsModal" tabindex="-1" aria-labelledby="historyColumnsTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content shadow">
+            <div class="modal-header py-2">
+                <h5 class="modal-title fs-6" id="historyColumnsTitle">Personalizar columnas</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="fw-semibold mb-2" id="historyColumnsViewLabel"></p>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <h6>Columnas disponibles</h6>
+                        {% set category_labels = {'common': 'Comunes', 'technical': 'Técnicas', 'operational': 'Operativas', 'evaluation': 'Evaluación', 'fundamental': 'Fundamentales'} %}
+                        {% for category, columns in history_columns|groupby('category') %}
+                        <fieldset class="border rounded p-2 mb-2">
+                            <legend class="float-none w-auto fs-6 small fw-semibold px-1 mb-0">{{ category_labels.get(category, category) }}</legend>
+                            {% for column in columns %}
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="historyColumn-{{ column.key }}"
+                                       data-history-choice="{{ column.key }}" data-label="{{ column.label }}"
+                                       {% if column.key == 'symbol' %}checked disabled{% endif %}>
+                                <label class="form-check-label small" for="historyColumn-{{ column.key }}">{{ column.label }}{% if column.key == 'symbol' %} (fijo){% endif %}</label>
+                            </div>
+                            {% endfor %}
+                        </fieldset>
+                        {% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="historyColumnOrder">Orden de izquierda a derecha</label>
+                        <select id="historyColumnOrder" class="form-select form-select-sm" size="12" aria-describedby="historyColumnOrderHelp"></select>
+                        <div class="d-flex gap-2 mt-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="historyColumnUp" disabled><i class="bi bi-arrow-up" aria-hidden="true"></i> Subir</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="historyColumnDown" disabled><i class="bi bi-arrow-down" aria-hidden="true"></i> Bajar</button>
+                        </div>
+                        <p id="historyColumnOrderHelp" class="small text-muted mt-2 mb-0">Selecciona una columna de la lista para moverla. El símbolo permanece primero. Si ocultas Gráfico, podrás abrirlo desde el detalle del activo.</p>
+                    </div>
+                </div>
+                <p class="small text-muted mb-0 mt-2">Los cambios se aplican a todas las tandas de esta vista y se conservan hasta recargar la página.</p>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm me-auto" id="historyColumnsReset">Restablecer columnas</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary btn-sm" id="historyColumnsApply">Aplicar</button>
+            </div>
+        </div>
+    </div>
 </div>
 <div class="table-responsive">
     <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
@@ -383,11 +433,16 @@ function sortHistoryAssets(button, column, kind) {
     sortHistoryTable(th.closest('table'), column, kind, th.getAttribute('aria-sort') !== 'ascending');
 }
 
-function selectHistoryView(select) {
-    const option = select.selectedOptions[0];
-    if (!option) return;
-    const visible = option.dataset.columns.split(',');
+// Preferencias de presentacion independientes por vista, solo en memoria.
+const historyViewColumns = new Map();
+
+function currentHistoryColumns(option) {
+    return (historyViewColumns.get(option.value) || option.dataset.columns.split(',')).slice();
+}
+
+function applyHistoryColumns(visible, resetSort = false) {
     document.querySelectorAll('.history-assets').forEach(table => {
+        const sorted = table.querySelector('th[aria-sort="ascending"], th[aria-sort="descending"]');
         // La misma fila y las mismas celdas: solo cambiar su orden y visibilidad.
         Array.from(table.rows).forEach(row => {
             const cells = Array.from(row.cells);
@@ -404,10 +459,98 @@ function selectHistoryView(select) {
                 row.appendChild(cell);
             });
         });
-        // En este incremento las vistas se reinician por simbolo.
-        sortHistoryTable(table, 'symbol', 'text', true);
+        // Conservar la ordenacion simple si todavia se ve su columna.
+        if (resetSort || !sorted || !visible.includes(sorted.dataset.historyColumn)) {
+            sortHistoryTable(table, 'symbol', 'text', true);
+        }
     });
 }
+
+function selectHistoryView(select) {
+    const option = select.selectedOptions[0];
+    if (option) applyHistoryColumns(currentHistoryColumns(option), true);
+}
+
+const historyColumnsModal = document.getElementById('historyColumnsModal');
+const historyColumnsSelector = document.getElementById('historyViewSelector');
+const historyColumnChoices = new Map(Array.from(historyColumnsModal.querySelectorAll('[data-history-choice]'),
+    input => [input.dataset.historyChoice, input]));
+const historyColumnOrder = document.getElementById('historyColumnOrder');
+const historyColumnUp = document.getElementById('historyColumnUp');
+const historyColumnDown = document.getElementById('historyColumnDown');
+let historyColumnsDraft = [];
+let historyColumnsDraftView = null;
+
+function normalizeHistoryColumns(keys) {
+    // Solo claves del catalogo, sin duplicados y con el simbolo siempre primero.
+    return ['symbol', ...new Set(keys.filter(key => key !== 'symbol' && historyColumnChoices.has(key)))];
+}
+
+function updateHistoryColumnMoveButtons() {
+    const index = historyColumnOrder.selectedIndex;
+    historyColumnUp.disabled = index <= 1;
+    historyColumnDown.disabled = index <= 0 || index >= historyColumnsDraft.length - 1;
+}
+
+function renderHistoryColumnsDraft(selectedKey = historyColumnOrder.value) {
+    historyColumnChoices.forEach((input, key) => {
+        input.checked = historyColumnsDraft.includes(key);
+    });
+    historyColumnOrder.replaceChildren(...historyColumnsDraft.map(key => {
+        const option = document.createElement('option');
+        option.value = key;
+        option.textContent = historyColumnChoices.get(key).dataset.label;
+        return option;
+    }));
+    if (historyColumnsDraft.includes(selectedKey)) historyColumnOrder.value = selectedKey;
+    else historyColumnOrder.selectedIndex = 0;
+    updateHistoryColumnMoveButtons();
+}
+
+historyColumnsModal.addEventListener('show.bs.modal', () => {
+    const option = historyColumnsSelector.selectedOptions[0];
+    historyColumnsDraftView = option.value;
+    historyColumnsDraft = normalizeHistoryColumns(currentHistoryColumns(option));
+    document.getElementById('historyColumnsViewLabel').textContent = option.textContent.trim();
+    renderHistoryColumnsDraft('symbol');
+});
+
+historyColumnChoices.forEach((input, key) => {
+    input.addEventListener('change', () => {
+        if (key === 'symbol') return;
+        historyColumnsDraft = normalizeHistoryColumns(input.checked
+            ? [...historyColumnsDraft, key]
+            : historyColumnsDraft.filter(visible => visible !== key));
+        renderHistoryColumnsDraft(input.checked ? key : historyColumnOrder.value);
+    });
+});
+
+function moveHistoryColumn(offset) {
+    const index = historyColumnOrder.selectedIndex;
+    const next = index + offset;
+    if (index <= 0 || next <= 0 || next >= historyColumnsDraft.length) return;
+    const key = historyColumnsDraft[index];
+    [historyColumnsDraft[index], historyColumnsDraft[next]] = [historyColumnsDraft[next], key];
+    renderHistoryColumnsDraft(key);
+    // Si el boton utilizado queda desactivado, mantener el foco en la lista.
+    if ((offset < 0 ? historyColumnUp : historyColumnDown).disabled) historyColumnOrder.focus();
+}
+historyColumnOrder.addEventListener('change', updateHistoryColumnMoveButtons);
+historyColumnUp.addEventListener('click', () => moveHistoryColumn(-1));
+historyColumnDown.addEventListener('click', () => moveHistoryColumn(1));
+
+document.getElementById('historyColumnsReset').addEventListener('click', () => {
+    const option = historyColumnsSelector.selectedOptions[0];
+    historyColumnsDraft = normalizeHistoryColumns(option.dataset.columns.split(','));
+    renderHistoryColumnsDraft('symbol');
+});
+document.getElementById('historyColumnsApply').addEventListener('click', () => {
+    if (historyColumnsDraftView !== historyColumnsSelector.value) return;
+    const visible = normalizeHistoryColumns(historyColumnsDraft);
+    historyViewColumns.set(historyColumnsDraftView, visible);
+    applyHistoryColumns(visible);
+    bootstrap.Modal.getOrCreateInstance(historyColumnsModal).hide();
+});
 </script>
 
 <style>

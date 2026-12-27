@@ -167,6 +167,51 @@ def test_history_views_use_same_row_and_accredited_direction(view):
     assert page.count('data-symbol="SAN.MC"') == 1
 
 
+@pytest.mark.parametrize("user", ["alice", "admin"])
+def test_history_column_editor_is_catalog_driven_and_not_strategy_config(user):
+    from html.parser import HTMLParser
+
+    class Editor(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.choices = {}
+            self.editor = False
+            self.controls = []
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if attrs.get("id") == "historyColumnsModal":
+                self.editor = True
+            if self.editor and "data-history-choice" in attrs:
+                self.choices[attrs["data-history-choice"]] = attrs
+            if self.editor and attrs.get("id") in (
+                    "historyColumnOrder", "historyColumnUp", "historyColumnDown",
+                    "historyColumnsReset", "historyColumnsApply"):
+                self.controls.append((tag, attrs))
+
+    env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
+    env.globals["url_for"] = lambda endpoint, **kwargs: "/" + endpoint
+    page = env.get_template("_tab_historial.html").render(
+        session={"user_mode": user}, registros={}, **history_context())
+    parser = Editor()
+    parser.feed(page)
+    assert page.count('id="historyColumnsModal"') == 1
+    assert 'data-bs-target="#historyColumnsModal"' in page
+    assert len(parser.choices) == len(HISTORY_COLUMNS)
+    for column in HISTORY_COLUMNS:
+        choice = parser.choices[column["key"]]
+        assert choice["data-label"] == column["label"]
+        assert choice["type"] == "checkbox"
+        assert "name" not in choice
+        assert ("disabled" in choice) == (column["key"] == "symbol")
+        assert ("checked" in choice) == (column["key"] == "symbol")
+    assert len(parser.controls) == 5
+    for tag, attrs in parser.controls:
+        assert "name" not in attrs
+        if tag == "button":
+            assert attrs["type"] == "button"
+
+
 DYNAMIC_SAMPLE_COLUMNS = """
 END_DATE
 _FULL_EQUITY
