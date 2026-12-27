@@ -535,7 +535,10 @@ def test_run_graph_backtest_returns_symbol_result():
     def fake_run_backtest(stocks_data_dict, system_cls, config_final, symbols, bar_count, logger):
         calls.append((stocks_data_dict, system_cls, config_final, symbols, bar_count, logger))
         import pandas as pd
-        return pd.DataFrame([{'Symbol': 'AAPL'}]), pd.DataFrame(), {'AAPL': objeto_resultado}
+        results = pd.DataFrame([{'Symbol': 'AAPL'}])
+        results.attrs['execution_states'] = {'AAPL': {'as_of': '2026-12-24T00:00:00'}}
+        results.attrs['history_indicators'] = {'AAPL': {'momentum': 3.5}, 'MSFT': {'momentum': 9.}}
+        return results, pd.DataFrame(), {'AAPL': objeto_resultado}
 
     stocks_dict = {'AAPL': 'df'}
     sys_cls = object()
@@ -548,6 +551,8 @@ def test_run_graph_backtest_returns_symbol_result():
 
     assert result[0] is objeto_resultado
     assert result[1]['Symbol'] == 'AAPL'
+    assert result[3] == {'as_of': '2026-12-24T00:00:00'}
+    assert result[4] == {'momentum': 3.5}
     assert len(calls) == 1
     assert calls[0] == (stocks_dict, sys_cls, cfg, ['AAPL'], 20, logger_obj)
 
@@ -862,7 +867,7 @@ def test_graph_regeneration_accepts_native_stop_class_default(monkeypatch, model
         assert config['execution_model'] == model
         assert config['native_stop_enabled'] is False
         assert hasattr(strategy, 'native_stop_enabled')
-        return bt, {}, pd.DataFrame(), {}
+        return bt, {}, pd.DataFrame(), {}, None
 
     monkeypatch.setattr(main_bp, '_run_graph_backtest', run_graph)
     monkeypatch.setattr(main_bp, '_graph_comparison', lambda *args: [])
@@ -870,4 +875,91 @@ def test_graph_regeneration_accepts_native_stop_class_default(monkeypatch, model
     html, notice = main_bp._regenerate_graph_html_on_demand(result, 'admin')
     assert html == '<html>graph</html>'
     assert 'recalculado' in notice
+    assert 'Indicadores técnicos: contraste no verificable por completo (0/5 valores contrastados)' in notice
     assert json.loads(result.params_tecnicos) == params
+
+
+
+@pytest.mark.parametrize('case, expected, compared', [
+    ('match', 'coinciden', 5),
+    ('different', 'discrepancias', 5),
+    ('missing', 'contraste no verificable por completo', 0),
+    ('legacy', 'contraste no verificable por completo', 0),
+    ('partial', 'contraste no verificable por completo', 4),
+    ('mixed', 'discrepancias', 2),
+    ('date', 'contraste no verificable por completo', 0),
+    ('economic', 'coinciden', 5),
+])
+def test_graph_regeneration_notifies_indicator_comparison(monkeypatch, case, expected, compared):
+    import copy
+    import json
+    from types import SimpleNamespace
+    import pandas as pd
+    import scenarios.BacktestWeb.routes.main_bp as main_bp
+    from trading_engine.core.execution_model import EXECUTION_STATE_SCHEMA
+    from trading_engine.core.history_indicators import HISTORY_INDICATORS_KEY, capture_history_indicators
+
+    prices = [100, 100, 100] if case == 'partial' else [100] * 5
+    close = pd.Series(prices, index=pd.date_range('2026-12-24', periods=len(prices), freq='h'))
+    original = capture_history_indicators(close, 1, 2)
+    regenerated = dict(original)
+    if case == 'different':
+        regenerated.update(momentum=1., momentum_difference_pp=1.)
+    elif case == 'mixed':
+        regenerated.update(momentum=1., momentum_ema=None,
+                           momentum_ema_change_pp=None, momentum_difference_pp=None)
+    elif case == 'date':
+        regenerated['as_of'] = '2026-12-24T05:00:00'
+    elif case == 'missing':
+        regenerated = None
+
+    historical_state = dict(schema_version=EXECUTION_STATE_SCHEMA, scope='simulated',
+                            capital_scope='per_symbol', execution_model='close_open',
+                            execution_model_version='motor01_native_v1',
+                            open_positions=[], pending_signals=[], as_of=original['as_of'])
+    state = dict(historical_state, as_of=regenerated['as_of'] if regenerated else original['as_of'])
+    params = dict(execution_model='close_open', execution_model_version='motor01_native_v1',
+                  native_stop_enabled=False, cash=10000., commission=.002,
+                  stoploss_percentage_below_close=.1, ema_config_version=3,
+                  filtro_fundamental=False, momentum_period=1, momentum_ema_period=2,
+                  _execution_state=historical_state)
+    if case != 'legacy':
+        params[HISTORY_INDICATORS_KEY] = original
+
+    result = SimpleNamespace(id=84983, symbol='ZTS', intervalo='1h',
+                             fecha_inicio_datos='2026-12-24', fecha_fin_datos='2026-12-24',
+                             params_tecnicos=json.dumps(params))
+    before = copy.deepcopy((result.params_tecnicos, regenerated, state))
+    market = {'ZTS': pd.DataFrame()}
+    bt, journal = object(), pd.DataFrame()
+    monkeypatch.setattr(main_bp, '_load_graph_market_data', lambda *args: market)
+
+    def run_graph(data, strategy, config, symbol, runner, logger):
+        assert data is market
+        assert symbol == 'ZTS'
+        assert HISTORY_INDICATORS_KEY not in config and '_execution_state' not in config
+        return bt, {}, journal, state, regenerated
+
+    monkeypatch.setattr(main_bp, '_run_graph_backtest', run_graph)
+    monkeypatch.setattr(main_bp, '_graph_comparison',
+                        lambda *args: ['Discrepancia economica de prueba'] if case == 'economic' else [])
+    monkeypatch.setattr(main_bp, '_render_native_backtest_html',
+                        lambda obj, id_: '<html>graph</html>' if obj is bt else None)
+    html, notice = main_bp._regenerate_graph_html_on_demand(result, 'admin')
+    assert html == '<html>graph</html>'
+    assert 'No constituye una instantanea original' in notice
+    assert f'Indicadores técnicos: {expected} ({compared}/5 valores contrastados)' in notice
+    if case == 'economic':
+        assert 'Discrepancia economica de prueba' in notice
+        assert 'Coinciden las metricas' not in notice
+    else:
+        assert 'Coinciden las metricas' in notice
+    if case in ('different', 'mixed'):
+        assert 'MOM (%): SQL=0.0, recalculado=1.0' in notice
+    if case in ('missing', 'legacy', 'partial', 'mixed', 'date'):
+        assert 'No verificables:' in notice
+    if case == 'partial':
+        assert 'Sin discrepancias entre los valores comparables' in notice
+    if case == 'date':
+        assert 'Velas finales diferentes:' in notice
+    assert (result.params_tecnicos, regenerated, state) == before

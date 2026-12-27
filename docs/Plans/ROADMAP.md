@@ -23,8 +23,8 @@ Alcance funcional aprobado: dos vistas predefinidas y personalizables del mismo 
 | HIST-02.3.E | Persistencia de preferencias por usuario y vista, restauración de valores iniciales y validación de interfaz. | Pendiente; no iniciar por ahora |
 | HIST-02.4 | Validar coherencia con detalle, gráficos, ejecuciones manuales y Scheduler; contrastar indicadores en regeneración. | En desarrollo en ENVY |
 | HIST-02.4.1 | Diagnóstico de regeneración, contraste y calentamiento actual; diseño mínimo de comparación técnica. | Concluido, diseño aprobado |
-| HIST-02.4.2 | Reutilizar instantánea técnica regenerada y comparar con SQL; ampliar aviso de origen/contraste. | Siguiente subincremento |
-| HIST-02.4.3 | Validación de integración real manual/Scheduler en ENVY. | Pendiente |
+| HIST-02.4.2 | Reutilizar instantánea técnica regenerada y comparar con SQL; ampliar aviso de origen/contraste. | Validado en ENVY (787 pruebas); pendiente consolidación |
+| HIST-02.4.3 | Validación de integración real manual/Scheduler en ENVY. | Siguiente subincremento |
 | HIST-02.4.4 | Validación funcional conjunta de historial, detalle y gráficos. | Pendiente |
 | HIST-02.5 | Pruebas, documentación y despliegue autorizado tras validación del piloto. | Pendiente |
 
@@ -33,6 +33,17 @@ Estado (27/12/2026): HIST-02.1 consolidado en `85f5d4a`; HIST-02.2 validado y co
 ### HIST-02.4 - Decisión de continuidad (28/12/2026)
 
 HIST-02.4.1 concluido sin cambios funcionales sobre ZIP `6984d6c`, rama feature/hist-02 sincronizada; 767 pruebas de referencia. El gráfico se regenera y contrasta métricas, diario y estado final, pero no indicadores técnicos finales; el runner ya los calcula. Experimentos sintéticos confirman diferencias técnicas posibles con el mismo último cierre y que el precalentamiento altera la EMA; sin discrepancia real constatada. HIST-02.4.2 aprobado con alcance mínimo: transporte de instantánea técnica ya calculada, contraste de fecha, periodos, valores brutos y ausencia, aviso existente; no modificar motor, renderizador ni históricos SQL. Seguir .3 y .4 en ENVY; HIST-02.5 solo con autorización y tras verificar piloto. D standby, E pendiente. WARM-01 priorizado como desarrollo independiente posterior a HIST-02, no como parte de .2.
+
+### HIST-02.4 - Validación del contraste técnico (28/12/2026)
+
+HIST-02.4.2 validado en ENVY sobre base `1494fd7`: 787 passed, 25 warnings, 41 subtests; seis activos de tanda 3 de europa con 5/5 valores técnicos coincidentes cada uno; ACS.MC de tanda 2 sin instantánea SQL, no verificable 0/5. Comparación de fecha, periodos y cinco valores brutos, tolerancia absoluta 1e-8 y dirección de variaciones; aviso separado de métricas, diario y estado. Sin cambiar motor, renderizador ni resultados SQL. Pendiente consolidación, después .3 y .4 en ENVY; .5 tras autorización y validación del piloto.
+
+Evolución futura de gráficos (documentada por decisión del responsable, sin implementación ni cambio de prioridad):
+
+- Gráfico histórico recalculado (actual): estrategia y periodo originales, datos disponibles en el momento de visualizar; contraste con SQL, no certifica identidad de todas las series.
+- Gráfico original (futuro): conservar una instantánea fiel y trazable de la ejecución original; estudiar conservación del gráfico o de datos/resultados y versión de cálculo necesarios para reproducirlo.
+- Gráfico actualizado (futuro): extender explícitamente el periodo hasta la última cotización disponible y mostrar la evolución posterior, diferenciado del histórico. No sobrescribir resultados históricos SQL.
+- Retomar solo cuando exista una necesidad funcional; no ampliar HIST-02 con estas modalidades ni alterar la prioridad independiente de WARM-01. D sigue en standby, E pendiente.
 
 ### HIST-02.3.D - Diseño funcional en standby (27/12/2026)
 

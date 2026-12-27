@@ -1,6 +1,22 @@
 from collections import Counter
 import math
 
+from trading_engine.core.history_indicators import (
+    HISTORY_INDICATORS_KEY, PERIOD_KEYS, VALUE_KEYS, stored_history_indicators,
+)
+
+
+# Tolerancia absoluta en unidades originales (% o pp), no en valores redondeados.
+INDICATOR_ABS_TOL = 1e-8
+INDICATOR_LABELS = {
+    'momentum': 'MOM (%)',
+    'momentum_ema': 'EMA-MOM (%)',
+    'momentum_change_pp': 'Variacion MOM (pp)',
+    'momentum_ema_change_pp': 'Variacion EMA-MOM (pp)',
+    'momentum_difference_pp': 'Diferencia MOM - EMA-MOM (pp)',
+}
+DIRECTION_KEYS = ('momentum_change_pp', 'momentum_ema_change_pp')
+
 def _load_graph_market_data(
     symbol,
     start_date,
@@ -44,7 +60,68 @@ def _run_graph_backtest(
     rows = results[results['Symbol'] == symbol]
     if len(rows) != 1:
         return None
-    return bt, rows.iloc[0], trades, results.attrs.get('execution_states', {}).get(symbol)
+    return (bt, rows.iloc[0], trades,
+            results.attrs.get('execution_states', {}).get(symbol),
+            results.attrs.get('history_indicators', {}).get(symbol))
+
+
+def _graph_indicator_comparison(params, historical_state, regenerated, state):
+    """Contrastar instantaneas acreditadas, sin recalcular ni escribir historicos.
+
+    Diferencia numerica e imposibilidad de contraste son estados distintos.
+    Los campos sin cobertura no se consideran coincidencias, ni siquiera si
+    ambos son N/D. Una diferencia acreditada prevalece sobre ausencia parcial.
+    """
+    def unavailable(reason):
+        return dict(status='unverifiable', compared=0, differences=[], unavailable=[reason])
+
+    historical = stored_history_indicators(params)
+    if historical is None:
+        return unavailable('Instantanea tecnica SQL ausente o invalida.')
+    recent = stored_history_indicators({HISTORY_INDICATORS_KEY: regenerated})
+    if recent is None:
+        return unavailable('Instantanea tecnica recalculada ausente o invalida.')
+
+    # Proteger la misma acreditacion que usa el historial. No comparar velas
+    # diferentes ni periodos distintos como si midieran la misma magnitud.
+    if not isinstance(historical_state, dict) or historical.get('as_of') != historical_state.get('as_of'):
+        return unavailable('Fecha de la instantanea SQL no acreditada por el estado final.')
+    if not isinstance(state, dict) or recent.get('as_of') != state.get('as_of'):
+        return unavailable('Fecha de la instantanea recalculada no acreditada por el estado final.')
+    if any(type(params.get(key)) is not int or historical[key] != params[key] for key in PERIOD_KEYS):
+        return unavailable('Periodos de la instantanea SQL no acreditados por la configuracion.')
+    if historical['as_of'] != recent['as_of']:
+        return unavailable(f"Velas finales diferentes: SQL={historical['as_of']}, recalculada={recent['as_of']}.")
+    if any(historical[key] != recent[key] for key in PERIOD_KEYS):
+        return unavailable(
+            f"Periodos diferentes: SQL={historical['momentum_period']}/{historical['momentum_ema_period']}, "
+            f"recalculados={recent['momentum_period']}/{recent['momentum_ema_period']}."
+        )
+
+    differences, missing = [], []
+    compared = 0
+
+    def display(value):
+        return 'N/D' if value is None else str(value)
+
+    def direction(value):
+        # Misma direccion que la proyeccion historica (signo sin redondear).
+        return (value > 0) - (value < 0)
+
+    for key in VALUE_KEYS:
+        old, new = historical[key], recent[key]
+        label = INDICATOR_LABELS[key]
+        detail = f'{label}: SQL={display(old)}, recalculado={display(new)}'
+        if old is None or new is None:
+            missing.append(detail)
+            continue
+        compared += 1
+        direction_changed = key in DIRECTION_KEYS and direction(old) != direction(new)
+        if direction_changed or not math.isclose(old, new, rel_tol=0, abs_tol=INDICATOR_ABS_TOL):
+            differences.append(detail + (' (direccion diferente)' if direction_changed else ''))
+
+    status = 'different' if differences else ('unverifiable' if missing else 'match')
+    return dict(status=status, compared=compared, differences=differences, unavailable=missing)
 
 
 def _graph_comparison(result, metrics, trades, state, historical_state):

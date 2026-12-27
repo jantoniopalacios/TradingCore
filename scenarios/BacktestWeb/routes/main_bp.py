@@ -78,7 +78,9 @@ from .graph_render import (
     _render_bokeh_html_from_snapshot,
     _read_graph_html_with_cache,
 )
-from .graph_data import _load_graph_market_data, _run_graph_backtest, _graph_comparison
+from .graph_data import (
+    _load_graph_market_data, _run_graph_backtest, _graph_comparison, _graph_indicator_comparison,
+)
 
 from ..database import db, ResultadoBacktest, Trade, Usuario, Simbolo # Importa tus modelos
 from ..system_param_snapshot import extract_system_parameters
@@ -259,15 +261,34 @@ def _regenerate_graph_html_on_demand(resultado, requester_user_mode):
 
     if graph_run is None:
         return None
-    bt_result, metrics, trades, state = graph_run
-    differences = _graph_comparison(resultado, metrics, trades, state,
-                                    stored_execution_state(stored_params(resultado.params_tecnicos)))
+    bt_result, metrics, trades, state, regenerated_indicators = graph_run
+    historical_params = stored_params(resultado.params_tecnicos)
+    historical_state = stored_execution_state(historical_params)
+    differences = _graph_comparison(resultado, metrics, trades, state, historical_state)
+    technical = _graph_indicator_comparison(
+        historical_params, historical_state, regenerated_indicators, state
+    )
     notice = ('Grafico recalculado con los datos disponibles actualmente. '
               'No constituye una instantanea original. ')
     if differences:
         notice += 'Discrepancias o verificaciones incompletas: ' + ' | '.join(differences)
     else:
         notice += 'Coinciden las metricas, el diario y el estado final contrastados.'
+
+    # El contraste tecnico es independiente del economico. Ausencias o fechas
+    # incompatibles no son diferencias numericas ni impiden dibujar el grafico.
+    count = f"{technical['compared']}/5 valores contrastados"
+    if technical['status'] == 'match':
+        notice += f' Indicadores técnicos: coinciden ({count}).'
+    elif technical['status'] == 'different':
+        notice += f' Indicadores técnicos: discrepancias ({count}): ' + ' | '.join(technical['differences']) + '.'
+    else:
+        notice += f' Indicadores técnicos: contraste no verificable por completo ({count}).'
+        if technical['compared']:
+            notice += ' Sin discrepancias entre los valores comparables.'
+    if technical['unavailable']:
+        notice += ' No verificables: ' + ' | '.join(technical['unavailable'])
+
     if _is_enabled(config_final.get('filtro_fundamental')):
         notice += ' Fundamentales reconstruidos desde EPS normalizado local, sin fallback remoto.'
 

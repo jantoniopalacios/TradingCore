@@ -1,6 +1,13 @@
 # Arquitectura de TradingCore
 
 
+## HIST-02.4.2 - Contraste técnico en la regeneración de gráficos (validado en ENVY)
+
+- `routes/graph_data.py::_run_graph_backtest` devuelve la instantánea técnica específica del símbolo de results.attrs['history_indicators'] junto con Backtest, métricas, diario y estado final. `_graph_indicator_comparison` reutiliza el lector stored_history_indicators para ambas instantáneas y acredita fechas frente a sus estados finales y periodos frente a la configuración histórica; fechas o periodos no comparables impiden el contraste.
+- Compara los cinco valores originales en % o pp, tolerancia absoluta 1e-8 y relativa 0. Las dos variaciones deben conservar también su signo sin redondear. Ausencia/no finitud no cuenta como coincidencia ni se convierte en cero; status match/different/unverifiable, número de pares comparados y listas independientes de diferencias/ausencias, con precedencia de discrepancia acreditada sobre ausencia parcial.
+- `routes/main_bp.py` amplía el aviso existente de origen con el contraste técnico independiente del económico/diario/estado. La regeneración mantiene configuración y fechas históricas, con OHLCV actualmente disponible (caché o descarga según política); no extiende el periodo ni persiste nuevos resultados. Se mantiene el fallback de gráfico antiguo no verificado. La coincidencia de valores finales no certifica identidad de todas las series ni del gráfico original. Sin modificaciones de motor, fórmulas, renderizador, permisos, esquema o persistencia SQL.
+- ENVY: 787 passed, 25 warnings, 41 subtests; 6/6 activos de tanda 3 de europa con 5/5 valores técnicos coincidentes, y gráfico anterior sin instantánea SQL correctamente identificado como no verificable 0/5. HIST-02.4.3/4 pendientes. Conservación de gráfico original y actualización explícita hasta la última cotización quedan documentadas como opciones futuras, no implementadas; WARM-01 independiente.
+
 ## HIST-02.4.1 - Contraste gráfico y calentamiento (diagnóstico; sin cambios funcionales)
 
 - `routes/main_bp.py` regenera con configuración histórica y datos actualmente disponibles, después contrasta vía `graph_data._graph_comparison` seis métricas SQL, diario y estado final; si no puede regenerar, advierte que el gráfico antiguo no está verificado. No escribe resultados SQL. El runner ya devuelve la instantánea técnica regenerada en results.attrs['history_indicators'], pero `_run_graph_backtest` no la transporta al comparador. HIST-02.4.2 reutilizará este contrato, ampliando el aviso sin recalcular históricos ausentes, alterar el renderizador ni introducir nuevas escrituras.
