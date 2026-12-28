@@ -2,7 +2,7 @@
 
 ## HIST-02 - Información técnica y operativa en el historial SQL (ampliado el 27/12/2026)
 
-Alcance funcional aprobado: dos vistas predefinidas y personalizables del mismo historial, sin duplicar resultados ni perder las prestaciones de HIST-01. Desarrollo prioritario en ENVY mientras se espera la validación automática de SCHED-03.C; no intervenir en TradingCorePro durante el piloto.
+Alcance funcional aprobado: dos vistas predefinidas y personalizables del mismo historial, sin duplicar resultados ni perder las prestaciones de HIST-01. Alcance acordado validado en ENVY; pendiente consolidación final, despliegue autorizado conjunto con el horario de las 20:00 y validación del piloto en TradingCorePro.
 
 - Seguimiento de activos: símbolo, último cierre analizado, MOM y EMA-MOM con dirección respecto a la vela anterior, diferencia MOM menos EMA-MOM (pp), rentabilidad, último cambio, estado/unidades, SL vigente, distancia porcentual al SL y gráfico.
 - Evaluación de estrategias: conservar rentabilidad, B&H, diferencia B&H, Sharpe, Max DD, Profit Factor, operaciones cerradas y Win Rate, además de los accesos existentes. Renombrar OPS. a Cerradas. Cero cierres y PF/Win Rate N/D son coherentes cuando solo hay posiciones abiertas; no se ha identificado una incidencia por ese motivo.
@@ -21,14 +21,14 @@ Alcance funcional aprobado: dos vistas predefinidas y personalizables del mismo 
 | HIST-02.3.C | Ordenación múltiple, prioridades y desactivación individual; recuperar orden por símbolo. | Validado y consolidado en ENVY (3c2c558; 767 pruebas) |
 | HIST-02.3.D | Filtros individuales y combinados por columna según tipo y contador de activos visibles. | Standby, diseño funcional documentado; no implementado |
 | HIST-02.3.E | Persistencia de preferencias por usuario y vista, restauración de valores iniciales y validación de interfaz. | Pendiente; no iniciar por ahora |
-| HIST-02.4 | Validar coherencia con detalle, gráficos, ejecuciones manuales y Scheduler; contrastar indicadores en regeneración. | En desarrollo en ENVY |
+| HIST-02.4 | Validar coherencia con detalle, gráficos, ejecuciones manuales y Scheduler; contrastar indicadores en regeneración. | Validado en ENVY |
 | HIST-02.4.1 | Diagnóstico de regeneración, contraste y calentamiento actual; diseño mínimo de comparación técnica. | Concluido, diseño aprobado |
-| HIST-02.4.2 | Reutilizar instantánea técnica regenerada y comparar con SQL; ampliar aviso de origen/contraste. | Validado en ENVY (787 pruebas); pendiente consolidación |
-| HIST-02.4.3 | Validación de integración real manual/Scheduler en ENVY. | Siguiente subincremento |
-| HIST-02.4.4 | Validación funcional conjunta de historial, detalle y gráficos. | Pendiente |
-| HIST-02.5 | Pruebas, documentación y despliegue autorizado tras validación del piloto. | Pendiente |
+| HIST-02.4.2 | Reutilizar instantánea técnica regenerada y comparar con SQL; ampliar aviso de origen/contraste. | Validado y consolidado en ENVY (62797da; 787 pruebas) |
+| HIST-02.4.3 | Validación de integración real manual/Scheduler en ENVY. | Validado: tandas 4 y 5 de europa |
+| HIST-02.4.4 | Validación funcional conjunta de historial, detalle y gráficos. | Validado: 6/6 gráficos y vistas/admin |
+| HIST-02.5 | Pruebas, documentación, despliegue autorizado y validación del piloto. | En curso: 790 pruebas y validación ENVY; pendiente TradingCorePro |
 
-Estado (27/12/2026): HIST-02.1 consolidado en `85f5d4a`; HIST-02.2 validado y consolidado en `32f7fb5`, rama feature/hist-02 sincronizada con GitHub (754 passed, 25 warnings, 26 subtests). Tanda 3 de europa: seis activos con indicadores acreditados y Momentum desactivado; SAN.MC coincide con gráfico. Sin migración SQL ni despliegue. HIST-02.3 ampliado y aprobado en `ec9347f`; A validado y consolidado en `6364628` (763 passed, 25 warnings, 26 subtests). B validado y consolidado en `6e82aac` (765 passed, 25 warnings, 26 subtests). C validado y consolidado en `3c2c558` (767 passed, 25 warnings, 26 subtests; 6 pruebas JavaScript en ChatGPT): ordenación múltiple independiente por vista, prioridades, desactivación, N/D y nueve comprobaciones funcionales aprobadas. El responsable considera suficiente la funcionalidad A-C y aplaza D (standby); E permanece pendiente. HIST-02.4/5 pendientes de decisión y ejecución; no se ha desplegado HIST-02. No intervenir en TradingCorePro durante el piloto de juan. Ver PROJECT_HANDOFF.md y ARCHITECTURE.md. Mantener todos los IDs y pendientes previos.
+Estado histórico (27/12/2026): HIST-02.1 consolidado en `85f5d4a`; HIST-02.2 validado y consolidado en `32f7fb5`, rama feature/hist-02 sincronizada con GitHub (754 passed, 25 warnings, 26 subtests). Tanda 3 de europa: seis activos con indicadores acreditados y Momentum desactivado; SAN.MC coincide con gráfico. Sin migración SQL ni despliegue. HIST-02.3 ampliado y aprobado en `ec9347f`; A validado y consolidado en `6364628` (763 passed, 25 warnings, 26 subtests). B validado y consolidado en `6e82aac` (765 passed, 25 warnings, 26 subtests). C validado y consolidado en `3c2c558` (767 passed, 25 warnings, 26 subtests; 6 pruebas JavaScript en ChatGPT): ordenación múltiple independiente por vista, prioridades, desactivación, N/D y nueve comprobaciones funcionales aprobadas. El responsable considera suficiente la funcionalidad A-C y aplaza D (standby); E permanece pendiente. HIST-02.4/5 pendientes de decisión y ejecución; no se ha desplegado HIST-02. No intervenir en TradingCorePro durante el piloto de juan. Ver PROJECT_HANDOFF.md y ARCHITECTURE.md. Mantener todos los IDs y pendientes previos.
 
 ### HIST-02.4 - Decisión de continuidad (28/12/2026)
 
@@ -36,7 +36,7 @@ HIST-02.4.1 concluido sin cambios funcionales sobre ZIP `6984d6c`, rama feature/
 
 ### HIST-02.4 - Validación del contraste técnico (28/12/2026)
 
-HIST-02.4.2 validado en ENVY sobre base `1494fd7`: 787 passed, 25 warnings, 41 subtests; seis activos de tanda 3 de europa con 5/5 valores técnicos coincidentes cada uno; ACS.MC de tanda 2 sin instantánea SQL, no verificable 0/5. Comparación de fecha, periodos y cinco valores brutos, tolerancia absoluta 1e-8 y dirección de variaciones; aviso separado de métricas, diario y estado. Sin cambiar motor, renderizador ni resultados SQL. Pendiente consolidación, después .3 y .4 en ENVY; .5 tras autorización y validación del piloto.
+HIST-02.4.2 validado en ENVY sobre base `1494fd7`: 787 passed, 25 warnings, 41 subtests; seis activos de tanda 3 de europa con 5/5 valores técnicos coincidentes cada uno; ACS.MC de tanda 2 sin instantánea SQL, no verificable 0/5. Comparación de fecha, periodos y cinco valores brutos, tolerancia absoluta 1e-8 y dirección de variaciones; aviso separado de métricas, diario y estado. Sin cambiar motor, renderizador ni resultados SQL. Consolidado en `62797da`; .3 y .4 validados posteriormente en ENVY; .5 pendiente de despliegue y validación del piloto.
 
 Evolución futura de gráficos (documentada por decisión del responsable, sin implementación ni cambio de prioridad):
 
@@ -44,6 +44,12 @@ Evolución futura de gráficos (documentada por decisión del responsable, sin i
 - Gráfico original (futuro): conservar una instantánea fiel y trazable de la ejecución original; estudiar conservación del gráfico o de datos/resultados y versión de cálculo necesarios para reproducirlo.
 - Gráfico actualizado (futuro): extender explícitamente el periodo hasta la última cotización disponible y mostrar la evolución posterior, diferenciado del histórico. No sobrescribir resultados históricos SQL.
 - Retomar solo cuando exista una necesidad funcional; no ampliar HIST-02 con estas modalidades ni alterar la prioridad independiente de WARM-01. D sigue en standby, E pendiente.
+
+### HIST-02.5 - Cierre funcional ENVY (28/12/2026)
+
+Integración `8e155b7` con horario diario 20:00 (`3e9d518`); regresión 790 passed, 25 warnings, 41 subtests. Tanda 4 manual: seis instantáneas acreditadas con Momentum activo idénticas a tanda 3 con Momentum desactivado. Tanda 5 Scheduler puntual: seis activos y velas del 28/12 acreditadas, estado ok, seis instantáneas válidas, historial 1–5 conservado, sin correo/retención. Validación conjunta de vistas, detalle, admin, 30/30 valores técnicos y contraste previo en gráficos de tanda 5, cero real de IBE.MC y N/D de tanda 2. Alcance acordado completo en ENVY, pendiente consolidación y despliegue autorizado en TradingCorePro. Ver PROJECT_HANDOFF.md. El piloto de disparo cron continuo de juan sigue pendiente de comprobación; evitar duplicidades si ya ejecutó con el horario anterior.
+
+D standby y E pendiente, modalidades futuras de gráfico y fundamentales no implementados. WARM-01 permanece siguiente desarrollo funcional prioritario independiente tras cierre HIST-02 y validaciones operativas SCHED.
 
 ### HIST-02.3.D - Diseño funcional en standby (27/12/2026)
 
@@ -82,9 +88,9 @@ SCHED-02.A sigue en desarrollo con alcance reducido. No se diferencia origen de 
 
 ### Ajuste de horario diario (28/12/2026)
 
-Horario habitual aprobado de 20:00 Europe/Madrid L-V para 1d, sustituyendo conjuntamente disparo, corte y etiqueta de 23:00. Conserva validación de la vela y demás intervalos. Rama independiente fix/scheduler-horario-diario; validado en ENVY (743 pruebas), integrado en main (3e9d518); pendiente despliegue. El piloto de juan sigue pendiente.
+Horario habitual aprobado de 20:00 Europe/Madrid L-V para 1d, sustituyendo conjuntamente disparo, corte y etiqueta de 23:00. Conserva validación de la vela y demás intervalos. Rama independiente fix/scheduler-horario-diario; validado en ENVY (743 pruebas), integrado en main (3e9d518) y feature/hist-02 (8e155b7). Validación real --ahora en ENVY a las 20:02, seis resultados/velas del 28/12 y estado ok. Pendiente despliegue; piloto de juan pendiente de comprobación.
 
-Evolución futura: permitir configuración del horario por usuario, coordinada con mercados, zona horaria, calendario y disponibilidad acreditada de la vela. No implementada ni priorizada en este ajuste; no anticipar datos de mercados aún abiertos. Retomar HIST-02 tras validar la ejecución programada.
+Evolución futura: permitir configuración del horario por usuario, coordinada con mercados, zona horaria, calendario y disponibilidad acreditada de la vela. No implementada ni priorizada en este ajuste; no anticipar datos de mercados aún abiertos. HIST-02 validado en ENVY, pendiente despliegue conjunto.
 
 ## Prioridades estratégicas acordadas (23/12/2026; actualizadas 28/12/2026)
 
@@ -100,7 +106,7 @@ Esta planificación prevalece sobre los órdenes y próximos pasos históricos. 
 
 MANT y RET permanecen como líneas transversales. Las prioridades son estratégicas, no fases secuenciales obligatorias: se permiten incrementos parciales e intercalados según utilidad, dependencias y riesgos. Adelantar seguridad, recuperación SQL, concurrencia, calidad de datos o causalidad cuando el incremento lo requiera. Revisar prioridades tras cada entrega importante.
 
-**Validación operativa pendiente: SCHED-03.C (disparo horario TradingCorePro). Siguiente desarrollo: HIST-02 en ENVY.** Commit funcional desplegado 25383e7; ENVY y origin/main comprobados en e974ad3 (documentación); 740 passed, 22 warnings en ENVY y 739 passed, 1 skipped, 22 warnings en servidor. SMTP real y recepción de prueba validados. Scheduler activo exclusivamente para juan, 1d, correo y retención existente autorizados; primera ejecución pendiente; nuevo horario aprobado 20:00 Europe/Madrid, pendiente de despliegue. Comprobar vela final, tanda SQL, estado, retención y recepción del informe automático. europa queda como usuario de pruebas en ENVY por decisión del responsable. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
+**Validación operativa pendiente: SCHED-03.C (disparo horario TradingCorePro). Siguiente actuación: despliegue y validación de HIST-02 y nuevo horario.** Commit funcional desplegado 25383e7; ENVY y origin/main comprobados en e974ad3 (documentación); 740 passed, 22 warnings en ENVY y 739 passed, 1 skipped, 22 warnings en servidor. SMTP real y recepción de prueba validados. Scheduler activo exclusivamente para juan, 1d, correo y retención existente autorizados; primera ejecución pendiente; nuevo horario aprobado 20:00 Europe/Madrid, pendiente de despliegue. Comprobar vela final, tanda SQL, estado, retención y recepción del informe automático. europa queda como usuario de pruebas en ENVY por decisión del responsable. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
 
 
 ## Planificación vigente acordada (14/12/2026; estado actualizado 22/12/2026)
