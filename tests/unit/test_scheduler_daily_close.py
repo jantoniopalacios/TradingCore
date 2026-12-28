@@ -14,29 +14,40 @@ from scenarios.BacktestWeb.scheduler_preferences import ultimo_cierre_diario
 from trading_engine.utils import Data_download
 
 MADRID = ZoneInfo('Europe/Madrid')
-CUTOFF = datetime(2024, 6, 7, 23, tzinfo=MADRID)
+CUTOFF = datetime(2024, 6, 7, 20, tzinfo=MADRID)
 
 
 @pytest.mark.parametrize('now, expected', [
-    (datetime(2024, 6, 7, 22, 59, tzinfo=MADRID), '2024-06-06'),
-    (datetime(2024, 6, 7, 23, 0, tzinfo=MADRID), '2024-06-07'),
-    (datetime(2024, 6, 8, 23, 30, tzinfo=MADRID), '2024-06-07'),
+    (datetime(2024, 6, 7, 19, 59, tzinfo=MADRID), '2024-06-06'),
+    (datetime(2024, 6, 7, 20, 0, tzinfo=MADRID), '2024-06-07'),
+    (datetime(2024, 6, 8, 20, 30, tzinfo=MADRID), '2024-06-07'),
     (datetime(2024, 6, 10, 9, 0, tzinfo=MADRID), '2024-06-07'),
-    (datetime(2024, 12, 9, 22, 30, tzinfo=ZoneInfo('UTC')), '2024-12-09'),
+    (datetime(2024, 6, 10, 19, 59, tzinfo=MADRID), '2024-06-07'),
+    (datetime(2024, 6, 10, 20, 0, tzinfo=MADRID), '2024-06-10'),
+    (datetime(2024, 12, 9, 18, 59, tzinfo=ZoneInfo('UTC')), '2024-12-06'),
+    (datetime(2024, 12, 9, 19, 0, tzinfo=ZoneInfo('UTC')), '2024-12-09'),
 ])
 def test_corte_diario(now, expected):
     cutoff = ultimo_cierre_diario(now)
     assert cutoff.date().isoformat() == expected
-    assert cutoff.hour == 23 and cutoff <= now
+    assert cutoff.hour == 20 and cutoff <= now
 
 
 def test_horario_diario_y_etiqueta():
     scheduler = importlib.import_module('scripts.scheduler.backtest_scheduler')
     from scenarios.BacktestWeb.routes.helpers import _scheduler_trigger_label
     trigger = scheduler._trigger_para_intervalo('1d')
-    now = datetime(2024, 6, 7, 22, tzinfo=MADRID)
+    now = datetime(2024, 6, 7, 19, tzinfo=MADRID)
     assert trigger.get_next_fire_time(None, now) == CUTOFF
-    assert _scheduler_trigger_label('1d') == 'cron[mon-fri 23:00 Europe/Madrid]'
+    assert _scheduler_trigger_label('1d') == 'cron[mon-fri 20:00 Europe/Madrid]'
+    after = datetime(2024, 6, 7, 20, 1, tzinfo=MADRID)
+    assert trigger.get_next_fire_time(None, after) == datetime(2024, 6, 10, 20, tzinfo=MADRID)
+    assert scheduler._trigger_para_intervalo('unknown').get_next_fire_time(None, now) == CUTOFF
+    assert _scheduler_trigger_label('unknown') == _scheduler_trigger_label('1d')
+    assert scheduler._trigger_para_intervalo('1wk').get_next_fire_time(None, now) == datetime(2024, 6, 10, 9, tzinfo=MADRID)
+    assert scheduler._trigger_para_intervalo('1mo').get_next_fire_time(None, now) == datetime(2024, 7, 1, 9, tzinfo=MADRID)
+    assert _scheduler_trigger_label('1wk') == 'cron[mon 09:00 Europe/Madrid]'
+    assert _scheduler_trigger_label('1mo') == 'cron[day=1 09:00 Europe/Madrid]'
 
 
 def _frame(end='2024-06-07', symbol='TEST'):

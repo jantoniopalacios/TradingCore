@@ -5,7 +5,7 @@ Lee la configuración de cada usuario en la BD y programa la ejecución de su
 estrategia a la frecuencia que corresponde a su intervalo de datos:
 
   1m / 2m / 5m / 15m / 30m / 60m / 1h / 90m  → cada N minutos
-  1d                                            → lunes a viernes a las 23:00
+  1d                                            → lunes a viernes a las 20:00
   1wk                                           → cada lunes a las 09:00
   1mo                                           → el día 1 de cada mes a las 09:00
 
@@ -238,7 +238,7 @@ def _trigger_para_intervalo(intervalo: str):
         # El día 1 de cada mes a las 09:00
         return CronTrigger(day=1, hour=9, minute=0, timezone='Europe/Madrid')
 
-    logger.warning(f"Intervalo desconocido '{intervalo}'; se usará trigger diario (23:00 L-V).")
+    logger.warning(f"Intervalo desconocido '{intervalo}'; se usará trigger diario ({DAILY_SCHEDULER_HOUR:02d}:00 L-V).")
     return CronTrigger(day_of_week='mon-fri', hour=DAILY_SCHEDULER_HOUR, minute=0, timezone='Europe/Madrid')
 
 

@@ -80,6 +80,12 @@ Especificación vigente: [ESPECIFICACION_FUNCIONAL_SCHED_01.md](../ESPECIFICACIO
 SCHED-02.A sigue en desarrollo con alcance reducido. No se diferencia origen de tandas manuales y automáticas, comparten numeración, historial y política de conservación con consentimiento existente. Sin nuevas tablas/columnas por este motivo. El piloto puntual 1d de ENVY se ha validado con un usuario, sin correo ni retención y sin backtests manuales simultáneos: corte y caché, ejecución, persistencia SQL y estado. Se corrigió además la pérdida de condiciones EMA v2/v3 en la carga automática. Correo HTML, reintentos/recuperación avanzados y ampliaciones de monitorización no bloquean la primera puesta en marcha. Mantener los identificadores históricos y el resto de líneas de desarrollo; fundamentales independientes aplazados hasta FUND-07. No activar ni desplegar ni enviar correo real sin autorización expresa.
 
 
+### Ajuste de horario diario (28/12/2026)
+
+Horario habitual aprobado de 20:00 Europe/Madrid L-V para 1d, sustituyendo conjuntamente disparo, corte y etiqueta de 23:00. Conserva validación de la vela y demás intervalos. Rama independiente fix/scheduler-horario-diario; validado en ENVY (743 pruebas), integrado en main (3e9d518); pendiente despliegue. El piloto de juan sigue pendiente.
+
+Evolución futura: permitir configuración del horario por usuario, coordinada con mercados, zona horaria, calendario y disponibilidad acreditada de la vela. No implementada ni priorizada en este ajuste; no anticipar datos de mercados aún abiertos. Retomar HIST-02 tras validar la ejecución programada.
+
 ## Prioridades estratégicas acordadas (23/12/2026; actualizadas 28/12/2026)
 
 Esta planificación prevalece sobre los órdenes y próximos pasos históricos. Se conservan todos los identificadores, alcances pendientes y evidencias anteriores.
@@ -94,7 +100,7 @@ Esta planificación prevalece sobre los órdenes y próximos pasos históricos. 
 
 MANT y RET permanecen como líneas transversales. Las prioridades son estratégicas, no fases secuenciales obligatorias: se permiten incrementos parciales e intercalados según utilidad, dependencias y riesgos. Adelantar seguridad, recuperación SQL, concurrencia, calidad de datos o causalidad cuando el incremento lo requiera. Revisar prioridades tras cada entrega importante.
 
-**Validación operativa pendiente: SCHED-03.C (disparo horario TradingCorePro). Siguiente desarrollo: HIST-02 en ENVY.** Commit funcional desplegado 25383e7; ENVY y origin/main comprobados en e974ad3 (documentación); 740 passed, 22 warnings en ENVY y 739 passed, 1 skipped, 22 warnings en servidor. SMTP real y recepción de prueba validados. Scheduler activo exclusivamente para juan, 1d, correo y retención existente autorizados; primera ejecución prevista 28/12/2026 a las 23:00 Europe/Madrid. Comprobar vela final, tanda SQL, estado, retención y recepción del informe automático. europa queda como usuario de pruebas en ENVY por decisión del responsable. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
+**Validación operativa pendiente: SCHED-03.C (disparo horario TradingCorePro). Siguiente desarrollo: HIST-02 en ENVY.** Commit funcional desplegado 25383e7; ENVY y origin/main comprobados en e974ad3 (documentación); 740 passed, 22 warnings en ENVY y 739 passed, 1 skipped, 22 warnings en servidor. SMTP real y recepción de prueba validados. Scheduler activo exclusivamente para juan, 1d, correo y retención existente autorizados; primera ejecución pendiente; nuevo horario aprobado 20:00 Europe/Madrid, pendiente de despliegue. Comprobar vela final, tanda SQL, estado, retención y recepción del informe automático. europa queda como usuario de pruebas en ENVY por decisión del responsable. No activar tareas ni enviar correos reales sin autorización. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
 
 
 ## Planificación vigente acordada (14/12/2026; estado actualizado 22/12/2026)

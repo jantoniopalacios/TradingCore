@@ -4,11 +4,11 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 
-DAILY_SCHEDULER_HOUR = 23
+DAILY_SCHEDULER_HOUR = 20
 
 
 def ultimo_cierre_diario(now=None):
-    """Corte conservador para mercados del piloto: 23:00 Madrid, L-V.
+    """Corte conservador para mercados del piloto: 20:00 Madrid, L-V.
 
     No es un calendario bursátil universal. Si falta la vela de la fecha
     objetivo, la descarga programada debe omitir el activo, no asumir cierre.
