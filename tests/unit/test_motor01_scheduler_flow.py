@@ -11,8 +11,11 @@ import pytest
 
 
 @pytest.mark.parametrize('model', ['close_open', 'close_close'])
-@pytest.mark.parametrize('mail_enabled, mail_result', [(True, True), (False, False), (True, False)])
-def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, model, mail_enabled, mail_result):
+@pytest.mark.parametrize('mode, mail_enabled, mail_result', [
+    ('scheduled', True, True), ('scheduled', False, False),
+    ('scheduled', True, False), ('manual', True, True), ('report_error', True, False),
+])
+def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, model, mode, mail_enabled, mail_result):
     scheduler = importlib.import_module('scripts.scheduler.backtest_scheduler')
     web = importlib.import_module('scenarios.BacktestWeb.Backtest')
     config = importlib.import_module('scenarios.BacktestWeb.configuracion')
@@ -61,18 +64,35 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     monkeypatch.setattr(web, 'descargar_datos_YF', synthetic_download)
     saved, mails, statuses = [], [], []
     monkeypatch.setattr(web, 'save_backtest_batch', lambda entries, **kw: saved.extend(entries) or [1])
+    from scenarios.BacktestWeb.history_columns import project_history_row
+    reads = []
+    def simulated_read(user_id, ids):
+        reads.append((user_id, ids))
+        if mode == 'report_error':
+            raise ValueError('incomplete batch')
+        entry, = saved
+        summary = dict(entry['history_metrics']['metrics'], accredited=True,
+                       history_indicators=entry['history_indicators'])
+        row = project_history_row(summary, entry['execution_state'], symbol='SYNTH',
+                                  last_change='2026-01-01 00:00:00')
+        return [('1d', row)]
+    monkeypatch.setattr(web, 'load_tracking_rows', simulated_read)
     def simulated_send(subject, body, recipient, **kwargs):
-        mails.append((subject, body, recipient))
+        mails.append((subject, body, recipient, kwargs))
         return mail_result
     monkeypatch.setattr(web, 'send_email', simulated_send)
     monkeypatch.setattr(scheduler, '_set_run_status', lambda username, **kw: statuses.append(kw))
-    scheduler._ejecutar_para_usuario('test-user')
     expected_mail = ('sent' if mail_result else 'error') if mail_enabled else 'not_requested'
-    assert statuses[-1]['mail_status'] == expected_mail
-    assert statuses[-1]['status'] == ('partial' if expected_mail == 'error' else 'ok'), statuses
-    assert statuses[-1]['last_result_count'] == 1
-    if expected_mail == 'error':
-        assert 'Correo no confirmado' in statuses[-1]['last_error']
+    if mode == 'manual':
+        result, _, _ = web.ejecutar_backtest({'user_mode': 'test-user'}, daily_close_cutoff=cutoff)
+        assert result.attrs['mail_status'] == expected_mail
+    else:
+        scheduler._ejecutar_para_usuario('test-user')
+        assert statuses[-1]['mail_status'] == expected_mail
+        assert statuses[-1]['status'] == ('partial' if expected_mail == 'error' else 'ok'), statuses
+        assert statuses[-1]['last_result_count'] == 1
+        if expected_mail == 'error':
+            assert 'Correo no confirmado' in statuses[-1]['last_error']
     entry, = saved
     assert entry['config_dict']['end_date'] == '2026-02-27'
     assert entry['config_dict']['END_DATE'] == '2026-02-27'
@@ -98,14 +118,22 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     position, = state['open_positions']
     assert position['stop'] == 95
     assert entry['trades_df']['Tipo'].tolist() == ['COMPRA']
-    if not mail_enabled:
+    assert reads == ([(1, [1])] if mail_enabled and mode != 'manual' else [])
+    if not mail_enabled or mode == 'report_error':
         assert mails == []
         return
-    subject, body, recipient = mails[0]
+    subject, body, recipient, options = mails[0]
     assert len(mails) == 1 and recipient == settings['destinatario_email']
     assert 'simulada' in subject and model in body
-    assert 'Dentro | Stop vigente: 95' in body
     assert 'Confirmar las operaciones y stops reales' in body
+    if mode == 'manual':
+        assert 'html_body' not in options
+        assert 'Dentro | Stop vigente: 95' in body
+    else:
+        assert 'Dentro' in body and 'SL 95.00' in body
+        assert '0.00% →' in body
+        assert 'SL 95.00' in options['html_body']
+        assert 'Δ MOM (pp)' in options['html_body']
 
 
 @pytest.mark.parametrize('version', [2, 3])

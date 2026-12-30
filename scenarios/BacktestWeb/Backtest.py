@@ -43,6 +43,7 @@ except ImportError as e:
 # 5. Imports Locales y Persistencia
 from .database import db, Simbolo, Usuario
 from .DBStore import save_backtest_batch
+from .history_email import load_tracking_rows, render_tracking_report
 from .historial_retention import (
     RETENCION_AUTOMATICA_ACTIVA, aplicar_conservacion,
     vista_previa_conservacion, validar_limite, retencion_autorizada,
@@ -234,7 +235,7 @@ def _build_graph_snapshot_payload(symbol: str, intervalo: str, market_df: pd.Dat
 
 # ----------------------------------------------------------------------
 
-def ejecutar_backtest(config_dict: dict, progress_callback=None, *, daily_close_cutoff=None):
+def ejecutar_backtest(config_dict: dict, progress_callback=None, *, daily_close_cutoff=None, scheduled_report=False):
     """
     Versión profesional: utiliza el contexto de Flask y evita re-imports.
     Con manejo completo de excepciones y logging detallado.
@@ -509,61 +510,6 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None, *, daily_close_
         if enviar_mail and destinatario_email:
             _progress(11, 11, 'Notificacion', 'Enviando email de estado')
             try:
-                # Construir tabla de estado SOLO para activos procesados
-                activos_procesados = resultados_df['Symbol'].tolist() if resultados_df is not None else []
-                estados = []
-                pending_by_symbol = resultados_df.attrs.get('pending_signals', {})
-                open_by_symbol = resultados_df.attrs.get('open_positions', {})
-                for symbol in activos_procesados:
-                    trades_symbol = trades_df[trades_df['Symbol'] == symbol] if not trades_df.empty else None
-                    estado = 'Sin cambios'
-                    fecha_op = ''
-                    if trades_symbol is not None and not trades_symbol.empty:
-                        # Buscar la última operación (por fecha de cierre si existe, si no por fecha de entrada)
-                        if 'Exit Time' in trades_symbol.columns and trades_symbol['Exit Time'].notnull().any():
-                            last_trade = trades_symbol.sort_values('Exit Time').iloc[-1]
-                            fecha_op = str(last_trade['Exit Time'])
-                        elif 'Fecha' in trades_symbol.columns:
-                            last_trade = trades_symbol.sort_values('Fecha', kind='stable').iloc[-1]
-                            fecha_op = str(last_trade['Fecha'])
-                        elif 'Entry Time' in trades_symbol.columns:
-                            last_trade = trades_symbol.sort_values('Entry Time').iloc[-1]
-                            fecha_op = str(last_trade['Entry Time'])
-                        else:
-                            last_trade = trades_symbol.iloc[-1]
-                            fecha_op = ''
-                        # Determinar tipo de última operación
-                        if 'Tipo' in last_trade:
-                            estado = format_position_state(last_trade['Tipo'])
-                        elif 'Side' in last_trade:
-                            estado = format_position_state(last_trade['Side'])
-                        elif 'Operacion' in last_trade:
-                            estado = format_position_state(last_trade['Operacion'])
-                        else:
-                            estado = 'Cambio'
-                    # La posicion simulada y su stop son independientes del ultimo evento.
-                    if symbol in open_by_symbol:
-                        positions = open_by_symbol[symbol]
-                        estado = 'Dentro' if positions else 'Fuera'
-                        stops = [f"{p['stop']:.6g}" for p in positions if p['stop'] is not None]
-                        if stops:
-                            estado += ' | Stop vigente: ' + ', '.join(stops)
-                    # No confundir la ultima senal con una operacion ejecutada.
-                    pending = pending_by_symbol.get(symbol, [])
-                    if pending:
-                        last_signal = pending[-1]
-                        tipo = last_signal['Tipo'].lower()
-                        estado = f'{estado} | senal de {tipo} pendiente'
-                        fecha_op = last_signal['Fecha']
-                    estados.append((symbol, estado, fecha_op))
-                # Ordenar por fecha_op descendente (más reciente primero)
-                def parse_fecha(fecha):
-                    try:
-                        return pd.to_datetime(fecha)
-                    except Exception:
-                        return pd.NaT
-                estados.sort(key=lambda x: parse_fecha(x[2]), reverse=True)
-
                 now_str = datetime.now().strftime('%Y-%m-%d %H:%M')
                 subject = f"Estado cartera simulada {usuario_nombre} {now_str}"
                 model = resultados_df.attrs.get('execution_model', 'no registrado')
@@ -571,16 +517,6 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None, *, daily_close_
                 header = (f"{now_str} - Estado cartera simulada {usuario_nombre}\n"
                           f"Modelo: {model} ({version}). Capital independiente por activo.\n"
                           "Confirmar las operaciones y stops reales en el broker.\n")
-                # Formato de tabla de texto plano
-                col1, col2, col3 = 'Activo', 'Estado', 'Fecha Último Cambio'
-                ancho1 = max(len(col1), max((len(str(s)) for s,_,_ in estados), default=6))
-                ancho2 = max(len(col2), max((len(str(r)) for _,r,_ in estados), default=13))
-                ancho3 = max(len(col3), max((len(str(f)) for _,_,f in estados), default=22))
-                sep = f"{'-'*ancho1} {'-'*ancho2} {'-'*ancho3}"
-                table = f"{col1.ljust(ancho1)} {col2.ljust(ancho2)} {col3.ljust(ancho3)}\n{sep}\n"
-                for symbol, estado, fecha_op in estados:
-                    table += f"{str(symbol).ljust(ancho1)} {str(estado).ljust(ancho2)} {str(fecha_op).ljust(ancho3)}\n"
-
                 diagnostics_block = ''
                 if diagnostics_summary['skipped_count']:
                     diagnostics_block = (
@@ -596,9 +532,81 @@ def ejecutar_backtest(config_dict: dict, progress_callback=None, *, daily_close_
                         f"{download_summary['summary_text']}\n"
                     )
 
-                body = header + '\n' + table + diagnostics_block + cache_block
                 mail_config_path = str(project_root / "trading_engine" / "utils" / "Config" / "setup_mail.env")
-                if send_email(subject, body, destinatario_email, config_path=mail_config_path) is True:
+                mail_options = {"config_path": mail_config_path}
+                if scheduled_report:
+                    rows = load_tracking_rows(current_user_id, saved_ids)
+                    body, mail_options["html_body"] = render_tracking_report(
+                        rows, header, diagnostics_block + cache_block,
+                    )
+                else:
+                    # Construir tabla de estado SOLO para activos procesados
+                    activos_procesados = resultados_df['Symbol'].tolist() if resultados_df is not None else []
+                    estados = []
+                    pending_by_symbol = resultados_df.attrs.get('pending_signals', {})
+                    open_by_symbol = resultados_df.attrs.get('open_positions', {})
+                    for symbol in activos_procesados:
+                        trades_symbol = trades_df[trades_df['Symbol'] == symbol] if not trades_df.empty else None
+                        estado = 'Sin cambios'
+                        fecha_op = ''
+                        if trades_symbol is not None and not trades_symbol.empty:
+                            # Buscar la última operación (por fecha de cierre si existe, si no por fecha de entrada)
+                            if 'Exit Time' in trades_symbol.columns and trades_symbol['Exit Time'].notnull().any():
+                                last_trade = trades_symbol.sort_values('Exit Time').iloc[-1]
+                                fecha_op = str(last_trade['Exit Time'])
+                            elif 'Fecha' in trades_symbol.columns:
+                                last_trade = trades_symbol.sort_values('Fecha', kind='stable').iloc[-1]
+                                fecha_op = str(last_trade['Fecha'])
+                            elif 'Entry Time' in trades_symbol.columns:
+                                last_trade = trades_symbol.sort_values('Entry Time').iloc[-1]
+                                fecha_op = str(last_trade['Entry Time'])
+                            else:
+                                last_trade = trades_symbol.iloc[-1]
+                                fecha_op = ''
+                            # Determinar tipo de última operación
+                            if 'Tipo' in last_trade:
+                                estado = format_position_state(last_trade['Tipo'])
+                            elif 'Side' in last_trade:
+                                estado = format_position_state(last_trade['Side'])
+                            elif 'Operacion' in last_trade:
+                                estado = format_position_state(last_trade['Operacion'])
+                            else:
+                                estado = 'Cambio'
+                        # La posicion simulada y su stop son independientes del ultimo evento.
+                        if symbol in open_by_symbol:
+                            positions = open_by_symbol[symbol]
+                            estado = 'Dentro' if positions else 'Fuera'
+                            stops = [f"{p['stop']:.6g}" for p in positions if p['stop'] is not None]
+                            if stops:
+                                estado += ' | Stop vigente: ' + ', '.join(stops)
+                        # No confundir la ultima senal con una operacion ejecutada.
+                        pending = pending_by_symbol.get(symbol, [])
+                        if pending:
+                            last_signal = pending[-1]
+                            tipo = last_signal['Tipo'].lower()
+                            estado = f'{estado} | senal de {tipo} pendiente'
+                            fecha_op = last_signal['Fecha']
+                        estados.append((symbol, estado, fecha_op))
+                    # Ordenar por fecha_op descendente (más reciente primero)
+                    def parse_fecha(fecha):
+                        try:
+                            return pd.to_datetime(fecha)
+                        except Exception:
+                            return pd.NaT
+                    estados.sort(key=lambda x: parse_fecha(x[2]), reverse=True)
+
+                    # Formato de tabla de texto plano
+                    col1, col2, col3 = 'Activo', 'Estado', 'Fecha Último Cambio'
+                    ancho1 = max(len(col1), max((len(str(s)) for s,_,_ in estados), default=6))
+                    ancho2 = max(len(col2), max((len(str(r)) for _,r,_ in estados), default=13))
+                    ancho3 = max(len(col3), max((len(str(f)) for _,_,f in estados), default=22))
+                    sep = f"{'-'*ancho1} {'-'*ancho2} {'-'*ancho3}"
+                    table = f"{col1.ljust(ancho1)} {col2.ljust(ancho2)} {col3.ljust(ancho3)}\n{sep}\n"
+                    for symbol, estado, fecha_op in estados:
+                        table += f"{str(symbol).ljust(ancho1)} {str(estado).ljust(ancho2)} {str(fecha_op).ljust(ancho3)}\n"
+
+                    body = header + '\n' + table + diagnostics_block + cache_block
+                if send_email(subject, body, destinatario_email, **mail_options) is True:
                     mail_status = 'sent'
                     logger.info("Mail de estado aceptado por SMTP")
                 else:

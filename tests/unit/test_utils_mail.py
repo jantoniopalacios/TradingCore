@@ -75,3 +75,42 @@ def test_invalid_mail_config_does_not_connect(monkeypatch, credentials, recipien
         pytest.fail('SMTP must not be called for invalid configuration')
     monkeypatch.setattr(utils_mail.smtplib, 'SMTP', unexpected_connection)
     assert utils_mail.send_email('test', 'body', recipient) is False
+
+
+@pytest.mark.parametrize('html_body', [None, '<p>Señal ↑</p>'])
+def test_mail_mime_keeps_attachment_and_plain_alternative(monkeypatch, tmp_path, html_body):
+    from email import message_from_string
+    sent = []
+
+    class FakeSMTP:
+        def __init__(self, *args, **kwargs):
+            pass
+        def starttls(self, **kwargs):
+            pass
+        def login(self, *args):
+            pass
+        def sendmail(self, sender, recipients, message):
+            sent.append(message_from_string(message))
+            return {}
+        def quit(self):
+            pass
+
+    monkeypatch.setenv('GMAIL_USER', 'sender@example.invalid')
+    monkeypatch.setenv('GMAIL_PASS', 'test-only')
+    monkeypatch.setattr(utils_mail.smtplib, 'SMTP', FakeSMTP)
+    attachment = tmp_path / 'report.txt'
+    attachment.write_text('test', encoding='utf-8')
+    assert utils_mail.send_email('test', 'Posición', 'one@example.invalid',
+                                 attachment_path=attachment, html_body=html_body)
+    message, = sent
+    body, file = message.get_payload()
+    assert file.get_payload(decode=True) == b'test'
+    if html_body is not None:
+        assert body.get_content_subtype() == 'alternative'
+        plain, rich = body.get_payload()
+        assert rich.get_content_type() == 'text/html'
+        assert rich.get_payload(decode=True).decode('utf-8') == html_body
+    else:
+        plain = body
+    assert plain.get_content_type() == 'text/plain'
+    assert plain.get_payload(decode=True).decode(plain.get_content_charset()) == 'Posición'

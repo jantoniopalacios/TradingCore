@@ -35,10 +35,10 @@ Utilizar TradingCore regularmente para consultar el estado simulado de los activ
 
 ## 3. Informe y correo: reutilización
 
-- Reutilizar el informe existente de texto: estado simulado Dentro/Fuera, stops vigentes, señales pendientes, última fecha de cambio y las incidencias registradas. Debe quedar claro qué fecha de datos tiene cada activo cuando no sea actual. No es aún una detección automática de novedades comparada entre tandas ni se anuncia como tal.
-- Piloto inicial sin correo; después, preparar/configurar SMTP del entorno correspondiente y comprobar destinatario autorizado. En TradingCorePro falta configuración SMTP según SCHED-01.1. No compartir credenciales ni realizar envíos de prueba sin permiso.
+- Informe automático SCHED-03.D (alcance aprobado 30/12/2026, validado en ENVY): las diez columnas predeterminadas de Seguimiento de activos, sin gráfico ni acciones web, en su mismo orden y formato numérico/visual; filas por símbolo. HTML y alternativa de texto con los mismos datos SQL de la tanda recién confirmada, aislada por usuario e IDs. Mantener el asunto, advertencia de simulación, señales pendientes, unidades, stops por posición, N/D e incidencias de datos; no confundir último cambio operativo con una actualización del stop o señal pendiente. Sin recalcular indicadores ni comparar novedades entre tandas. Correo manual sin cambios funcionales; pendiente despliegue y validación de recepción del nuevo HTML.
+- Piloto inicial sin correo; después, preparar/configurar SMTP del entorno correspondiente y comprobar destinatario autorizado. En TradingCorePro se configuró y verificó SMTP durante SCHED-03.A; el piloto original de SCHED-03.C confirmó recepción. No se modifican esas credenciales en SCHED-03.D. No compartir credenciales ni realizar envíos de prueba sin permiso.
 - Antes de habilitar correo real, corregir la notificación de éxito falso: registrar aceptación SMTP solo cuando el transporte confirme éxito, distinguir error o incertidumbre y conservar la tanda ya guardada. Usar espera acotada; sin reintentos automáticos complejos ni reenvíos ciegos. Probar con transporte simulado y luego un destinatario autorizado.
-- Posponer HTML enriquecido, comparación de señales entre ejecuciones, informes archivados, recuperación automática de ejecuciones perdidas y reintentos avanzados. Acordar mejoras posteriores según experiencia de uso.
+- El alcance HTML de SCHED-03.D se limita a estas diez columnas. Posponer comparación de señales entre ejecuciones, informes archivados, recuperación automática de ejecuciones perdidas y reintentos avanzados. Acordar mejoras posteriores según experiencia de uso.
 
 ## 4. Diagnóstico de solo lectura y orden reducido
 

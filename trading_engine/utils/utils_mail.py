@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 SMTP_TIMEOUT_SECONDS = 20
 
 
-def send_email(subject, body, to_email, attachment_path=None, config_path=None):
+def send_email(subject, body, to_email, attachment_path=None, config_path=None, *, html_body=None):
     """True solo si SMTP acepta el mensaje para todos los destinatarios."""
     server = None
     try:
@@ -46,7 +46,13 @@ def send_email(subject, body, to_email, attachment_path=None, config_path=None):
         msg['From'] = from_email
         msg['To'] = ", ".join(recipient_list)
         msg['Subject'] = subject
-        msg.attach(MIMEText(body, 'plain'))
+        if html_body is None:
+            msg.attach(MIMEText(body, 'plain'))
+        else:
+            alternative = MIMEMultipart('alternative')
+            alternative.attach(MIMEText(body, 'plain', 'utf-8'))
+            alternative.attach(MIMEText(html_body, 'html', 'utf-8'))
+            msg.attach(alternative)
 
         if attachment_path and os.path.isfile(attachment_path):
             try:

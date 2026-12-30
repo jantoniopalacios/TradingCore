@@ -30,6 +30,7 @@ from trading_engine.core.execution_model import EXECUTION_MODEL_DEFAULT, validat
 from trading_engine.core.history_metrics import HISTORY_METRICS_KEY
 from trading_engine.core.history_indicators import HISTORY_INDICATORS_KEY
 from ..history_summary import asset_summary, batch_summary
+from ..history_queries import latest_position_events
 from ..history_columns import (HISTORY_COLUMNS, HISTORY_VIEWS, DEFAULT_HISTORY_VIEW,
                                project_history_row)
 from ..history_detail import (configuration_values, detail_summary, event_detail,
@@ -450,17 +451,7 @@ def index():
             ).all()
 
         # Recuperar solo la ultima compra/venta de cada resultado, no ACT_SL.
-        todos_ids = [r.id for r in todos]
-        all_trades_dict = {}
-        if todos_ids:
-            last_ids = db.session.query(func.max(Trade.id)).filter(
-                Trade.backtest_id.in_(todos_ids),
-                func.upper(Trade.tipo).in_(("COMPRA", "VENTA", "BUY", "SELL"))
-            ).group_by(Trade.backtest_id)
-            trades_batch = db.session.query(Trade.backtest_id, Trade.fecha, Trade.tipo).filter(
-                Trade.id.in_(last_ids)
-            ).all()
-            all_trades_dict = {trade.backtest_id: trade for trade in trades_batch}
+        all_trades_dict = latest_position_events([r.id for r in todos])
 
         # 2. Agrupamos manteniendo el orden de aparición (que ya viene ordenado por fecha)
         for r in todos:
