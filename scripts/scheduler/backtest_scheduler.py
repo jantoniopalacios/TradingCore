@@ -281,7 +281,7 @@ def _ejecutar_para_usuario(username: str) -> None:
             mail_status='pending' if enviar_mail else ('error' if mail_requested else 'not_requested'),
         )
         try:
-            opciones = {"scheduled_report": True}
+            opciones = {}
             if intervalo == '1d':
                 cutoff = ultimo_cierre_diario()
                 opciones['daily_close_cutoff'] = cutoff

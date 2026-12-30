@@ -11,11 +11,22 @@ import pytest
 
 
 @pytest.mark.parametrize('model', ['close_open', 'close_close'])
-@pytest.mark.parametrize('mode, mail_enabled, mail_result', [
-    ('scheduled', True, True), ('scheduled', False, False),
-    ('scheduled', True, False), ('manual', True, True), ('report_error', True, False),
+@pytest.mark.parametrize('mode, mail_enabled, mail_result, recipient', [
+    ('scheduled', True, True, 'test@example.invalid'),
+    ('scheduled', False, False, 'test@example.invalid'),
+    ('scheduled', True, False, 'test@example.invalid'),
+    ('report_error', True, False, 'test@example.invalid'),
+    ('manual', True, True, ' manual@example.invalid '),
+    ('manual', False, False, 'test@example.invalid'),
+    ('manual', True, False, None),
+    ('manual', True, False, '  '),
+    ('manual', True, False, 'test@example.invalid'),
+    ('manual_report_error', True, False, 'test@example.invalid'),
 ])
-def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, model, mode, mail_enabled, mail_result):
+def test_backtest_reports_open_stop(monkeypatch, tmp_path, model, mode, mail_enabled, mail_result, recipient):
+    manual = mode.startswith('manual')
+    report_error = mode.endswith('report_error')
+    has_recipient = bool(recipient and recipient.strip())
     scheduler = importlib.import_module('scripts.scheduler.backtest_scheduler')
     web = importlib.import_module('scenarios.BacktestWeb.Backtest')
     config = importlib.import_module('scenarios.BacktestWeb.configuracion')
@@ -24,7 +35,9 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     class IsolatedSystem(web.System):
         pass
 
-    settings = dict(execution_model=model, scheduler_activo=True, enviar_mail=mail_enabled,
+    # En manual manda el formulario, incluso si difiere de lo guardado antes.
+    settings = dict(execution_model=model, scheduler_activo=not manual,
+                    enviar_mail=True if manual else mail_enabled,
                     destinatario_email='test@example.invalid', intervalo='1d',
                     start_date='2026-01-01', end_date='2026-03-01',
                     cash=10000, commission=.002, stoploss_percentage_below_close=.05,
@@ -59,7 +72,10 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
         assert start == '2026-01-01'
         assert end == '2026-02-27'
         assert interval == '1d'
-        assert kwargs['daily_close_cutoff'] == cutoff
+        if manual:
+            assert 'daily_close_cutoff' not in kwargs
+        else:
+            assert kwargs['daily_close_cutoff'] == cutoff
         return data.loc[:end].copy()
     monkeypatch.setattr(web, 'descargar_datos_YF', synthetic_download)
     saved, mails, statuses = [], [], []
@@ -68,7 +84,7 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     reads = []
     def simulated_read(user_id, ids):
         reads.append((user_id, ids))
-        if mode == 'report_error':
+        if report_error:
             raise ValueError('incomplete batch')
         entry, = saved
         summary = dict(entry['history_metrics']['metrics'], accredited=True,
@@ -83,8 +99,11 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     monkeypatch.setattr(web, 'send_email', simulated_send)
     monkeypatch.setattr(scheduler, '_set_run_status', lambda username, **kw: statuses.append(kw))
     expected_mail = ('sent' if mail_result else 'error') if mail_enabled else 'not_requested'
-    if mode == 'manual':
-        result, _, _ = web.ejecutar_backtest({'user_mode': 'test-user'}, daily_close_cutoff=cutoff)
+    if manual:
+        result, _, _ = web.ejecutar_backtest({
+            'user_mode': 'test-user', 'user_id': 1, 'enviar_mail': mail_enabled,
+            'destinatario_email': recipient, 'end_date': '2026-02-27', 'END_DATE': '2026-02-27',
+        })
         assert result.attrs['mail_status'] == expected_mail
     else:
         scheduler._ejecutar_para_usuario('test-user')
@@ -118,22 +137,18 @@ def test_scheduler_preserves_model_and_reports_open_stop(monkeypatch, tmp_path, 
     position, = state['open_positions']
     assert position['stop'] == 95
     assert entry['trades_df']['Tipo'].tolist() == ['COMPRA']
-    assert reads == ([(1, [1])] if mail_enabled and mode != 'manual' else [])
-    if not mail_enabled or mode == 'report_error':
+    assert reads == ([(1, [1])] if mail_enabled and has_recipient else [])
+    if not mail_enabled or not has_recipient or report_error:
         assert mails == []
         return
-    subject, body, recipient, options = mails[0]
-    assert len(mails) == 1 and recipient == settings['destinatario_email']
+    subject, body, sent_to, options = mails[0]
+    assert len(mails) == 1 and sent_to == recipient.strip()
     assert 'simulada' in subject and model in body
     assert 'Confirmar las operaciones y stops reales' in body
-    if mode == 'manual':
-        assert 'html_body' not in options
-        assert 'Dentro | Stop vigente: 95' in body
-    else:
-        assert 'Dentro' in body and 'SL 95.00' in body
-        assert '0.00% →' in body
-        assert 'SL 95.00' in options['html_body']
-        assert 'Δ MOM (pp)' in options['html_body']
+    assert 'Dentro' in body and 'SL 95.00' in body
+    assert '0.00% →' in body
+    assert 'SL 95.00' in options['html_body']
+    assert 'Δ MOM (pp)' in options['html_body']
 
 
 @pytest.mark.parametrize('version', [2, 3])
