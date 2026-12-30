@@ -105,21 +105,20 @@ Horario habitual aprobado de 20:00 Europe/Madrid L-V para 1d, sustituyendo conju
 
 Evolución futura: permitir configuración del horario por usuario, coordinada con mercados, zona horaria, calendario y disponibilidad acreditada de la vela. No implementada ni priorizada en este ajuste; no anticipar datos de mercados aún abiertos. HIST-02 desplegado y cerrado.
 
-## Prioridades estratégicas acordadas (23/12/2026; actualizadas 28/12/2026)
+## Prioridades estratégicas acordadas (23/12/2026; actualizadas 30/12/2026)
 
 Esta planificación prevalece sobre los órdenes y próximos pasos históricos. Se conservan todos los identificadores, alcances pendientes y evidencias anteriores.
 
-1. SCHED: utilización diaria de TradingCore para detectar oportunidades.
-2. HIST-02: seguimiento de activos y evaluación de estrategias en el historial SQL; alcance acordado finalizado.
-3. WARM-01: calentamiento previo opcional, siguiente desarrollo funcional prioritario tras HIST-02 y las validaciones operativas necesarias de SCHED; coordinar calidad de datos y causalidad con DATOS-01.
-4. CARTERA: evolución hacia selección, seguimiento y gestión de inversiones.
-5. DATOS-01 y MOTOR: fiabilidad de backtests.
-6. FUND: mejora de la selección fundamental de empresas.
-7. SQL: protección y recuperación de información.
+1. SQL-01: consulta, restauración y eliminación individual confirmada de copias de seguridad; validar recuperación en clúster aislado, sin restaurar sobre producción ni clúster activo. SQL-02 conserva automatización y políticas de conservación.
+2. WARM-01: calcular indicadores desde el inicio del histórico disponible hasta el corte correspondiente; limitar operaciones, capital inicial y métricas al periodo elegido. Advertir histórico insuficiente y evitar anticipación.
+3. CARTERA-01: universos configurables.
+4. CARTERA-02: ranking y radar de oportunidades.
+
+Desarrollar secuencialmente SQL-01 y WARM-01, en conversaciones y ramas independientes, completando validación y despliegue autorizado antes de iniciar la siguiente. SCHED-03.D conserva su validación operativa pendiente, sin bloquear SQL-01. HIST-02 permanece cerrado; DATOS, MOTOR, FUND, SQL-02, restantes SCHED y CARTERA conservan sus pendientes.
 
 MANT y RET permanecen como líneas transversales. Las prioridades son estratégicas, no fases secuenciales obligatorias: se permiten incrementos parciales e intercalados según utilidad, dependencias y riesgos. Adelantar seguridad, recuperación SQL, concurrencia, calidad de datos o causalidad cuando el incremento lo requiera. Revisar prioridades tras cada entrega importante.
 
-**Siguiente actuación (30/12/2026): validar la recepción real del informe HTML automático con el siguiente cron natural de juan.** SCHED-03.D desplegado en TradingCorePro `5a844c7` y correo manual real confirmado por el responsable; HIST-02 cerrado y horario 20:00 validado en producción con tandas 66/67; piloto original SCHED-03.C validado. Recepción del correo del 29 confirmada y cron del 30 completado con correo=sent (código anterior); datos SQL, velas, instantáneas y retención actual comprobados en cierre HIST-02.5. Próxima ejecución programada 31/12 a las 20:00; comprobar HTML, estado, vela, instantáneas SQL y retención, sin duplicar sesiones. No reiniciar servicios por documentación. WARM-01 mantiene la prioridad como siguiente desarrollo funcional independiente. europa queda como usuario de pruebas en ENVY y TradingCorePro. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
+**Siguiente actuación (30/12/2026): validar la recepción real del informe HTML automático con el siguiente cron natural de juan.** SCHED-03.D desplegado en TradingCorePro `5a844c7` y correo manual real confirmado por el responsable; HIST-02 cerrado y horario 20:00 validado en producción con tandas 66/67; piloto original SCHED-03.C validado. Recepción del correo del 29 confirmada y cron del 30 completado con correo=sent (código anterior); datos SQL, velas, instantáneas y retención actual comprobados en cierre HIST-02.5. Próxima ejecución programada 31/12 a las 20:00; comprobar HTML, estado, vela, instantáneas SQL y retención, sin duplicar sesiones. No reiniciar servicios por documentación. SQL-01 es el siguiente desarrollo; WARM-01 le seguirá. europa queda como usuario de pruebas en ENVY y TradingCorePro. CARTERA-01/02 y demás incrementos se priorizarán según necesidades, sin exigir completar SCHED íntegramente.
 
 
 ## Planificación vigente acordada (14/12/2026; estado actualizado 22/12/2026)
@@ -149,7 +148,7 @@ Orden flexible, acordado como planificación general, no como aprobación de imp
 ### Nuevos bloques
 
 - **MOM-01:** ROC del cierre y EMA del ROC, 14/9 configurables, señales y filtros, interfaz, gráficos y CSV. Validado en ENVY con 654 pruebas y tandas diarias/semanales. No ampliar reconstrucción de históricos antiguos. Consolidado y desplegado (14/12/2026, `efda212`). Variantes de fuente, múltiples instancias y umbrales avanzados aplazados.
-- **WARM-01 (prioridad elevada el 28/12/2026; independiente, no implementado):** siguiente desarrollo funcional prioritario tras HIST-02 y validaciones operativas necesarias de SCHED. Calentamiento previo opcional de indicadores con velas anteriores al inicio operativo; determinar cobertura y estabilización por indicador/temporalidad. Separar datos de cálculo, inicio operativo sin órdenes previas y evaluación/métricas (incluido B&H) en el intervalo solicitado, sin sesgo de anticipación. Preservar configuraciones y resultados históricos sin precalentamiento; asegurar coherencia de gráficos con señales realmente utilizadas, manual, Scheduler y CSV, y trazabilidad de fechas/cobertura. Coordinar con DATOS-01; no modificar únicamente el gráfico ni integrarlo en HIST-02.4.2, concretar diseño y pruebas en su conversación. No implica autorización de despliegue.
+- **WARM-01 (alcance revisado el 30/12/2026; independiente, no implementado):** segundo desarrollo, tras SQL-01. Calcular indicadores desde la primera vela del histórico descargado disponible hasta el corte correspondiente, sin definir calentamientos específicos por indicador; advertir si el histórico previo es insuficiente. Separar datos de cálculo, inicio operativo sin órdenes previas y evaluación/métricas (incluido B&H) en el intervalo solicitado, sin sesgo de anticipación. Preservar configuraciones y resultados históricos sin precalentamiento; asegurar coherencia de gráficos con señales realmente utilizadas, manual, Scheduler y CSV, y trazabilidad de fechas/cobertura. Coordinar con DATOS-01; no modificar únicamente el gráfico ni integrarlo en HIST-02.4.2, concretar diseño y pruebas en su conversación. No implica autorización de despliegue.
 - **HIST-01:** diagnóstico y optimización SQL, métricas nativas persistidas por activo, listado ordenable compacto con resumen fijo, modal de cinco pestañas, agrupación por trade_tag, filtro ACT_SL, posición final, configuración y gráfico independiente. Validados en ENVY y TradingCorePro (commit funcional `d106f3b`); no se reescriben históricos ni cambian reglas de trading. Se preservan trazabilidad, permisos y exportaciones. Validación y respaldo registrados en PROJECT_HANDOFF.md.
 
 ### Entornos y forma de trabajo
@@ -482,7 +481,7 @@ Los identificadores son estables; el orden interno y el alcance se acuerdan al i
 | MOTOR-01 | Auditoría de señal, vela y precio efectivo | Casos reproducibles con datos fijos; distinguir decisión y ejecución |
 | MOTOR-02 | Auditoría de rentabilidad, costes, stops y posición inicial | MOTOR-01; casos límite y coherencia SQL/gráfico |
 | MOTOR-03 | Regresiones de OR/AND, causalidad y compatibilidad EMA histórica | Pruebas independientes; corregir solo defectos demostrados |
-| SQL-01 | Restaurar copia lógica en clúster aislado | Nunca sobre producción ni clúster activo; verificar inventario, roles y relaciones |
+| SQL-01 | Consultar copias, validar restauración en clúster aislado y permitir eliminación individual confirmada | Nunca restaurar sobre producción ni clúster activo; verificar inventario, roles y relaciones |
 | SQL-02 | Procedimiento reproducible de backup y recuperación | SQL-01; validar integridad, periodicidad y conservación |
 | SCHED-01 | Diagnóstico de tareas Windows, PID/estado, permisos y jobs | Solo lectura; verificar endpoints y destinatarios sin enviar correo |
 | SCHED-02 | Ejecución controlada y recuperación de errores | SCHED-01; evitar duplicados, probar concurrencia y estados sin proveedores reales |

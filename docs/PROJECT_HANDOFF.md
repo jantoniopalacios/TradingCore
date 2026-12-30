@@ -1,5 +1,14 @@
 # TradingCore - Handoff de continuidad
 
+## Revisión de prioridades — SQL-01 y WARM-01 (30/12/2026)
+
+- ENVY verificado en main `471694e`, sincronizado con origin/main, árbol limpio y dos stashes WIP conservados. Documentos de partida obtenidos mediante git archive de HEAD. Sin cambios funcionales ni nuevas pruebas; se mantiene la última regresión registrada.
+- Orden acordado: SQL-01, WARM-01, CARTERA-01 y CARTERA-02. Desarrollo secuencial, en conversaciones y ramas independientes, con validación y despliegue autorizado de cada funcionalidad antes de iniciar la siguiente. Esta decisión prevalece sobre prioridades históricas.
+- SQL-01: consultar copias disponibles (fecha y tamaño), restaurar una copia seleccionada en entorno aislado y permitir eliminación individual previa confirmación. Verificar recuperación efectiva; no restaurar sobre producción ni clúster activo. Concretar mecanismos y permisos en su conversación. SQL-02 conserva automatización y políticas de conservación.
+- WARM-01: aprovechar todo el histórico descargado disponible hasta el corte correspondiente para calcular indicadores, sin calentamientos específicos por indicador. Separar inicio de cálculo e inicio operativo elegido por el usuario; sin órdenes previas, capital ni métricas fuera del intervalo solicitado, incluido B&H. Advertir histórico insuficiente, evitar anticipación y verificar coherencia manual, Scheduler, gráficos y CSV. Diseño y pruebas pendientes.
+- SCHED-03.D: validar el siguiente correo HTML automático natural y sus comprobaciones operativas en su propia línea, sin bloquear SQL-01 ni duplicar sesiones. HIST-02 cerrado; restantes pendientes conservados.
+- Siguiente conversación: SQL-01 — Gestión y recuperación de copias de seguridad. Comprobar Git y revisar implementación vigente antes de modificar código. Arquitectura sin cambios; no se autoriza restauración, borrado, commit, push ni despliegue por esta planificación.
+
 ## HIST-02.5 - Cierre definitivo del alcance acordado (30/12/2026)
 
 - HIST-02 concluido funcionalmente en ENVY y TradingCorePro, incluido el disparo diario continuo a las 20:00 Europe/Madrid. Referencia documental ENVY/GitHub main `4a88757`, árbol limpio, ZIP exacto y cuatro documentos compartidos coincidentes; servidor main `5a844c7`, un commit documental por detrás, dos lanzadores no versionados y stash esperado conservados. Ambas tareas Windows Running; Scheduler running desde 30/12 19:17:03Z, próximo cron juan 31/12 20:00 Madrid. No se modificaron servicios, configuración, código ni stashes.
